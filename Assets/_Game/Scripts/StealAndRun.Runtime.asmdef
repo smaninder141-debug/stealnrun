@@ -1,0 +1,13 @@
+{
+    "name": "StealAndRun.Runtime",
+    "rootNamespace": "StealAndRun",
+    "references": [
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.InputSystem",
+        "Unity.Collections",
+        "Unity.TextMeshPro",
+        "Unity.AI.Navigation"
+    ],
+    "autoReferenced": true
+}

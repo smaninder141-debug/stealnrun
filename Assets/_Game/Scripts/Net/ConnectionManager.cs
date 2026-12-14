@@ -1,0 +1,131 @@
+using System;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace StealAndRun.Net
+{
+    /// <summary>
+    /// Starts and stops network sessions. Lives on the NetworkManager object.
+    /// Direct IP for now; Relay join codes replace the address in milestone 12.
+    /// </summary>
+    [RequireComponent(typeof(NetworkManager), typeof(UnityTransport))]
+    public sealed class ConnectionManager : MonoBehaviour
+    {
+        [SerializeField] Balance balance;
+
+        NetworkManager _network;
+        UnityTransport _transport;
+
+        public static ConnectionManager Instance { get; private set; }
+        public string Status { get; private set; } = "Offline";
+        public event Action StatusChanged;
+
+        public bool IsOnline => _network != null && (_network.IsListening || _network.IsConnectedClient);
+        public bool IsBusy => _network != null && _network.ShutdownInProgress;
+        public ushort Port => balance.network.port;
+
+        void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+            _network = GetComponent<NetworkManager>();
+            _transport = GetComponent<UnityTransport>();
+        }
+
+        void Start()
+        {
+            if (Instance != this) return;
+            _network.ConnectionApprovalCallback = Approve;
+            _network.OnClientConnectedCallback += OnClientConnected;
+            _network.OnClientDisconnectCallback += OnClientDisconnected;
+            _network.OnTransportFailure += OnTransportFailure;
+        }
+
+        void OnDestroy()
+        {
+            if (Instance != this) return;
+            Instance = null;
+            if (_network == null) return;
+            _network.OnClientConnectedCallback -= OnClientConnected;
+            _network.OnClientDisconnectCallback -= OnClientDisconnected;
+            _network.OnTransportFailure -= OnTransportFailure;
+        }
+
+        public bool StartHost()
+        {
+            if (IsOnline || IsBusy) return false;
+            _transport.SetConnectionData("127.0.0.1", Port, "0.0.0.0");
+            bool ok = _network.StartHost();
+            SetStatus(ok ? $"Hosting on port {Port}" : "Could not host (is the port in use?)");
+            return ok;
+        }
+
+        public bool StartClient(string address)
+        {
+            if (IsOnline || IsBusy) return false;
+            if (string.IsNullOrWhiteSpace(address)) address = "127.0.0.1";
+            _transport.SetConnectionData(address.Trim(), Port);
+            bool ok = _network.StartClient();
+            SetStatus(ok ? $"Joining {address}..." : "Could not start client");
+            return ok;
+        }
+
+        public void Leave()
+        {
+            if (_network == null) return;
+            _network.Shutdown();
+            SetStatus("Offline");
+        }
+
+        /// <summary>Server only: moves every connected player to another scene.</summary>
+        public void LoadScene(string sceneName)
+        {
+            if (!_network.IsServer) return;
+            var status = _network.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+            if (status != SceneEventProgressStatus.Started)
+                Debug.LogWarning($"[Net] Could not load scene '{sceneName}': {status}");
+        }
+
+        void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
+        {
+            bool full = _network.ConnectedClientsIds.Count >= balance.network.maxPlayers;
+            response.Approved = !full;
+            response.CreatePlayerObject = !full;
+            response.Reason = full ? "The match is full." : null;
+            response.Pending = false;
+        }
+
+        void OnClientConnected(ulong clientId)
+        {
+            if (_network.IsServer) SetStatus($"Hosting on port {Port} — {_network.ConnectedClientsIds.Count} player(s)");
+            else if (clientId == _network.LocalClientId) SetStatus("Connected");
+        }
+
+        void OnClientDisconnected(ulong clientId)
+        {
+            if (_network.IsServer)
+            {
+                // Called before the id is removed from the list.
+                int remaining = Mathf.Max(0, _network.ConnectedClientsIds.Count - (clientId == _network.LocalClientId ? 0 : 1));
+                SetStatus($"Hosting on port {Port} — {remaining} player(s)");
+                return;
+            }
+            string reason = _network.DisconnectReason;
+            SetStatus(string.IsNullOrEmpty(reason) ? "Disconnected" : $"Disconnected: {reason}");
+        }
+
+        void OnTransportFailure() => SetStatus("Connection lost");
+
+        void SetStatus(string status)
+        {
+            Status = status;
+            StatusChanged?.Invoke();
+        }
+    }
+}

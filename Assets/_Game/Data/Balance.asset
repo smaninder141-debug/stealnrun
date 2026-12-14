@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc2e6440a76887d40aca278c8cd25a5b, type: 3}
+  m_Name: Balance
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Balance
+  onFoot:
+    walkSpeed: 2.2
+    runSpeed: 5
+    sprintSpeed: 7.2
+    accelerationTime: 0.15
+    turnSpeedDegrees: 720
+    jumpHeight: 1.1
+    gravity: 25
+    staminaSeconds: 8
+    staminaRefillSeconds: 5
+    staminaRefillDelay: 1
+    standHeight: 1.8
+    crouchHeight: 1.1
+    radius: 0.35
+    carrySpeedMultiplier: 0.75
+  camera:
+    distance: 3.2
+    aimDistance: 1.6
+    shoulderOffset: 0.55
+    pivotHeight: 1.55
+    minPitch: -35
+    maxPitch: 70
+    mouseSensitivity: 0.12
+    stickSensitivity: 180
+    collisionRadius: 0.2
+  network:
+    port: 7777
+    maxPlayers: 8

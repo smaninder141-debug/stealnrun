@@ -1,0 +1,16 @@
+{
+    "name": "StealAndRun.Editor",
+    "rootNamespace": "StealAndRun.EditorTools",
+    "references": [
+        "StealAndRun.Runtime",
+        "Unity.Netcode.Runtime",
+        "Unity.InputSystem",
+        "Unity.AI.Navigation",
+        "UnityEditor.TestRunner",
+        "UnityEngine.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false
+}
