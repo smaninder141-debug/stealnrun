@@ -11,7 +11,7 @@ namespace StealAndRun.Net
     /// "-bot [mode]" on the command line; every step is logged with a "[Bot]" prefix.
     ///   drive      enter the sedan, drive north, stop, wait, bail out moving (default)
     ///   fight      shoot the other player down with the pistol, revive them, then stand as a target
-    ///   passenger  wait for a driver in the sedan, ride along and shoot the cruiser from the seat
+    ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
     /// </summary>
@@ -82,7 +82,7 @@ namespace StealAndRun.Net
             yield return FindOther(o => other = o);
 
             // Stand six metres to the side of them and let the server learn the new position.
-            _me.Motor.Teleport(other.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            _me.TeleportTo(other.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
             yield return new WaitForSeconds(2.5f);
 
             var weapons = _me.Weapons;
@@ -102,7 +102,7 @@ namespace StealAndRun.Net
             Log($"fired={fired} hits confirmed={weapons.HitsConfirmed} target downed={other.Health.IsDowned} health={other.Health.Current:0} ammo={weapons.Ammo}");
 
             // Revive them.
-            _me.Motor.Teleport(other.transform.position + new Vector3(1.2f, 0.1f, 0f), Quaternion.identity);
+            _me.TeleportTo(other.transform.position + new Vector3(1.2f, 0.1f, 0f), Quaternion.identity);
             yield return new WaitForSeconds(2.5f);
             other.Health.RequestReviveRpc(true);
             deadline = Time.time + 8f;
@@ -111,7 +111,7 @@ namespace StealAndRun.Net
             Log($"revived={!other.Health.IsDowned} target health={other.Health.Current:0}");
 
             // Now be the target: report what happens to this player for a while.
-            _me.Motor.Teleport(other.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.identity);
+            _me.TeleportTo(other.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.identity);
             float last = _me.Health.Current;
             bool wasDowned = false;
             deadline = Time.time + 40f;
@@ -133,9 +133,10 @@ namespace StealAndRun.Net
 
         IEnumerator Passenger()
         {
+            // The sports car is parked right beside the sedan: a clear shot from the right-hand seat.
             Vehicle car = null, cruiser = null;
             yield return FindCar("vehicle.sedan", c => car = c);
-            yield return FindCar("vehicle.cruiser", c => cruiser = c);
+            yield return FindCar("vehicle.sports", c => cruiser = c);
             float deadline = Time.time + 30f;
             while (!car.HasDriver && Time.time < deadline) yield return null;
             Log($"sedan has driver={car.HasDriver}");
@@ -158,7 +159,7 @@ namespace StealAndRun.Net
                 yield return null;
             }
             yield return new WaitForSeconds(0.6f);
-            Log($"from seat {_me.SeatIndex}: fired={fired} hits={weapons.HitsConfirmed} cruiser health {before:0} -> {cruiser.Health.Current:0}");
+            Log($"from seat {_me.SeatIndex}: fired={fired} hits={weapons.HitsConfirmed} target car health {before:0} -> {cruiser.Health.Current:0}");
             yield return new WaitForSeconds(20f);
         }
 
@@ -214,7 +215,7 @@ namespace StealAndRun.Net
         IEnumerator Enter(Vehicle car)
         {
             int seat = car.HasDriver ? 1 : 0;
-            _me.Motor.Teleport(car.ExitPosition(seat), Quaternion.identity);
+            _me.TeleportTo(car.ExitPosition(seat), Quaternion.identity);
             // The server validates range against the position it has received, so let it catch up.
             yield return new WaitForSeconds(2.5f);
             car.RequestEnterRpc();

@@ -252,6 +252,29 @@ namespace StealAndRun.Tests
         }
 
         [UnityTest]
+        public IEnumerator The_body_hitbox_covers_the_whole_visible_body()
+        {
+            var avatar = PlayerAvatar.Local;
+            yield return new WaitForSeconds(0.3f);
+            int mask = 1 << Layers.Hitbox;
+            Vector3 from = avatar.transform.position + new Vector3(5f, 0f, 0f);
+
+            foreach (float y in new[] { 0.1f, 0.9f, 1.5f, 1.72f })
+                Assert.IsTrue(Physics.Raycast(from + Vector3.up * y, Vector3.left, 10f, mask, QueryTriggerInteraction.Collide),
+                    $"a level shot at {y} m should hit a standing body");
+            Assert.IsFalse(Physics.Raycast(from + Vector3.up * 1.9f, Vector3.left, 10f, mask, QueryTriggerInteraction.Collide),
+                "over the head");
+
+            Hold(Key.C);
+            yield return null;
+            Hold();
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsTrue(Physics.Raycast(from + Vector3.up * 0.9f, Vector3.left, 10f, mask, QueryTriggerInteraction.Collide));
+            Assert.IsFalse(Physics.Raycast(from + Vector3.up * 1.3f, Vector3.left, 10f, mask, QueryTriggerInteraction.Collide),
+                "crouching lowers the hitbox");
+        }
+
+        [UnityTest]
         public IEnumerator The_driver_cannot_shoot()
         {
             yield return WaitForCars();

@@ -13,8 +13,9 @@ namespace StealAndRun.Combat
     public sealed class WeaponHandler : NetworkBehaviour
     {
         public const byte Holstered = byte.MaxValue;
+        // Solid things plus body hitboxes (which are triggers on their own layer).
         const int ShotMask = (1 << 0) | (1 << Layers.World) | (1 << Layers.VisionBlocker) | (1 << Layers.Vehicle)
-                             | (1 << Layers.Player) | (1 << Layers.AI);
+                             | (1 << Layers.Hitbox);
         const int CoverMask = (1 << 0) | (1 << Layers.World) | (1 << Layers.VisionBlocker);
 
         [SerializeField] Balance balance;
@@ -261,13 +262,15 @@ namespace StealAndRun.Combat
         /// <summary>Nearest thing on the line that is not the shooter or the car they sit in.</summary>
         bool Cast(Vector3 origin, Vector3 direction, float distance, out RaycastHit nearest)
         {
-            int count = Physics.RaycastNonAlloc(origin, direction, _hits, distance, ShotMask, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(origin, direction, _hits, distance, ShotMask, QueryTriggerInteraction.Collide);
             nearest = default;
             float best = float.MaxValue;
             Transform ownCar = avatar.CurrentVehicle != null ? avatar.CurrentVehicle.transform : null;
             for (int i = 0; i < count; i++)
             {
-                var t = _hits[i].collider.transform;
+                var hitCollider = _hits[i].collider;
+                if (hitCollider.isTrigger && hitCollider.gameObject.layer != Layers.Hitbox) continue;
+                var t = hitCollider.transform;
                 if (t.IsChildOf(transform) || (ownCar != null && t.IsChildOf(ownCar))) continue;
                 if (_hits[i].distance < best) { best = _hits[i].distance; nearest = _hits[i]; }
             }

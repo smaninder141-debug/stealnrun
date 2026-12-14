@@ -29,6 +29,7 @@ namespace StealAndRun.Player
         [SerializeField] CharacterController body;
         [SerializeField] PlayerHealth health;
         [SerializeField] WeaponHandler weapons;
+        [SerializeField] CapsuleCollider hitbox;
 
         public readonly NetworkVariable<FixedString32Bytes> PlayerName = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -123,6 +124,7 @@ namespace StealAndRun.Player
             SeatIndex = vehicle != null ? seat : -1;
 
             body.enabled = vehicle == null;
+            hitbox.enabled = vehicle == null;
             if (!IsOwner) return;
 
             input.SetVehicleMode(vehicle != null);
@@ -133,9 +135,19 @@ namespace StealAndRun.Player
             {
                 Vector3 exit = previous.ExitPosition(previousSeat);
                 var rotation = Quaternion.Euler(0f, previous.transform.eulerAngles.y, 0f);
-                motor.Teleport(exit, rotation);
-                networkTransform.Teleport(exit, rotation, transform.localScale);
+                TeleportTo(exit, rotation);
             }
+        }
+
+        /// <summary>
+        /// Owner only: jump to a new place. Other machines snap too instead of gliding there, so the
+        /// body is never swept through cars and walls on the way.
+        /// </summary>
+        public void TeleportTo(Vector3 position, Quaternion rotation)
+        {
+            if (!IsOwner) return;
+            motor.Teleport(position, rotation);
+            networkTransform.Teleport(position, rotation, transform.localScale);
         }
 
         void OnSceneLoadComplete(ulong clientId, string sceneName, LoadSceneMode mode)
@@ -149,8 +161,7 @@ namespace StealAndRun.Player
             var points = SpawnPoints.Instance;
             if (points == null) return;
             points.Get((int)OwnerClientId, out var position, out var rotation);
-            motor.Teleport(position, rotation);
-            networkTransform.Teleport(position, rotation, transform.localScale);
+            TeleportTo(position, rotation);
             playerCamera.SnapBehind(rotation.eulerAngles.y);
         }
 
@@ -166,6 +177,13 @@ namespace StealAndRun.Player
             var s = visual.localScale;
             s.y = Mathf.MoveTowards(s.y, targetY, 4f * Time.deltaTime);
             visual.localScale = s;
+
+            float height = BodyHeight;
+            if (!Mathf.Approximately(hitbox.height, height))
+            {
+                hitbox.height = height;
+                hitbox.center = new Vector3(0f, height * 0.5f, 0f);
+            }
         }
 
         void LateUpdate()

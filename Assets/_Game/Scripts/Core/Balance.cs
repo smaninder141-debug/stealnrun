@@ -142,6 +142,10 @@ namespace StealAndRun
         {
             public ushort port = 7777;
             public int maxPlayers = 8;
+            [Tooltip("Seconds of silence before a player is dropped.")]
+            public float disconnectTimeoutSeconds = 10f;
+            [Tooltip("Transport packet queue size. Kept large on purpose: see TECH, 'crashed client on the same network'.")]
+            public int packetQueueSize = 4096;
         }
 
         public OnFoot onFoot = new OnFoot();

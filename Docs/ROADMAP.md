@@ -13,10 +13,10 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 
 ## Current status
 
-**Milestone:** M3 — in progress (M1 and M2 gates passed by the user on 2026-12-15: "it's alright")
-**Next task:** M3.1 (combat)
-**Needs the user:** ten minutes of driving. Open `Assets/_Game/Scenes/Dev/Sandbox`, press Play. Four cars are parked east of the spawn ring: E gets in, WASD drives, Space is the handbrake, hold R to flip. Say how each car feels (too slow, too grippy, too twitchy, camera). For a second player run `Builds/DevClient/StealAndRun.exe` (add `-bot` and it drives the sedan by itself, so you can watch a remote car and ride as a passenger).
-**Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 8 EditMode + 11 PlayMode passing on 2026-12-15. Headless client check on 2026-12-15: remote client took the driver seat, got ownership, drove to 93 km/h, host rode as passenger, driver bailed at 47 km/h and the car rolled on under host ownership.
+**Milestone:** M3 — built, gate not passed yet (M1 and M2 gates passed by the user on 2026-12-15)
+**Next task:** M4.1 (teams and match flow)
+**Needs the user:** a 1v1 shoot-out, once from each seat. Open `Assets/_Game/Scenes/Dev/Sandbox`, press Play. Keys 1–4 draw a weapon (press the same key or H to put it away), right mouse aims, left mouse fires, R reloads, hold E next to a downed player to revive. For an opponent run `Builds/DevClient/StealAndRun.exe -bot fight` (it shoots you down, revives you, then stands still as a target). Say whether the guns, the aim camera and time-to-down feel fair.
+**Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 14 EditMode + 21 PlayMode passing on 2026-12-15. Bot-client checks on 2026-12-15: client downed the host with 5 pistol hits and revived it to 40; host's rifle shots reached the client (100 → 75 → 49); a client-driven sedan ran the host over at 65 km/h (downed, shoved 12 m); a client passenger shot a car from seat 1 and was refused the rifle; a new client joined after a crashed one timed out.
 **Last playtest notes:** —
 
 ---
@@ -56,12 +56,12 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 **Gate:** two players can share a car, swap drivers, chase each other in two cars, and it feels good at 150 km/h on the host *and* the client. Tune handling here until driving alone is fun.
 
 ### M3 · Combat
-- [ ] **M3.1** `WeaponDef` (pistol, SMG, shotgun, rifle), `WeaponHandler`: aim, fire, reload, spread, recoil, tracers.
-- [ ] **M3.2** `HitValidator` + `Damageable`: server-validated hits on players and vehicles. EditMode tests.
-- [ ] **M3.3** `PlayerHealth`: armor, regen, Downed state, crawl, revive.
-- [ ] **M3.4** Passengers shooting from cars.
-- [ ] **M3.6** Being hit by a car on foot (moved from M2: needs `PlayerHealth`). Until then a standing player blocks a car like a post.
-- [ ] **M3.5** Aim camera, crosshair, hit markers, health HUD.
+- [x] **M3.1** `WeaponDef` (pistol, SMG, shotgun, rifle), `WeaponHandler`: aim, fire, reload, spread, recoil, tracers.
+- [x] **M3.2** `HitValidator` + `Damageable`: server-validated hits on players and vehicles. EditMode tests.
+- [x] **M3.3** `PlayerHealth`: armor, regen, Downed state, crawl, revive.
+- [x] **M3.4** Passengers shooting from cars.
+- [x] **M3.6** Being hit by a car on foot (moved from M2: needs `PlayerHealth`). Until then a standing player blocks a car like a post.
+- [x] **M3.5** Aim camera, crosshair, hit markers, health HUD.
 
 **Gate:** a 1v1 shoot-out feels fair from both the host and the client seat.
 

@@ -180,7 +180,7 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
 | Fire | Left mouse | RT |
 | Reload | R | X |
 | Interact / enter vehicle | E (tap or hold) | Y |
-| Weapon wheel / next | 1–4, scroll | D-pad |
+| Weapon slot / next / holster | 1–4 (same key again holsters), scroll, H | D-pad left / right, down |
 | Throw / drop bag | G | RB |
 | Map · Scoreboard | M · Tab | Back · hold Back |
 | Voice / ping | V / middle mouse | LB |
@@ -199,7 +199,10 @@ Responsive first: turn-in-place is instant, acceleration 0.15 s. Camera sits ove
 
 ### 6.3 Health
 - 100 health; regenerates to 50 after 6 s without damage. Armor vest: +50, does not regenerate.
-- Being hit by a car: damage scales with speed (knocked down under 30 km/h, downed above 60 km/h).
+- Regeneration runs at 10 health per second once it starts.
+- Being hit by a car: nothing under 8 km/h; from there damage grows with speed (95 just under 60 km/h) and the victim is knocked over for 1.5 s and shoved along; at 60 km/h and above they are downed outright. The car keeps going.
+- Headshots are the top 0.32 m of the body. While downed a player crawls at 1 m/s and cannot shoot, drive or get into a car.
+- Players in a car cannot be shot directly; wreck the car to get them out.
 
 ## 7. Vehicles
 
@@ -242,6 +245,17 @@ Dots to numbers (in `VehicleDef`): Accel ● to ●●●●● = 3.5 / 5 / 6.5 
 | Spike strip | | | 2 | | — | $1,000 |
 
 - Headshots ×1.5. Hip fire spreads; aiming tightens. Target time-to-down: about 1 second at best range.
+- Detail numbers (in `WeaponDef`):
+
+| Weapon | Fire | Reload | Reach | Damage at reach | Spread hip / aimed | From a car | With a bag |
+|---|---|---|---|---|---|---|---|
+| Pistol | semi | 1.4 s | 60 m | ×0.4 | 2.0° / 0.4° | yes | yes |
+| SMG | auto | 2.0 s | 50 m | ×0.35 | 3.5° / 1.2° | yes | no |
+| Shotgun | semi | 2.6 s | 28 m | ×0.2 | 5.0° / 3.5° | no | no |
+| Rifle | auto | 2.3 s | 120 m | ×0.6 (×0.75 at point blank) | 4.0° / 0.25° | no | no |
+
+- Magazines are refilled from an unlimited reserve; an empty gun reloads by itself. Weapons start holstered: a drawn gun is evidence (§5).
+- Bullets damage cars at face value; a hit low on a wheel flattens that tyre.
 - Bought weapons are kept for the whole match, even through an arrest. Losing gear on arrest would snowball.
 - Guns are deliberately a tool for the *Run* step and for tier 2–3 jobs, not the point of the game: firing always raises heat.
 

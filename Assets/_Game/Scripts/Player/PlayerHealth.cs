@@ -224,7 +224,7 @@ namespace StealAndRun.Player
             var f = balance.onFoot;
             worldPoint = transform.position + hitSpacePoint;
             if (hitSpacePoint.y < -0.3f || hitSpacePoint.y > f.standHeight + 0.4f) return false;
-            return new Vector2(hitSpacePoint.x, hitSpacePoint.z).magnitude <= f.radius + 0.4f;
+            return new Vector2(hitSpacePoint.x, hitSpacePoint.z).magnitude <= f.radius + 0.25f;
         }
 
         public bool TakeHit(float damage, ulong attackerClientId, Vector3 hitSpacePoint, out bool critical)

@@ -11,11 +11,13 @@ namespace StealAndRun
         public const int World = 11;
         public const int VisionBlocker = 12;
         public const int Trigger = 13;
+        /// <summary>Trigger volumes that only bullets see: the exact shape of a body (TECH §6.8).</summary>
+        public const int Hitbox = 14;
 
         public static readonly (int index, string name)[] All =
         {
             (Player, "Player"), (Vehicle, "Vehicle"), (Loot, "Loot"), (Interactable, "Interactable"),
-            (AI, "AI"), (World, "World"), (VisionBlocker, "VisionBlocker"), (Trigger, "Trigger"),
+            (AI, "AI"), (World, "World"), (VisionBlocker, "VisionBlocker"), (Trigger, "Trigger"), (Hitbox, "Hitbox"),
         };
 
         /// <summary>Things a body or a camera cannot pass through.</summary>

@@ -130,10 +130,21 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - A game-view screenshot in play mode: `ScreenCapture.CaptureScreenshot("Temp/game.png")`, then read the file.
 - A headless second player: `Steal and Run → Build → Dev Client (Sandbox)`, then run `Builds/DevClient/StealAndRun.exe -batchmode -nographics -logFile <path>` while the editor is hosting the Sandbox.
 
-- The dev client takes `-bot` (a scripted player that enters the sedan, drives, stops, waits 12 s, then bails out moving; lines start with `[Bot]` in its log) and `-port N`.
-- If the editor keeps UDP 7777 bound after a failed session (`netstat -ano -p UDP | grep 7777` shows Unity.exe while not playing), hosting fails with "Server failed to bind". Restart the editor, or set `PlayerPrefs` key `dev.port` in the editor and pass the same `-port` to the client. **`dev.port` is currently 7791 on this machine; delete the key after the next editor restart.**
+- The dev client takes `-bot [drive|fight|passenger|runover|idle]` (a scripted second player, see `DevBot.cs`; its log lines start with `[Bot]`) and `-port N`.
+- If the editor keeps UDP 7777 bound after a failed session (`netstat -ano -p UDP | grep 7777` shows Unity.exe while not playing), hosting fails with "Server failed to bind". Restart the editor, or set `PlayerPrefs` key `dev.port` in the editor and pass the same `-port` to the client. **`dev.port` is currently 7792 on this machine (7777 and 7791 are stuck until the editor restarts); delete the key after the next editor restart.**
 - A player build cannot start while play mode is still closing: check `EditorApplication.isPlayingOrWillChangePlaymode` first. Confirm a build is fresh by the timestamp of `Temp/build-result.txt`.
 - A client that teleports must wait for the server to receive its new position before a range-checked request (entering a car) will pass.
+
+- **Leave play mode before editing scripts.** A recompile while the editor is hosting used to leak the UDP port; `NetworkReloadGuard` now closes the transport first, but the session is lost either way.
+- Launch the dev client from Bash with its output sent to `/dev/null`, and read its log file; piping the launch command makes the shell wait for the client to exit.
+
+### Networking facts learned the hard way
+- **Crashed client on the same machine or LAN can deafen the host** (Unity Transport 2.7.2, Windows). Packets the host keeps sending to a dead client bounce back as errors, and each one permanently uses up one of the host's receive slots (`UDPNetworkInterface` never re-queues a failed receive). With the default 128 slots the host stopped accepting anyone about four seconds of traffic later. Mitigation in `Balance.network`: `packetQueueSize = 4096` and `disconnectTimeoutSeconds = 10`. It is a mitigation, not a cure: revisit when the transport is updated, and it does not arise through Unity Relay.
+- **A CharacterController's collider is smaller than its numbers** (by about twice its skin width), so bullets use a separate trigger capsule on the `Hitbox` layer (14) that matches the visible body. Shot raycasts include that layer with triggers on, and ignore every other trigger.
+- **Teleports go through `PlayerAvatar.TeleportTo`.** Moving only the local body makes other machines glide the avatar there, sweeping its collider through cars on the way.
+- **Hits are judged in the target's own space.** A shot reports its hit point relative to the target; the server places that point on where it sees the target, then checks range, that the claimed shot line passes near it, and line of sight against the static world.
+- A remotely driven car's Rigidbody is kinematic on other machines and reports zero velocity; use `VehicleHealth.Speed` (from position change) instead.
+- A server RPC called on the host runs at once, inside the call.
 
 ## 9. Performance targets
 

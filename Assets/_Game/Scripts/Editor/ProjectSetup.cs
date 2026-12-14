@@ -61,6 +61,9 @@ namespace StealAndRun.EditorTools
             for (int i = 0; i < 32; i++)
                 Physics.IgnoreLayerCollision(Layers.Trigger, i,
                     !(i == Layers.Player || i == Layers.Vehicle || i == Layers.AI || i == Layers.Loot));
+
+            // Hitboxes exist for bullet raycasts only; they never touch anything.
+            for (int i = 0; i < 32; i++) Physics.IgnoreLayerCollision(Layers.Hitbox, i, true);
         }
 
         // ------------------------------------------------------------------ data
@@ -155,6 +158,16 @@ namespace StealAndRun.EditorTools
             gun.transform.localPosition = new Vector3(f.radius + 0.05f, f.standHeight * 0.72f, 0.32f);
             gun.SetActive(false);
 
+            // What bullets hit: the full visible body. (The CharacterController's own shape is smaller
+            // than its numbers by its skin width, so shots at the head would pass through.)
+            var hitboxObject = new GameObject("Hitbox") { layer = Layers.Hitbox };
+            hitboxObject.transform.SetParent(root.transform, false);
+            var hitbox = hitboxObject.AddComponent<CapsuleCollider>();
+            hitbox.isTrigger = true;
+            hitbox.radius = f.radius;
+            hitbox.height = f.standHeight;
+            hitbox.center = new Vector3(0f, f.standHeight * 0.5f, 0f);
+
             Set(input, "actions", actions);
             Set(motor, "balance", balance);
             Set(motor, "input", input);
@@ -179,6 +192,7 @@ namespace StealAndRun.EditorTools
             Set(hud, "balance", balance);
             Set(avatar, "health", health);
             Set(avatar, "weapons", weapons);
+            Set(avatar, "hitbox", hitbox);
             Set(health, "balance", balance);
             Set(health, "avatar", avatar);
             Set(health, "motor", motor);

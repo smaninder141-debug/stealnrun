@@ -52,6 +52,8 @@ namespace StealAndRun.Net
             Instance = this;
             _network = GetComponent<NetworkManager>();
             _transport = GetComponent<UnityTransport>();
+            _transport.DisconnectTimeoutMS = Mathf.RoundToInt(balance.network.disconnectTimeoutSeconds * 1000f);
+            _transport.MaxPacketQueueSize = balance.network.packetQueueSize;
         }
 
         void Start()
