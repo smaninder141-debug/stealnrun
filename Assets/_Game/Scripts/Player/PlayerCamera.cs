@@ -69,6 +69,9 @@ namespace StealAndRun.Player
             else if (_camera != null) _camera.fieldOfView = _baseFov;
         }
 
+        /// <summary>A panel with buttons is open: free the mouse and stop turning the view.</summary>
+        public void SetPanelOpen(bool open) => SetCursorLocked(!open);
+
         void Update()
         {
             if (input.PausePressed) SetCursorLocked(!_cursorLocked);

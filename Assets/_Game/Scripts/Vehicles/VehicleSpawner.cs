@@ -17,6 +17,11 @@ namespace StealAndRun.Vehicles
         [SerializeField] Entry[] entries;
         bool _spawned;
 
+        public static VehicleSpawner Instance { get; private set; }
+
+        void OnEnable() => Instance = this;
+        void OnDisable() { if (Instance == this) Instance = null; }
+
         void Update()
         {
             var network = NetworkManager.Singleton;
@@ -24,7 +29,25 @@ namespace StealAndRun.Vehicles
             if (!serverRunning) { _spawned = false; return; }
             if (_spawned) return;
             _spawned = true;
+            SpawnAll();
+        }
 
+        /// <summary>Server: every car back where it was parked, repaired and empty (match reset).</summary>
+        public void ServerRespawnAll()
+        {
+            var network = NetworkManager.Singleton;
+            if (network == null || !network.IsServer || !_spawned) return;
+            var old = new System.Collections.Generic.List<Vehicle>(Vehicle.All);
+            foreach (var vehicle in old)
+            {
+                vehicle.EjectAll();
+                vehicle.NetworkObject.Despawn(true);
+            }
+            SpawnAll();
+        }
+
+        void SpawnAll()
+        {
             foreach (var entry in entries)
             {
                 if (entry.prefab == null || entry.point == null) continue;

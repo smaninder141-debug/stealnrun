@@ -1,0 +1,206 @@
+using System;
+using StealAndRun.Player;
+using StealAndRun.Vehicles;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace StealAndRun.Match
+{
+    /// <summary>
+    /// The only owner of match state (TECH §6.1): phase, clock and winner. Runs on the server; everyone
+    /// else reads. One exists per session, spawned by the ConnectionManager when hosting starts.
+    ///
+    /// Lobby → Prep → Play → Results → Lobby (GDD §3.1). Until the real menu arrives (milestone 12) the
+    /// lobby doubles as a warm-up: players can already move around the scene.
+    /// </summary>
+    public sealed class MatchManager : NetworkBehaviour
+    {
+        [SerializeField] Balance balance;
+
+        readonly NetworkVariable<MatchPhase> _phase = new NetworkVariable<MatchPhase>(MatchPhase.Lobby);
+        readonly NetworkVariable<double> _phaseEndsAt = new NetworkVariable<double>(0);
+        readonly NetworkVariable<Team> _winner = new NetworkVariable<Team>(Team.None);
+        readonly NetworkVariable<int> _matchNumber = new NetworkVariable<int>(0);
+
+        bool _rosterDirty;
+
+        public static MatchManager Instance { get; private set; }
+        /// <summary>Every machine: the phase just changed.</summary>
+        public static event Action<MatchPhase> PhaseChanged;
+        /// <summary>Server: (robber, arresting cop or null when they simply ran out of time).</summary>
+        public static event Action<MatchPlayer, MatchPlayer> Busted;
+
+        public MatchPhase Phase => _phase.Value;
+        public Team Winner => _winner.Value;
+        /// <summary>How many matches have started in this session.</summary>
+        public int MatchNumber => _matchNumber.Value;
+        public float SecondsLeft => Phase == MatchPhase.Lobby || !IsSpawned ? 0f
+            : Mathf.Max(0f, (float)(_phaseEndsAt.Value - NetworkManager.ServerTime.Time));
+        /// <summary>Guns, tasers and cuffs work in the warm-up and during play, not in Prep or Results.</summary>
+        public bool CombatAllowed => Phase == MatchPhase.Lobby || Phase == MatchPhase.Play;
+        public bool CanStart => Phase == MatchPhase.Lobby
+            && TeamMath.CanStart(MatchPlayer.All.Count, TeamManager.ReadyCount(), balance.match.minPlayers);
+
+        /// <summary>True when there is no match object (plain test scenes) or combat is currently allowed.</summary>
+        public static bool CombatAllowedNow => Instance == null || Instance.CombatAllowed;
+
+        public override void OnNetworkSpawn()
+        {
+            Instance = this;
+            _phase.OnValueChanged += OnPhaseChanged;
+            if (!IsServer) return;
+            MatchPlayer.RosterChanged += OnRosterChanged;
+            PlayerHealth.WentDown += OnWentDown;
+            _rosterDirty = true;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            _phase.OnValueChanged -= OnPhaseChanged;
+            MatchPlayer.RosterChanged -= OnRosterChanged;
+            PlayerHealth.WentDown -= OnWentDown;
+            if (Instance == this) Instance = null;
+        }
+
+        void OnPhaseChanged(MatchPhase previous, MatchPhase current)
+        {
+            Debug.Log($"[Match] {previous} -> {current}");
+            PhaseChanged?.Invoke(current);
+        }
+
+        void OnRosterChanged() => _rosterDirty = true;
+
+        /// <summary>Server: a player's wish changed.</summary>
+        public void ServerRosterChanged() => _rosterDirty = true;
+
+        void Update()
+        {
+            if (!IsSpawned || !IsServer) return;
+
+            if (_rosterDirty)
+            {
+                _rosterDirty = false;
+                // Teams follow the line-up while people can still come and go; a running match keeps its teams.
+                if (Phase == MatchPhase.Lobby) TeamManager.AssignTeams(MatchPlayer.All, balance.match.copsByPlayerCount);
+            }
+
+            if (Phase != MatchPhase.Lobby && NetworkManager.ServerTime.Time >= _phaseEndsAt.Value)
+                ServerEnter(TeamMath.Next(Phase));
+        }
+
+        // ------------------------------------------------------------ requests
+
+        /// <summary>The host starts the match once everyone is ready.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestStartRpc(RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != NetworkManager.ServerClientId) return;
+            if (!CanStart) return;
+            ServerEnter(MatchPhase.Prep);
+        }
+
+        // ------------------------------------------------------------ server
+
+        /// <summary>Server, development and tests: end the current phase now.</summary>
+        public void ServerSkipPhase()
+        {
+            if (!IsServer || Phase == MatchPhase.Lobby) return;
+            ServerEnter(TeamMath.Next(Phase));
+        }
+
+        void ServerEnter(MatchPhase phase)
+        {
+            var m = balance.match;
+            float seconds = phase == MatchPhase.Prep ? m.prepSeconds
+                : phase == MatchPhase.Play ? m.playSeconds
+                : phase == MatchPhase.Results ? m.resultsSeconds : 0f;
+            _phaseEndsAt.Value = NetworkManager.ServerTime.Time + seconds;
+            _phase.Value = phase;
+
+            switch (phase)
+            {
+                case MatchPhase.Prep:
+                    _matchNumber.Value++;
+                    _winner.Value = Team.None;
+                    TeamManager.AssignTeams(MatchPlayer.All, m.copsByPlayerCount);
+                    foreach (var player in MatchPlayer.All) player.ServerResetScore();
+                    ServerResetWorld();
+                    break;
+
+                case MatchPhase.Results:
+                    _winner.Value = TeamMath.WinnerAtTimeUp();
+                    break;
+
+                case MatchPhase.Lobby:
+                    foreach (var player in MatchPlayer.All) player.ServerSetReady(false);
+                    ServerResetWorld();
+                    _rosterDirty = true;
+                    break;
+            }
+        }
+
+        /// <summary>Cars back where they were parked, every player whole and at their spawn point.</summary>
+        void ServerResetWorld()
+        {
+            if (VehicleSpawner.Instance != null) VehicleSpawner.Instance.ServerRespawnAll();
+            foreach (var player in MatchPlayer.All)
+            {
+                player.Avatar.Health.ServerRespawn();
+                player.Avatar.Weapons.ServerRefill();
+            }
+        }
+
+        /// <summary>
+        /// Where a player appears now: the shared ring in the lobby, otherwise their team's base
+        /// (Safehouse or Station, GDD §8.3).
+        /// </summary>
+        public void SpawnFor(MatchPlayer player, out Vector3 position, out Quaternion rotation)
+        {
+            var points = SpawnPoints.Instance;
+            if (points == null)
+            {
+                position = player.transform.position;
+                rotation = player.transform.rotation;
+                return;
+            }
+            if (Phase == MatchPhase.Lobby || player.Team == Team.None)
+                points.Get(Team.None, (int)player.OwnerClientId, out position, out rotation);
+            else
+                points.Get(player.Team, player.IndexInTeam(), out position, out rotation);
+        }
+
+        /// <summary>
+        /// Server: a downed player was cuffed by <paramref name="copClientId"/>, or nobody came in time
+        /// (<see cref="PlayerHealth.NoOne"/>). Robbers are busted; cops go back to the Station (GDD §4.5, §5).
+        /// </summary>
+        public void ServerPlayerOut(PlayerHealth victim, ulong copClientId)
+        {
+            if (!IsServer) return;
+            var player = victim.Avatar.Match;
+            if (player.Team != Team.Robbers)
+            {
+                victim.ServerRespawn();
+                return;
+            }
+
+            MatchPlayer cop = null;
+            if (copClientId != PlayerHealth.NoOne)
+            {
+                var copAvatar = PlayerAvatar.Find(copClientId);
+                if (copAvatar != null) cop = copAvatar.Match;
+            }
+            player.ServerAddBusted();
+            if (cop != null) cop.ServerAddArrest();
+            victim.ServerBust(balance.match.robberRespawnSeconds);
+            Debug.Log($"[Match] {player.Avatar.PlayerName.Value} busted" + (cop != null ? $" by {cop.Avatar.PlayerName.Value}" : " (time ran out)"));
+            Busted?.Invoke(player, cop);
+        }
+
+        void OnWentDown(PlayerHealth victim, ulong attackerClientId)
+        {
+            if (attackerClientId == PlayerHealth.NoOne || attackerClientId == victim.OwnerClientId) return;
+            var attacker = PlayerAvatar.Find(attackerClientId);
+            if (attacker != null) attacker.Match.ServerAddDown();
+        }
+    }
+}

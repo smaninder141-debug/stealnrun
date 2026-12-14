@@ -1,3 +1,4 @@
+using StealAndRun.Match;
 using UnityEngine;
 
 namespace StealAndRun.Combat
@@ -37,10 +38,18 @@ namespace StealAndRun.Combat
         public float recoilYaw = 0.4f;
 
         [Header("Rules")]
+        [Tooltip("Seconds a player hit by this is stunned (taser). 0 for ordinary guns.")]
+        public float stunSeconds;
+        [Tooltip("None = both teams can have it; otherwise only this team.")]
+        public Team onlyFor = Team.None;
         public bool usableFromVehicle = true;
         public bool usableWithBag = true;
         public int robberPrice;
         public int copPrice;
+
+        /// <summary>Can a player on this team carry it, and what does it cost them?</summary>
+        public bool AvailableTo(Team team) => onlyFor == Team.None || onlyFor == team;
+        public int PriceFor(Team team) => team == Team.Cops ? copPrice : robberPrice;
 
         public float FireInterval => 60f / Mathf.Max(1f, roundsPerMinute);
         public float DamageAt(float distance) =>

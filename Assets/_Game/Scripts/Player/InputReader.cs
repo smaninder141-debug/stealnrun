@@ -15,8 +15,9 @@ namespace StealAndRun.Player
         InputAction _move, _look, _sprint, _crouch, _jump, _interact, _pause;
         InputAction _drive, _vehicleLook, _handbrake, _exit, _flip, _vehiclePause;
         InputAction _attack, _aim, _reload, _vehicleAttack, _vehicleReload;
-        readonly InputAction[] _slots = new InputAction[4], _vehicleSlots = new InputAction[4];
+        readonly InputAction[] _slots = new InputAction[5], _vehicleSlots = new InputAction[5];
         InputAction _next, _previous, _holster, _vehicleNext, _vehiclePrevious, _vehicleHolster;
+        InputAction _scoreboard, _vehicleScoreboard;
 
         public bool InVehicle { get; private set; }
 
@@ -43,7 +44,7 @@ namespace StealAndRun.Player
         public bool NextWeaponPressed => (InVehicle ? _vehicleNext : _next).WasPressedThisFrame();
         public bool PreviousWeaponPressed => (InVehicle ? _vehiclePrevious : _previous).WasPressedThisFrame();
         public bool HolsterPressed => (InVehicle ? _vehicleHolster : _holster).WasPressedThisFrame();
-        /// <summary>Slot 0..3 picked with the number keys this frame, or -1.</summary>
+        /// <summary>Slot 0..4 picked with the number keys this frame, or -1.</summary>
         public int SlotPressed
         {
             get
@@ -61,6 +62,8 @@ namespace StealAndRun.Player
         /// <summary>True when Look comes from a mouse (pixels per frame) rather than a stick (-1..1).</summary>
         public bool LookIsPointer => ActiveLook.activeControl != null && ActiveLook.activeControl.device is Pointer;
         public bool PausePressed => (InVehicle ? _vehiclePause : _pause).WasPressedThisFrame();
+        /// <summary>Opens and closes the lobby panel and the scoreboard.</summary>
+        public bool ScoreboardPressed => (InVehicle ? _vehicleScoreboard : _scoreboard).WasPressedThisFrame();
 
         void Awake()
         {
@@ -92,7 +95,9 @@ namespace StealAndRun.Player
             _vehicleNext = _vehicle.FindAction("Next", true);
             _vehiclePrevious = _vehicle.FindAction("Previous", true);
             _vehicleHolster = _vehicle.FindAction("Holster", true);
-            for (int i = 0; i < 4; i++)
+            _scoreboard = _onFoot.FindAction("Scoreboard", true);
+            _vehicleScoreboard = _vehicle.FindAction("Scoreboard", true);
+            for (int i = 0; i < _slots.Length; i++)
             {
                 _slots[i] = _onFoot.FindAction("Slot" + (i + 1), true);
                 _vehicleSlots[i] = _vehicle.FindAction("Slot" + (i + 1), true);

@@ -30,6 +30,10 @@ namespace StealAndRun.Player
         [SerializeField] PlayerHealth health;
         [SerializeField] WeaponHandler weapons;
         [SerializeField] CapsuleCollider hitbox;
+        [SerializeField] MatchPlayer match;
+        [SerializeField] Renderer bodyRenderer;
+
+        MaterialPropertyBlock _tint;
 
         public readonly NetworkVariable<FixedString32Bytes> PlayerName = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -48,6 +52,8 @@ namespace StealAndRun.Player
         public PlayerHealth Health => health;
         public WeaponHandler Weapons => weapons;
         public InputReader Input => input;
+        /// <summary>Team, lobby state and score.</summary>
+        public MatchPlayer Match => match;
         /// <summary>Height of the body right now, on every machine.</summary>
         public float BodyHeight => Crouching.Value ? balance.onFoot.crouchHeight : balance.onFoot.standHeight;
         /// <summary>Where shots leave from: the eyes on foot, head height in a seat.</summary>
@@ -78,6 +84,8 @@ namespace StealAndRun.Player
             if (IsServer) PlayerName.Value = new FixedString32Bytes($"Player {OwnerClientId + 1}");
             PlayerName.OnValueChanged += OnNameChanged;
             RefreshNameTag();
+            match.TeamChanged += OnTeamChanged;
+            OnTeamChanged(match.Team);
 
             if (IsOwner && NetworkManager.SceneManager != null)
                 NetworkManager.SceneManager.OnLoadComplete += OnSceneLoadComplete;
@@ -94,6 +102,7 @@ namespace StealAndRun.Player
         public override void OnNetworkDespawn()
         {
             PlayerName.OnValueChanged -= OnNameChanged;
+            match.TeamChanged -= OnTeamChanged;
             if (IsOwner && NetworkManager != null && NetworkManager.SceneManager != null)
                 NetworkManager.SceneManager.OnLoadComplete -= OnSceneLoadComplete;
             SetLocalControl(false);
@@ -155,14 +164,30 @@ namespace StealAndRun.Player
             if (clientId == NetworkManager.LocalClientId) PlaceAtSpawnPoint();
         }
 
-        /// <summary>Owner only: the owner has authority over its own transform.</summary>
+        /// <summary>Owner only: the shared spawn ring, used on joining and after a scene change.</summary>
         public void PlaceAtSpawnPoint()
         {
             var points = SpawnPoints.Instance;
             if (points == null) return;
             points.Get((int)OwnerClientId, out var position, out var rotation);
+            PlaceAt(position, rotation);
+        }
+
+        /// <summary>Owner only: appear somewhere, looking the way the body faces.</summary>
+        public void PlaceAt(Vector3 position, Quaternion rotation)
+        {
+            if (!IsOwner) return;
             TeleportTo(position, rotation);
             playerCamera.SnapBehind(rotation.eulerAngles.y);
+        }
+
+        // Greybox: the body wears the team colour. Outfits replace this, and clean robbers stop being
+        // recognisable to cops, in milestone 6.
+        void OnTeamChanged(Team team)
+        {
+            _tint ??= new MaterialPropertyBlock();
+            _tint.SetColor("_BaseColor", TeamColors.Of(team));
+            bodyRenderer.SetPropertyBlock(_tint);
         }
 
         void Update()

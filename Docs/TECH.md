@@ -50,7 +50,7 @@ Assets/_Game/
   Scripts/
     Core/        GameBootstrap, Balance, Layers, EventFeed
     Net/         ConnectionManager, NetworkSpawner, PlayerSession, SessionService (M12)
-    Match/       MatchManager (states, clock, Crew Take), TeamManager, Scoreboard, SpawnPoints
+    Match/       MatchManager (states, clock, Crew Take), MatchPlayer, TeamManager, TeamMath, SpawnPoints
     Player/      PlayerAvatar, PlayerMotor, InputReader, PlayerCamera, PlayerHealth, PlayerInteractor, PlayerCarry
     Combat/      WeaponDef, WeaponHandler, HitValidator, Damageable, Taser, Arrest
     Vehicles/    Vehicle, VehicleMotor, VehicleSeats, VehicleHealth, Trunk, VehicleCamera, Siren
@@ -130,7 +130,7 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - A game-view screenshot in play mode: `ScreenCapture.CaptureScreenshot("Temp/game.png")`, then read the file.
 - A headless second player: `Steal and Run → Build → Dev Client (Sandbox)`, then run `Builds/DevClient/StealAndRun.exe -batchmode -nographics -logFile <path>` while the editor is hosting the Sandbox.
 
-- The dev client takes `-bot [drive|fight|passenger|runover|idle]` (a scripted second player, see `DevBot.cs`; its log lines start with `[Bot]`) and `-port N`.
+- The dev client takes `-bot [drive|fight|match|passenger|runover|idle]` (a scripted second player, see `DevBot.cs`; its log lines start with `[Bot]`) and `-port N`.
 - If the editor keeps UDP 7777 bound after a failed session (`netstat -ano -p UDP | grep 7777` shows Unity.exe while not playing), hosting fails with "Server failed to bind". Restart the editor, or set `PlayerPrefs` key `dev.port` in the editor and pass the same `-port` to the client. **`dev.port` is currently 7792 on this machine (7777 and 7791 are stuck until the editor restarts); delete the key after the next editor restart.**
 - A player build cannot start while play mode is still closing: check `EditorApplication.isPlayingOrWillChangePlaymode` first. Confirm a build is fresh by the timestamp of `Temp/build-result.txt`.
 - A client that teleports must wait for the server to receive its new position before a range-checked request (entering a car) will pass.
@@ -138,12 +138,19 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - **Leave play mode before editing scripts.** A recompile while the editor is hosting used to leak the UDP port; `NetworkReloadGuard` now closes the transport first, but the session is lost either way.
 - Launch the dev client from Bash with its output sent to `/dev/null`, and read its log file; piping the launch command makes the shell wait for the client to exit.
 
+- **Two Unity editors open at once confuse the MCP.** Each call may land on either editor. Every `RunCommand` for this project must use a `StealAndRun` type (it then fails to compile on the other editor and does nothing), and a menu call must check that `ExecuteMenuItem` returned true.
+
 ### Networking facts learned the hard way
 - **Crashed client on the same machine or LAN can deafen the host** (Unity Transport 2.7.2, Windows). Packets the host keeps sending to a dead client bounce back as errors, and each one permanently uses up one of the host's receive slots (`UDPNetworkInterface` never re-queues a failed receive). With the default 128 slots the host stopped accepting anyone about four seconds of traffic later. Mitigation in `Balance.network`: `packetQueueSize = 4096` and `disconnectTimeoutSeconds = 10`. It is a mitigation, not a cure: revisit when the transport is updated, and it does not arise through Unity Relay.
 - **A CharacterController's collider is smaller than its numbers** (by about twice its skin width), so bullets use a separate trigger capsule on the `Hitbox` layer (14) that matches the visible body. Shot raycasts include that layer with triggers on, and ignore every other trigger.
 - **Teleports go through `PlayerAvatar.TeleportTo`.** Moving only the local body makes other machines glide the avatar there, sweeping its collider through cars on the way.
 - **Hits are judged in the target's own space.** A shot reports its hit point relative to the target; the server places that point on where it sees the target, then checks range, that the claimed shot line passes near it, and line of sight against the static world.
 - A remotely driven car's Rigidbody is kinematic on other machines and reports zero velocity; use `VehicleHealth.Speed` (from position change) instead.
+- **The match object is spawned by `ConnectionManager` when hosting starts** (`Prefabs/Network/Match.prefab`: `MatchManager` + `MatchHud`). It is not part of any scene and lives as long as the session. `MatchPlayer` on the player prefab holds team, wish, ready and score.
+- **`TeamMath` is the pure part** (split table, wishes, start rule, phase order); `TeamManager` applies it to the players; `MatchManager` owns phase, clock and winner and is the only thing that calls a bust (`ServerPlayerOut`). `PlayerHealth` reports "cuffed" or "nobody came" to it and never decides the consequence itself.
+- **Holding Interact on a player is one request** (`PlayerHealth.RequestHoldRpc`); the server works out from the two teams whether it is a revive or a cuffing (`HoldFor`), and the same function drives the prompt on the client.
+- `MatchManager.ServerSkipPhase()` ends the current phase now (tests, bot checks).
+- A host that enters two phases in one frame shows clients only the last one: never rely on a client seeing every phase.
 - A server RPC called on the host runs at once, inside the call.
 
 ## 9. Performance targets

@@ -48,6 +48,9 @@ Every feature must serve at least one pillar, otherwise it goes to `IDEAS.md`.
 - **Prep:** robbers spawn at the Safehouse, cops at the Police Station. Everyone picks a starting loadout. Robbers cannot commit crimes yet.
 - **Play:** the loop.
 - **Results:** winner, scoreboard, awards (Biggest Score, Top Cop, Getaway Driver, Most Wanted).
+- Nobody can fire, tase or cuff during Prep or Results.
+- The host starts the match once every player is ready. Joining is possible in the Lobby only.
+- Starting a match, and returning to the Lobby, puts every car back where it was parked (repaired, empty) and every player at their spawn point with full health and full magazines.
 
 ### 3.2 Teams
 
@@ -57,6 +60,9 @@ Every feature must serve at least one pillar, otherwise it goes to `IDEAS.md`.
 | Robbers | 1 | 2 | 3 | 3 | 4 | 4 | 5 |
 
 AI police fill the gap: fewer human cops means more AI units (section 9.3).
+
+- In the Lobby a player asks for Robbers, Cops or "any team". A wish is granted while that team has room, earlier joiners first; everyone else fills the remaining seats. Changing your wish un-readies you.
+- Teams are fixed once the match starts. A player alone (development only) is a robber.
 
 ### 3.3 Winning — the Crew Take
 One number decides the match: the **Crew Take**, the total value the robbers have fenced.
@@ -146,7 +152,8 @@ Loot only counts when sold.
 ### 4.5 Getting busted
 - At 0 health a robber is **Downed** for 20 s: can crawl, cannot act.
 - A teammate **revives** in 4 s (back at 40 health).
-- A cop **cuffs** in 2 s. A tased robber (stunned 4 s) can be cuffed without being shot.
+- A cop **cuffs** in 2 s, from within 2.2 m, by holding Interact. A tased robber (stunned 4 s) can be cuffed without being shot. The cuffing stops if the robber gets up, or the cop moves away, is downed or stunned.
+- While busted the robber lies where they were caught and cannot move, act or be hurt.
 - Cuffed, or the timer runs out → **Busted**: bags dropped, 30 % of wallet lost, bail off the Crew Take, respawn at the Safehouse after 15 s with heat 0.
 
 ## 5. The cop loop
@@ -180,7 +187,7 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
 | Fire | Left mouse | RT |
 | Reload | R | X |
 | Interact / enter vehicle | E (tap or hold) | Y |
-| Weapon slot / next / holster | 1–4 (same key again holsters), scroll, H | D-pad left / right, down |
+| Weapon slot / next / holster | 1–5 (same key again holsters), scroll, H | D-pad left / right, down |
 | Throw / drop bag | G | RB |
 | Map · Scoreboard | M · Tab | Back · hold Back |
 | Voice / ping | V / middle mouse | LB |
@@ -254,6 +261,7 @@ Dots to numbers (in `VehicleDef`): Accel ● to ●●●●● = 3.5 / 5 / 6.5 
 | Shotgun | semi | 2.6 s | 28 m | ×0.2 | 5.0° / 3.5° | no | no |
 | Rifle | auto | 2.3 s | 120 m | ×0.6 (×0.75 at point blank) | 4.0° / 0.25° | no | no |
 
+- The taser is slot 5, cops only: one dart, 3 s reload, 12 m reach, no damage, not usable from a car. It stuns whoever it hits.
 - Magazines are refilled from an unlimited reserve; an empty gun reloads by itself. Weapons start holstered: a drawn gun is evidence (§5).
 - Bullets damage cars at face value; a hit low on a wheel flattens that tyre.
 - Bought weapons are kept for the whole match, even through an arrest. Losing gear on arrest would snowball.

@@ -1,4 +1,5 @@
 using System;
+using StealAndRun.Match;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
@@ -14,6 +15,8 @@ namespace StealAndRun.Net
     public sealed class ConnectionManager : MonoBehaviour
     {
         [SerializeField] Balance balance;
+        [Tooltip("Spawned once per session by the server: owns the match state.")]
+        [SerializeField] NetworkObject matchPrefab;
 
         NetworkManager _network;
         UnityTransport _transport;
@@ -63,6 +66,14 @@ namespace StealAndRun.Net
             _network.OnClientConnectedCallback += OnClientConnected;
             _network.OnClientDisconnectCallback += OnClientDisconnected;
             _network.OnTransportFailure += OnTransportFailure;
+            _network.OnServerStarted += OnServerStarted;
+        }
+
+        void OnServerStarted()
+        {
+            if (matchPrefab == null || MatchManager.Instance != null) return;
+            // Not tied to a scene: it lives as long as the session.
+            Instantiate(matchPrefab).Spawn(false);
         }
 
         void OnDestroy()
@@ -73,6 +84,7 @@ namespace StealAndRun.Net
             _network.OnClientConnectedCallback -= OnClientConnected;
             _network.OnClientDisconnectCallback -= OnClientDisconnected;
             _network.OnTransportFailure -= OnTransportFailure;
+            _network.OnServerStarted -= OnServerStarted;
         }
 
         public bool StartHost()
@@ -113,9 +125,11 @@ namespace StealAndRun.Net
         void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
             bool full = _network.ConnectedClientsIds.Count >= balance.network.maxPlayers;
-            response.Approved = !full;
-            response.CreatePlayerObject = !full;
-            response.Reason = full ? "The match is full." : null;
+            // Joining is for the lobby only (TECH §2.4).
+            bool running = MatchManager.Instance != null && MatchManager.Instance.Phase != MatchPhase.Lobby;
+            response.Approved = !full && !running;
+            response.CreatePlayerObject = response.Approved;
+            response.Reason = full ? "The match is full." : running ? "A match is in progress. Try again when it ends." : null;
             response.Pending = false;
         }
 

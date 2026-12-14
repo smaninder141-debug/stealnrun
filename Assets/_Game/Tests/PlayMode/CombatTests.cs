@@ -44,7 +44,9 @@ namespace StealAndRun.Tests
             Assert.AreEqual(100f, avatar.Health.Current);
             Assert.AreEqual(0f, avatar.Health.Armor);
             Assert.IsNull(avatar.Weapons.Equipped, "weapons start holstered: a drawn gun is evidence");
-            Assert.AreEqual(4, avatar.Weapons.Catalog.Count);
+            Assert.AreEqual(5, avatar.Weapons.Catalog.Count);
+            Assert.IsTrue(avatar.Weapons.Owns(3), "development loadout: every gun");
+            Assert.IsFalse(avatar.Weapons.Owns(4), "a player alone is a robber, and the taser is for cops");
             Assert.AreEqual("weapon.pistol", avatar.Weapons.Catalog.Get(0).id);
             Assert.IsTrue(avatar.Weapons.Owns(0));
             Assert.IsFalse(avatar.Weapons.TryFire(avatar.transform.position + avatar.transform.forward * 5f, false), "no gun in hand");
@@ -205,7 +207,7 @@ namespace StealAndRun.Tests
             Assert.AreEqual(1.0f, speed, 0.15f, "crawl speed");
             Assert.IsTrue(avatar.Crouching.Value, "low on the ground while downed");
 
-            health.Respawn();
+            health.ServerRespawn();
             yield return new WaitForSeconds(0.5f);
             Assert.IsFalse(health.IsDowned);
             Assert.AreEqual(100f, health.Current);

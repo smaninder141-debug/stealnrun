@@ -1,4 +1,5 @@
 using System;
+using StealAndRun.Match;
 using StealAndRun.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -85,12 +86,8 @@ namespace StealAndRun.Combat
         {
             if (IsServer)
             {
-                // Everyone starts with the free pistol. Until the gun shop exists (milestone 7) the
-                // development switch hands out the rest as well.
-                uint mask = 0;
-                for (int i = 0; i < catalog.Count; i++)
-                    if (balance.combat.devAllWeapons || catalog.weapons[i].robberPrice == 0) mask |= 1u << i;
-                _ownedMask.Value = mask;
+                avatar.Match.TeamChanged += ServerGiveLoadout;
+                ServerGiveLoadout(avatar.Match.Team);
             }
             _equipped.OnValueChanged += OnEquippedChanged;
             RefreshGun();
@@ -99,6 +96,39 @@ namespace StealAndRun.Combat
         public override void OnNetworkDespawn()
         {
             _equipped.OnValueChanged -= OnEquippedChanged;
+            avatar.Match.TeamChanged -= ServerGiveLoadout;
+        }
+
+        /// <summary>
+        /// Server: what this player carries. Each team gets its free gear (pistol; taser for cops).
+        /// Until the gun shop exists (milestone 9) the development switch hands out the paid guns too.
+        /// </summary>
+        void ServerGiveLoadout(Team team)
+        {
+            uint mask = 0;
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                var def = catalog.weapons[i];
+                if (!def.AvailableTo(team)) continue;
+                if (balance.combat.devAllWeapons || def.PriceFor(team) == 0) mask |= 1u << i;
+            }
+            _ownedMask.Value = mask;
+        }
+
+        /// <summary>Server: full magazines for a fresh start (match reset).</summary>
+        public void ServerRefill()
+        {
+            if (!IsServer) return;
+            for (int i = 0; i < catalog.Count; i++) _serverAmmo[i] = catalog.weapons[i].magazine;
+            _serverReloadingWeapon = -1;
+            RefillOwnerRpc();
+        }
+
+        [Rpc(SendTo.Owner)]
+        void RefillOwnerRpc()
+        {
+            for (int i = 0; i < catalog.Count; i++) _ammo[i] = catalog.weapons[i].magazine;
+            _reloadingWeapon = -1;
         }
 
         void OnEquippedChanged(byte previous, byte current) => RefreshGun();
@@ -133,7 +163,9 @@ namespace StealAndRun.Combat
 
             // A weapon that is not allowed in a car goes away when you sit down; so does any gun when downed.
             if (def != null && avatar.CurrentVehicle != null && (driving || !def.usableFromVehicle)) { Equip(-1); def = null; }
-            if (def != null && health.IsDowned) { Equip(-1); def = null; }
+            if (def != null && (health.IsDowned || health.IsBusted)) { Equip(-1); def = null; }
+            // A team change can take a weapon away (the taser belongs to cops).
+            if (def != null && !Owns(EquippedIndex)) { Equip(-1); def = null; }
 
             if (input.enabled && canAct && !driving)
             {
@@ -217,6 +249,7 @@ namespace StealAndRun.Combat
         {
             int index = EquippedIndex;
             if (!IsOwner || index < 0 || !health.CanAct || avatar.SeatIndex == 0) return false;
+            if (!MatchManager.CombatAllowedNow) return false;
             var def = catalog.weapons[index];
             if (avatar.CurrentVehicle != null && !def.usableFromVehicle) return false;
 
@@ -347,6 +380,7 @@ namespace StealAndRun.Combat
                 if (reach > 0f && Physics.Raycast(origin, toTarget.normalized, reach, CoverMask, QueryTriggerInteraction.Ignore)) continue;
 
                 bool downed = target.TakeHit(def.DamageAt(distance), OwnerClientId, pellets[i].HitSpacePoint, out bool critical);
+                if (def.stunSeconds > 0f && target is PlayerHealth struck) struck.ServerStun(def.stunSeconds);
                 anyHit = true;
                 anyCritical |= critical;
                 anyDowned |= downed;
@@ -363,6 +397,7 @@ namespace StealAndRun.Combat
             def = catalog.Get(weapon);
             if (def == null || !Owns(weapon) || pellets == null || pellets.Length == 0 || pellets.Length > def.pellets) return false;
             if (!health.CanAct || avatar.SeatIndex == 0) return false;
+            if (!MatchManager.CombatAllowedNow) return false;
             if (avatar.CurrentVehicle != null && !def.usableFromVehicle) return false;
 
             ServerFinishReload();

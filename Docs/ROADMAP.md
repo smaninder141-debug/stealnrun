@@ -13,10 +13,11 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 
 ## Current status
 
-**Milestone:** M3 — built, gate not passed yet (M1 and M2 gates passed by the user on 2026-12-15)
-**Next task:** M4.1 (teams and match flow)
-**Needs the user:** a 1v1 shoot-out, once from each seat. Open `Assets/_Game/Scenes/Dev/Sandbox`, press Play. Keys 1–4 draw a weapon (press the same key or H to put it away), right mouse aims, left mouse fires, R reloads, hold E next to a downed player to revive. For an opponent run `Builds/DevClient/StealAndRun.exe -bot fight` (it shoots you down, revives you, then stands still as a target). Say whether the guns, the aim camera and time-to-down feel fair.
-**Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 14 EditMode + 21 PlayMode passing on 2026-12-15. Bot-client checks on 2026-12-15: client downed the host with 5 pistol hits and revived it to 40; host's rifle shots reached the client (100 → 75 → 49); a client-driven sedan ran the host over at 65 km/h (downed, shoved 12 m); a client passenger shot a car from seat 1 and was refused the rifle; a new client joined after a crashed one timed out.
+**Milestone:** M4 — built, gate not passed yet. (M3 is built too; its feel check was skipped by the user on 2026-12-15, who asked to start M4. M1 and M2 gates passed on 2026-12-15.)
+**Next task:** M5.1 (loot bags)
+**Needs the user:** one full match with a second player, then start it again. Open `Assets/_Game/Scenes/Dev/Sandbox`, press Play, run `Builds/DevClient/StealAndRun.exe -port 7792 -screen-fullscreen 0` for player 2. In either window press Tab for the lobby panel: pick a team, Ready, and the host presses Start. Cops: key 5 is the taser; tase or shoot a robber down, then hold E to cuff. Tab during play is the scoreboard. Say whether the flow is clear and whether tase → cuff feels fair. The M3 question is still open too: do the guns, the aim camera and time-to-down feel fair?
+**Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 27 EditMode + 25 PlayMode passing on 2026-12-15. Bot-client check on 2026-12-15 (`-bot match`): the client asked for cops and got it; Prep put it at the Station with weapons locked; in Play it tased the host (stunned, no damage), cuffed and busted it (15 s), and the host came back at the Safehouse; Results showed the cops winning and the arrest; back in the lobby everyone was un-readied. In a second match the host took the cop seat, and tased and cuffed the client the same way. A third client that tried to join during play was refused.
+**Known gaps in M4:** the robbers cannot win until the Crew Take exists (M5.5), so every match ends with the cops winning on time. Bail, wallet loss and dropped bags on a bust also arrive in M5. Awards on the results screen need systems from later milestones. The lobby is a panel over the Sandbox (a warm-up where you can already move and shoot) until the real menu in M12.2; host options (match length, target, AI density) come then too.
 **Last playtest notes:** —
 
 ---
@@ -66,11 +67,11 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 **Gate:** a 1v1 shoot-out feels fair from both the host and the client seat.
 
 ### M4 · Teams and the match
-- [ ] **M4.1** `TeamManager`: team split table (GDD §3.2), auto-balance. EditMode tests.
-- [ ] **M4.2** `MatchManager`: Lobby → Prep → Play → Results, clock, restart.
-- [ ] **M4.3** Lobby UI: list, team, ready, start. Spawn points per team.
-- [ ] **M4.4** Arrest: taser stun, cuff Downed/stunned robbers, Busted flow, respawn timers for both teams.
-- [ ] **M4.5** Scoreboard and results screen v0.
+- [x] **M4.1** `TeamManager`: team split table (GDD §3.2), auto-balance. EditMode tests.
+- [x] **M4.2** `MatchManager`: Lobby → Prep → Play → Results, clock, restart.
+- [x] **M4.3** Lobby UI: list, team, ready, start. Spawn points per team.
+- [x] **M4.4** Arrest: taser stun, cuff Downed/stunned robbers, Busted flow, respawn timers for both teams.
+- [x] **M4.5** Scoreboard and results screen v0.
 
 **Gate:** a full match of "tag with guns and cars" runs start to finish and restarts without errors.
 

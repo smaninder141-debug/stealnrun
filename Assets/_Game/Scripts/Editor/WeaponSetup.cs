@@ -16,9 +16,10 @@ namespace StealAndRun.EditorTools
             public float damage; public int pellets; public float rpm; public bool auto; public int mag; public float reload;
             public float bestMin, bestMax, max, near, far, hip, aim, recoil, recoilYaw;
             public bool vehicle, bag; public int robber, cop;
+            public float stun; public StealAndRun.Match.Team onlyFor;
         }
 
-        // Order matters: it is the slot number (keys 1–4) and the index sent over the network.
+        // Order matters: it is the slot number (keys 1–5) and the index sent over the network.
         static readonly Row[] Rows =
         {
             new Row { name = "Pistol", tint = new Color(0.75f, 0.75f, 0.78f), size = new Vector3(0.05f, 0.14f, 0.22f),
@@ -37,6 +38,11 @@ namespace StealAndRun.EditorTools
                 damage = 30, pellets = 1, rpm = 480, auto = true, mag = 25, reload = 2.3f,
                 bestMin = 15, bestMax = 60, max = 120, near = 0.75f, far = 0.6f, hip = 4f, aim = 0.25f, recoil = 0.9f, recoilYaw = 0.35f,
                 vehicle = false, bag = false, robber = 6000, cop = 5000 },
+            // One dart, then a long reload. No damage: it stuns so a cop can cuff without shooting.
+            new Row { name = "Taser", tint = new Color(0.98f, 0.9f, 0.2f), size = new Vector3(0.06f, 0.13f, 0.18f),
+                damage = 0, pellets = 1, rpm = 60, auto = false, mag = 1, reload = 3.0f,
+                bestMin = 0, bestMax = 12, max = 12, near = 1f, far = 1f, hip = 1.5f, aim = 0.5f, recoil = 0.5f, recoilYaw = 0.2f,
+                vehicle = false, bag = true, robber = 0, cop = 0, stun = 4f, onlyFor = StealAndRun.Match.Team.Cops },
         };
 
         [MenuItem("Steal and Run/Setup/Weapon Definitions", priority = 23)]
@@ -75,6 +81,8 @@ namespace StealAndRun.EditorTools
                     def.usableWithBag = r.bag;
                     def.robberPrice = r.robber;
                     def.copPrice = r.cop;
+                    def.stunSeconds = r.stun;
+                    def.onlyFor = r.onlyFor;
                     AssetDatabase.CreateAsset(def, path);
                 }
                 defs[i] = def;

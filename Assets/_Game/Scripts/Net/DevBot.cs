@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using StealAndRun.Match;
 using StealAndRun.Player;
 using StealAndRun.Vehicles;
 using UnityEngine;
@@ -10,7 +11,10 @@ namespace StealAndRun.Net
     /// Development only: a scripted player for testing networking without a second human. Started with
     /// "-bot [mode]" on the command line; every step is logged with a "[Bot]" prefix.
     ///   drive      enter the sedan, drive north, stop, wait, bail out moving (default)
-    ///   fight      shoot the other player down with the pistol, revive them, then stand as a target
+    ///   fight      shoot the other player down with the pistol, hold Interact on them (revive a
+    ///              team-mate, cuff a robber), then stand as a target
+    ///   match      ask to be a cop, ready up, and in the first match tase and cuff the other player;
+    ///              then ready up again for a second match
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -34,6 +38,7 @@ namespace StealAndRun.Net
             switch (mode)
             {
                 case "fight": yield return Fight(); break;
+                case "match": yield return PlayMatch(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -101,14 +106,15 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(0.5f);
             Log($"fired={fired} hits confirmed={weapons.HitsConfirmed} target downed={other.Health.IsDowned} health={other.Health.Current:0} ammo={weapons.Ammo}");
 
-            // Revive them.
+            // Hold Interact on them: a team-mate is revived, a robber is cuffed by a cop.
             _me.TeleportTo(other.transform.position + new Vector3(1.2f, 0.1f, 0f), Quaternion.identity);
             yield return new WaitForSeconds(2.5f);
-            other.Health.RequestReviveRpc(true);
+            Log($"holding on them would: {other.Health.HoldFor(_me)} (me={_me.Match.Team}, them={other.Match.Team})");
+            other.Health.RequestHoldRpc(true);
             deadline = Time.time + 8f;
             while (other.Health.IsDowned && Time.time < deadline) yield return null;
             yield return new WaitForSeconds(0.3f);
-            Log($"revived={!other.Health.IsDowned} target health={other.Health.Current:0}");
+            Log($"revived={other.Health.CanAct} busted={other.Health.IsBusted} target health={other.Health.Current:0}");
 
             // Now be the target: report what happens to this player for a while.
             _me.TeleportTo(other.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.identity);
@@ -129,6 +135,79 @@ namespace StealAndRun.Net
                 }
                 yield return null;
             }
+        }
+
+        IEnumerator PlayMatch()
+        {
+            var mine = _me.Match;
+            float deadline = Time.time + 10f;
+            while (MatchManager.Instance == null && Time.time < deadline) yield return null;
+            if (MatchManager.Instance == null) { Log("no match object arrived"); yield break; }
+            var match = MatchManager.Instance;
+
+            mine.RequestTeamRpc(Team.Cops);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            yield return new WaitForSeconds(0.5f);
+            Log($"lobby: phase={match.Phase} team={mine.Team} asked={mine.Wish} ready={mine.Ready} players={MatchPlayer.All.Count}");
+
+            for (int round = 1; round <= 2; round++)
+            {
+                deadline = Time.time + 180f;
+                while (match.Phase != MatchPhase.Prep && Time.time < deadline) yield return null;
+                yield return new WaitForSeconds(1f);
+                Log($"match {match.MatchNumber}: phase={match.Phase} team={mine.Team} at {_me.transform.position} clock={TeamMath.Clock(match.SecondsLeft)}");
+                _me.Weapons.Equip(0);
+                yield return new WaitForSeconds(0.3f);
+                Log($"prep: can fire={_me.Weapons.TryFire(_me.transform.position + _me.transform.forward * 5f, false)}");
+                _me.Weapons.Equip(-1);
+
+                while (match.Phase != MatchPhase.Play && Time.time < deadline) yield return null;
+                Log($"play started, clock={TeamMath.Clock(match.SecondsLeft)}");
+                if (round == 1) yield return Arrest();
+
+                while (match.Phase != MatchPhase.Results && Time.time < deadline) yield return null;
+                Log($"results: winner={match.Winner} my arrests={mine.Arrests}");
+                while (match.Phase != MatchPhase.Lobby && Time.time < deadline) yield return null;
+                yield return new WaitForSeconds(1f);
+                Log($"back in the lobby: ready={mine.Ready} at {_me.transform.position}");
+                mine.RequestReadyRpc(true);
+            }
+            yield return new WaitForSeconds(5f);
+        }
+
+        IEnumerator Arrest()
+        {
+            PlayerAvatar other = null;
+            yield return FindOther(o => other = o);
+            var weapons = _me.Weapons;
+
+            _me.TeleportTo(other.transform.position + new Vector3(1.8f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            yield return new WaitForSeconds(2.5f);
+            int taser = weapons.Catalog.IndexOf("weapon.taser");
+            weapons.Equip(taser);
+            yield return new WaitForSeconds(0.3f);
+            Log($"taser owned={weapons.Owns(taser)} in hand={weapons.Equipped?.displayName}; robber owns taser={other.Weapons.Owns(taser)}");
+            Log($"before the taser, holding on them would: {other.Health.HoldFor(_me)}");
+
+            float deadline = Time.time + 3f;
+            while (!other.Health.IsStunned && Time.time < deadline)
+            {
+                weapons.TryFire(other.transform.position + Vector3.up * 1.0f, true);
+                yield return null;
+            }
+            Log($"tased: stunned={other.Health.IsStunned} health={other.Health.Current:0} would now: {other.Health.HoldFor(_me)}");
+
+            other.Health.RequestHoldRpc(true);
+            deadline = Time.time + 4f;
+            while (!other.Health.IsBusted && Time.time < deadline) yield return null;
+            yield return new WaitForSeconds(0.5f);
+            Log($"cuffed: busted={other.Health.IsBusted} back in {other.Health.BustedSecondsLeft:0} s; my arrests={_me.Match.Arrests} their busts={other.Match.TimesBusted}");
+
+            deadline = Time.time + 25f;
+            while (other.Health.IsBusted && Time.time < deadline) yield return null;
+            yield return new WaitForSeconds(1f);
+            Log($"robber is back: health={other.Health.Current:0} at {other.transform.position}");
         }
 
         IEnumerator Passenger()

@@ -20,6 +20,7 @@ GameObject:
   - component: {fileID: 676784022780755557}
   - component: {fileID: 8192008241308958032}
   - component: {fileID: 4515819534842804173}
+  - component: {fileID: 1256930978068085034}
   m_Layer: 6
   m_Name: Player
   m_TagString: Untagged
@@ -82,7 +83,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 4245311604
+  GlobalObjectIdHash: 356675515
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -211,6 +212,8 @@ MonoBehaviour:
   health: {fileID: 8192008241308958032}
   weapons: {fileID: 4515819534842804173}
   hitbox: {fileID: 3784150795293311165}
+  match: {fileID: 1256930978068085034}
+  bodyRenderer: {fileID: 1447123661077387393}
 --- !u!114 &6788197975001956621
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -282,6 +285,20 @@ MonoBehaviour:
   gun: {fileID: 8431247999389737808}
   gunRenderer: {fileID: 1651752451212465716}
   tracerMaterial: {fileID: 2100000, guid: c9b35feaf44759b4783ce62c64f84810, type: 2}
+--- !u!114 &1256930978068085034
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 915380715437097954}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c054a2901244db4d8fca61294667107, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Match.MatchPlayer
+  ShowTopMostFoldoutHeaderGroup: 1
+  avatar: {fileID: 6978930388011677364}
 --- !u!1 &1412409725523478114
 GameObject:
   m_ObjectHideFlags: 0

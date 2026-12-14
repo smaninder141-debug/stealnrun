@@ -2,10 +2,15 @@ using UnityEngine;
 
 namespace StealAndRun.Match
 {
-    /// <summary>Where players appear in a scene. One per gameplay scene.</summary>
+    /// <summary>
+    /// Where players appear in a scene. One per gameplay scene: a shared set for the lobby, the
+    /// Safehouse for robbers and the Station for cops (GDD §8.3).
+    /// </summary>
     public sealed class SpawnPoints : MonoBehaviour
     {
         [SerializeField] Transform[] points;
+        [SerializeField] Transform[] robberPoints;
+        [SerializeField] Transform[] copPoints;
 
         public static SpawnPoints Instance { get; private set; }
         public int Count => points == null ? 0 : points.Length;
@@ -13,24 +18,37 @@ namespace StealAndRun.Match
         void OnEnable() => Instance = this;
         void OnDisable() { if (Instance == this) Instance = null; }
 
-        public void Get(int index, out Vector3 position, out Quaternion rotation)
+        /// <summary>A shared (lobby) spawn point.</summary>
+        public void Get(int index, out Vector3 position, out Quaternion rotation) => Get(Team.None, index, out position, out rotation);
+
+        /// <summary>A spawn point at a team's base; falls back to the shared set if the scene has none.</summary>
+        public void Get(Team team, int index, out Vector3 position, out Quaternion rotation)
         {
-            if (Count == 0)
+            var set = team == Team.Robbers ? robberPoints : team == Team.Cops ? copPoints : points;
+            if (set == null || set.Length == 0) set = points;
+            if (set == null || set.Length == 0)
             {
                 position = transform.position;
                 rotation = transform.rotation;
                 return;
             }
-            var t = points[((index % Count) + Count) % Count];
+            var t = set[((index % set.Length) + set.Length) % set.Length];
             position = t.position;
             rotation = t.rotation;
         }
 
         void OnDrawGizmos()
         {
-            if (points == null) return;
-            Gizmos.color = Color.green;
-            foreach (var t in points)
+            Draw(points, Color.green);
+            Draw(robberPoints, TeamColors.Robbers);
+            Draw(copPoints, TeamColors.Cops);
+        }
+
+        static void Draw(Transform[] set, Color color)
+        {
+            if (set == null) return;
+            Gizmos.color = color;
+            foreach (var t in set)
             {
                 if (t == null) continue;
                 Gizmos.DrawWireSphere(t.position + Vector3.up * 0.9f, 0.4f);

@@ -43,24 +43,24 @@ namespace StealAndRun.Player
                 DrawCrosshair(w, h, weapons);
             }
             else if (avatar.SeatIndex != 0 && health.CanAct)
-                GUI.Label(new Rect(w - 320, h - 170, 300, 30), "1–4 draw a weapon", _right);
+                GUI.Label(new Rect(w - 320, h - 170, 300, 30), "1–5 draw a weapon", _right);
 
-            // ---- downed
-            if (health.IsDowned)
-            {
-                string text = health.BeingRevived
-                    ? $"Being revived… {health.ReviveProgress * 100f:0}%"
-                    : $"DOWNED — {health.DownedSecondsLeft:0} s";
-                GUI.Label(new Rect(0, h * 0.3f, w, 50), text, _centerBig);
-            }
+            // ---- downed, stunned, cuffed, busted
+            string state = null;
+            if (health.IsBusted) state = $"BUSTED — back in {health.BustedSecondsLeft:0} s";
+            else if (health.BeingCuffed) state = $"Being cuffed… {health.HoldProgress * 100f:0}%";
+            else if (health.BeingRevived) state = $"Being revived… {health.HoldProgress * 100f:0}%";
+            else if (health.IsDowned) state = $"DOWNED — {health.DownedSecondsLeft:0} s";
+            else if (health.IsStunned) state = "STUNNED";
+            if (state != null) GUI.Label(new Rect(0, h * 0.3f, w, 50), state, _centerBig);
 
             if (vehicle != null)
             {
                 string seat = avatar.SeatIndex == 0 ? "Driver" : $"Passenger {avatar.SeatIndex}";
-                string state = vehicle.Health.IsDead ? "WRECKED" : vehicle.Health.IsSmoking ? "SMOKING" : "";
+                string wear = vehicle.Health.IsDead ? "WRECKED" : vehicle.Health.IsSmoking ? "SMOKING" : "";
                 GUI.Label(new Rect(w - 320, h - 110, 300, 40), $"{vehicle.Motor.SpeedKmh:0} km/h", _big);
                 GUI.Label(new Rect(w - 320, h - 70, 300, 30),
-                    $"{vehicle.Def.displayName} · {seat} · {vehicle.Health.Current:0}/{vehicle.Health.Max:0} {state}", _right);
+                    $"{vehicle.Def.displayName} · {seat} · {vehicle.Health.Current:0}/{vehicle.Health.Max:0} {wear}", _right);
                 string keys = avatar.SeatIndex == 0
                     ? "E exit · Space handbrake · R (hold) flip"
                     : "E exit · 1–2 weapon · Mouse fire · R reload";
@@ -68,12 +68,13 @@ namespace StealAndRun.Player
                 return;
             }
 
-            var revive = health.ReviveCandidate;
-            if (revive != null)
+            var held = health.HoldCandidate;
+            if (held != null)
             {
-                string text = revive.BeingRevived
-                    ? $"Reviving… {revive.ReviveProgress * 100f:0}%"
-                    : $"Hold E — revive {revive.Avatar.PlayerName.Value}";
+                bool cuff = health.HoldCandidateKind == PlayerHealth.HoldKind.Cuff;
+                string text = held.BeingHeld != PlayerHealth.HoldKind.None
+                    ? $"{(cuff ? "Cuffing" : "Reviving")}… {held.HoldProgress * 100f:0}%"
+                    : $"Hold E — {(cuff ? "cuff" : "revive")} {held.Avatar.PlayerName.Value}";
                 GUI.Label(new Rect(0, h * 0.62f, w, 30), text, _small);
             }
             else if (vehicleControl.Candidate != null)

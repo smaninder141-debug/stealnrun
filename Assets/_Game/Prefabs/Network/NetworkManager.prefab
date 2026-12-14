@@ -121,6 +121,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Net.ConnectionManager
   balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
+  matchPrefab: {fileID: 2481430138717883467, guid: ee2a75f13429446438264eff8d8461e7, type: 3}
 --- !u!114 &5131676718255324894
 MonoBehaviour:
   m_ObjectHideFlags: 0

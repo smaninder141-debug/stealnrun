@@ -138,6 +138,29 @@ namespace StealAndRun
         }
 
         [Serializable]
+        public sealed class MatchRules
+        {
+            [Header("Flow - GDD 3.1")]
+            public float prepSeconds = 30f;
+            public float playSeconds = 900f;
+            public float resultsSeconds = 20f;
+            [Tooltip("Players needed before the host can start. 1 while developing; the game is designed for 2-8.")]
+            public int minPlayers = 1;
+
+            [Header("Teams - GDD 3.2")]
+            [Tooltip("Number of cops, indexed by the number of players in the match (0..8).")]
+            public int[] copsByPlayerCount = { 0, 0, 1, 1, 1, 2, 2, 3, 3 };
+
+            [Header("Arrests and respawns - GDD 4.5, 5")]
+            public float cuffSeconds = 2f;
+            public float cuffRange = 2.2f;
+            [Tooltip("A busted robber is back at the Safehouse after this long.")]
+            public float robberRespawnSeconds = 15f;
+            [Tooltip("A downed cop who is not revived is back at the Station after this long.")]
+            public float copDownedSeconds = 10f;
+        }
+
+        [Serializable]
         public sealed class Network
         {
             public ushort port = 7777;
@@ -152,6 +175,7 @@ namespace StealAndRun
         public ThirdPersonCamera camera = new ThirdPersonCamera();
         public Vehicles vehicles = new Vehicles();
         public Combat combat = new Combat();
+        public MatchRules match = new MatchRules();
         public Network network = new Network();
     }
 }

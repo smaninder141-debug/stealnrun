@@ -26,6 +26,7 @@ namespace StealAndRun.EditorTools
         const string MaterialDir = Root + "/Art/Materials";
         const string PlayerPrefabPath = Root + "/Prefabs/Player/Player.prefab";
         const string NetworkPrefabPath = Root + "/Prefabs/Network/NetworkManager.prefab";
+        const string MatchPrefabPath = Root + "/Prefabs/Network/Match.prefab";
         const string SandboxPath = Root + "/Scenes/Dev/Sandbox.unity";
         const string BootPath = Root + "/Scenes/Boot.unity";
         internal const string DefaultPrefabListPath = "Assets/DefaultNetworkPrefabs.asset";
@@ -38,6 +39,7 @@ namespace StealAndRun.EditorTools
             VehicleSetup.CreateDefs();
             VehicleSetup.BuildPrefabs();
             BuildPlayerPrefab();
+            BuildMatchPrefab();
             BuildNetworkPrefab();
             BuildSandboxScene();
             BuildBootScene();
@@ -152,6 +154,7 @@ namespace StealAndRun.EditorTools
             var hud = root.AddComponent<DevHud>();
             var health = root.AddComponent<PlayerHealth>();
             var weapons = root.AddComponent<StealAndRun.Combat.WeaponHandler>();
+            var matchPlayer = root.AddComponent<MatchPlayer>();
 
             // Greybox gun in the right hand; sized and tinted per weapon at run time.
             var gun = Primitive(PrimitiveType.Cube, "Gun", visual, Mat("Grey_Gun", new Color(0.7f, 0.7f, 0.72f), 0.4f), false);
@@ -193,6 +196,9 @@ namespace StealAndRun.EditorTools
             Set(avatar, "health", health);
             Set(avatar, "weapons", weapons);
             Set(avatar, "hitbox", hitbox);
+            Set(avatar, "match", matchPlayer);
+            Set(avatar, "bodyRenderer", body.GetComponent<Renderer>());
+            Set(matchPlayer, "avatar", avatar);
             Set(health, "balance", balance);
             Set(health, "avatar", avatar);
             Set(health, "motor", motor);
@@ -219,6 +225,24 @@ namespace StealAndRun.EditorTools
             EnsureFolder(Path.GetDirectoryName(PlayerPrefabPath));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        /// <summary>The session's match object: state on the server, banner and panels on each client.</summary>
+        [MenuItem("Steal and Run/Setup/Match Prefab", priority = 42)]
+        public static GameObject BuildMatchPrefab()
+        {
+            var root = new GameObject("Match");
+            root.AddComponent<NetworkObject>();
+            var match = root.AddComponent<MatchManager>();
+            var hud = root.AddComponent<StealAndRun.UI.MatchHud>();
+            Set(match, "balance", CreateBalance());
+            Set(hud, "match", match);
+
+            EnsureFolder(Path.GetDirectoryName(MatchPrefabPath));
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, MatchPrefabPath);
+            Object.DestroyImmediate(root);
+            RegisterNetworkPrefab(prefab);
             return prefab;
         }
 
@@ -256,6 +280,9 @@ namespace StealAndRun.EditorTools
             manager.NetworkConfig.Prefabs.NetworkPrefabsLists.Clear();
             manager.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(prefabList);
             Set(connection, "balance", balance);
+            var matchPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MatchPrefabPath);
+            if (matchPrefab == null) matchPrefab = BuildMatchPrefab();
+            Set(connection, "matchPrefab", matchPrefab.GetComponent<NetworkObject>());
 
             EnsureFolder(Path.GetDirectoryName(NetworkPrefabPath));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, NetworkPrefabPath);
@@ -370,10 +397,16 @@ namespace StealAndRun.EditorTools
                 p.rotation = Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f);
                 points[i] = p;
             }
+            // Team bases on opposite sides of the block (GDD §8.3): Safehouse west, Station east.
+            var robberPoints = TeamBase("Safehouse", spawnRoot.transform, world, new Vector3(-46f, 0f, 0f), 90f, 5,
+                Mat("Grey_Safehouse", Match.TeamColors.Robbers));
+            var copPoints = TeamBase("Station", spawnRoot.transform, world, new Vector3(47f, 0f, 12f), 270f, 3,
+                Mat("Grey_Station", Match.TeamColors.Cops));
+
             var so = new SerializedObject(spawnPoints);
-            var array = so.FindProperty("points");
-            array.arraySize = points.Length;
-            for (int i = 0; i < points.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
+            FillArray(so.FindProperty("points"), points);
+            FillArray(so.FindProperty("robberPoints"), robberPoints);
+            FillArray(so.FindProperty("copPoints"), copPoints);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // Parked cars beside the spawn ring
@@ -448,6 +481,29 @@ namespace StealAndRun.EditorTools
         }
 
         // ------------------------------------------------------------------ helpers
+
+        /// <summary>A row of spawn points on a coloured pad, all facing the same way.</summary>
+        static Transform[] TeamBase(string name, Transform spawnRoot, Transform world, Vector3 centre, float yaw, int count, Material pad)
+        {
+            const float spacing = 3f;
+            Deco(name + "_Pad", world, centre + Vector3.up * 0.015f, new Vector3(6f, 0.02f, spacing * count + 3f), pad);
+            var result = new Transform[count];
+            for (int i = 0; i < count; i++)
+            {
+                var p = new GameObject($"{name}_Spawn_{i + 1}").transform;
+                p.SetParent(spawnRoot, false);
+                p.position = centre + new Vector3(0f, 0.05f, (i - (count - 1) * 0.5f) * spacing);
+                p.rotation = Quaternion.Euler(0f, yaw, 0f);
+                result[i] = p;
+            }
+            return result;
+        }
+
+        static void FillArray(SerializedProperty array, Transform[] items)
+        {
+            array.arraySize = items.Length;
+            for (int i = 0; i < items.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
+        }
 
         internal static void RegisterNetworkPrefab(GameObject prefab)
         {
