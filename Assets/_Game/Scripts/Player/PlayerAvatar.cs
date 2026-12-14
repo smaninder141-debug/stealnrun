@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StealAndRun.Match;
+using StealAndRun.Vehicles;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -22,6 +23,9 @@ namespace StealAndRun.Player
         [SerializeField] NetworkTransform networkTransform;
         [SerializeField] Transform visual;
         [SerializeField] TextMesh nameTag;
+        [SerializeField] PlayerVehicleControl vehicleControl;
+        [SerializeField] DevHud devHud;
+        [SerializeField] CharacterController body;
 
         public readonly NetworkVariable<FixedString32Bytes> PlayerName = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -36,6 +40,18 @@ namespace StealAndRun.Player
         public static event Action<PlayerAvatar> Despawned;
 
         public PlayerMotor Motor => motor;
+        public PlayerCamera View => playerCamera;
+
+        /// <summary>The car this player sits in, or null on foot. Set on every machine by <see cref="Vehicle"/>.</summary>
+        public Vehicle CurrentVehicle { get; private set; }
+        public int SeatIndex { get; private set; } = -1;
+
+        public static PlayerAvatar Find(ulong ownerClientId)
+        {
+            foreach (var avatar in s_all)
+                if (avatar.OwnerClientId == ownerClientId) return avatar;
+            return null;
+        }
 
         // InputReader, PlayerMotor and PlayerCamera are saved DISABLED in the prefab and are only
         // switched on for the owner, so a remote avatar never touches the local cursor or camera.
@@ -76,8 +92,38 @@ namespace StealAndRun.Player
         void SetLocalControl(bool on)
         {
             input.enabled = on;
-            motor.enabled = on;
+            motor.enabled = on && CurrentVehicle == null;
             playerCamera.enabled = on;
+            vehicleControl.enabled = on;
+            devHud.enabled = on;
+        }
+
+        /// <summary>
+        /// Called on every machine when the replicated seat list changes. A seated avatar has no body
+        /// collider and simply follows its seat.
+        /// </summary>
+        public void SetSeated(Vehicle vehicle, int seat)
+        {
+            if (CurrentVehicle == vehicle && SeatIndex == seat) return;
+            var previous = CurrentVehicle;
+            int previousSeat = SeatIndex;
+            CurrentVehicle = vehicle;
+            SeatIndex = vehicle != null ? seat : -1;
+
+            body.enabled = vehicle == null;
+            if (!IsOwner) return;
+
+            input.SetVehicleMode(vehicle != null);
+            motor.enabled = vehicle == null;
+            playerCamera.SetVehicle(vehicle);
+
+            if (vehicle == null && previous != null)
+            {
+                Vector3 exit = previous.ExitPosition(previousSeat);
+                var rotation = Quaternion.Euler(0f, previous.transform.eulerAngles.y, 0f);
+                motor.Teleport(exit, rotation);
+                networkTransform.Teleport(exit, rotation, transform.localScale);
+            }
         }
 
         void OnSceneLoadComplete(ulong clientId, string sceneName, LoadSceneMode mode)
@@ -100,7 +146,8 @@ namespace StealAndRun.Player
         {
             if (!IsSpawned) return;
 
-            if (IsOwner && Crouching.Value != motor.IsCrouching) Crouching.Value = motor.IsCrouching;
+            bool crouched = CurrentVehicle == null && motor.IsCrouching;
+            if (IsOwner && Crouching.Value != crouched) Crouching.Value = crouched;
 
             // Greybox body: squash when crouched. Replaced by animation in the art pass.
             float targetY = Crouching.Value ? balance.onFoot.crouchHeight / balance.onFoot.standHeight : 1f;
@@ -111,6 +158,9 @@ namespace StealAndRun.Player
 
         void LateUpdate()
         {
+            if (CurrentVehicle != null)
+                transform.SetPositionAndRotation(CurrentVehicle.SeatPosition(SeatIndex), CurrentVehicle.transform.rotation);
+
             if (nameTag == null || !nameTag.gameObject.activeSelf) return;
             var cam = Camera.main;
             if (cam != null) nameTag.transform.rotation = cam.transform.rotation;

@@ -1,3 +1,4 @@
+using StealAndRun.Vehicles;
 using UnityEngine;
 
 namespace StealAndRun.Player
@@ -14,6 +15,9 @@ namespace StealAndRun.Player
         Camera _camera;
         float _yaw, _pitch = 12f;
         bool _cursorLocked;
+        Vehicle _vehicle;
+        float _lastLookTime;
+        float _baseFov;
 
         public Camera Camera => _camera;
 
@@ -26,6 +30,7 @@ namespace StealAndRun.Player
                 _camera = go.AddComponent<Camera>();
                 go.AddComponent<AudioListener>();
             }
+            _baseFov = _camera.fieldOfView;
             _yaw = transform.eulerAngles.y;
             motor.ViewTransform = _camera.transform;
             SetCursorLocked(true);
@@ -44,6 +49,14 @@ namespace StealAndRun.Player
             _pitch = 12f;
         }
 
+        /// <summary>Switches between the on-foot shoulder camera and the vehicle chase camera.</summary>
+        public void SetVehicle(Vehicle vehicle)
+        {
+            _vehicle = vehicle;
+            if (vehicle != null) SnapBehind(vehicle.transform.eulerAngles.y);
+            else if (_camera != null) _camera.fieldOfView = _baseFov;
+        }
+
         void Update()
         {
             if (input.PausePressed) SetCursorLocked(!_cursorLocked);
@@ -58,10 +71,17 @@ namespace StealAndRun.Player
             {
                 Vector2 look = input.Look;
                 float scale = input.LookIsPointer ? c.mouseSensitivity : c.stickSensitivity * Time.deltaTime;
+                if (look.sqrMagnitude > 0.0001f) _lastLookTime = Time.unscaledTime;
                 _yaw += look.x * scale;
                 _pitch = Mathf.Clamp(_pitch - look.y * scale, c.minPitch, c.maxPitch);
             }
 
+            if (_vehicle != null) UpdateVehicleView(c);
+            else UpdateOnFootView(c);
+        }
+
+        void UpdateOnFootView(Balance.ThirdPersonCamera c)
+        {
             Quaternion rotation = Quaternion.Euler(_pitch, _yaw, 0f);
             float heightScale = motor.CurrentHeight / balance.onFoot.standHeight;
             Vector3 pivot = transform.position + Vector3.up * (c.pivotHeight * heightScale);
@@ -78,9 +98,38 @@ namespace StealAndRun.Player
             _camera.transform.SetPositionAndRotation(shoulder + back * boom, rotation);
         }
 
+        void UpdateVehicleView(Balance.ThirdPersonCamera c)
+        {
+            var v = balance.vehicles;
+            var motorState = _vehicle.Motor;
+            float speed = motorState.Body.linearVelocity.magnitude;
+
+            // Swing back behind the car when the player is not looking around.
+            if (Time.unscaledTime - _lastLookTime > v.cameraRecenterDelay && speed > 3f)
+            {
+                float behind = motorState.ForwardSpeed >= -1f
+                    ? _vehicle.transform.eulerAngles.y
+                    : _vehicle.transform.eulerAngles.y + 180f;
+                float t = 1f - Mathf.Exp(-v.cameraRecenterSpeed * Time.deltaTime);
+                _yaw = Mathf.LerpAngle(_yaw, behind, t);
+                _pitch = Mathf.Lerp(_pitch, 14f, t);
+            }
+
+            Quaternion rotation = Quaternion.Euler(_pitch, _yaw, 0f);
+            Vector3 pivot = _vehicle.transform.position + Vector3.up * v.cameraPivotHeight;
+            Vector3 back = rotation * Vector3.back;
+            float distance = v.cameraDistance + _vehicle.Def.size.z * 0.5f;
+            float boom = CastDistance(pivot, back, distance, c.collisionRadius);
+            _camera.transform.SetPositionAndRotation(pivot + back * boom, rotation);
+
+            // A little extra field of view sells the speed.
+            float speedShare = Mathf.Clamp01(speed / Mathf.Max(1f, _vehicle.Def.TopSpeed));
+            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, _baseFov + 14f * speedShare, 4f * Time.deltaTime);
+        }
+
         static float CastDistance(Vector3 origin, Vector3 direction, float maxDistance, float radius)
         {
-            if (Physics.SphereCast(origin, radius, direction, out var hit, maxDistance, Layers.SolidMask,
+            if (Physics.SphereCast(origin, radius, direction, out var hit, maxDistance, Layers.SolidMask & ~(1 << Layers.Vehicle),
                     QueryTriggerInteraction.Ignore))
                 return Mathf.Max(0f, hit.distance - 0.02f);
             return maxDistance;

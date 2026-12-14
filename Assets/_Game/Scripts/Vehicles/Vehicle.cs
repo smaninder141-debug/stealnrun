@@ -1,0 +1,203 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using StealAndRun.Player;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace StealAndRun.Vehicles
+{
+    /// <summary>
+    /// A networked car: who sits where, and who simulates it.
+    /// The server owns the seat list. The driver's client owns the physics (TECH §2); an empty car is
+    /// owned by the server.
+    /// </summary>
+    [RequireComponent(typeof(VehicleMotor))]
+    public sealed class Vehicle : NetworkBehaviour
+    {
+        public const ulong EmptySeat = ulong.MaxValue;
+
+        [SerializeField] VehicleDef def;
+        [SerializeField] Balance balance;
+        [SerializeField] VehicleMotor motor;
+        [SerializeField] VehicleHealth health;
+
+        NetworkList<ulong> _seats;
+        float _flipHeld;
+
+        static readonly List<Vehicle> s_all = new List<Vehicle>();
+        public static IReadOnlyList<Vehicle> All => s_all;
+
+        public VehicleDef Def => def;
+        public VehicleMotor Motor => motor;
+        public VehicleHealth Health => health;
+        public int SeatCount => _seats.Count;
+        public ulong Occupant(int seat) => _seats[seat];
+        public bool HasDriver => _seats.Count > 0 && _seats[0] != EmptySeat;
+        public event Action SeatsChanged;
+
+        void Awake()
+        {
+            _seats = new NetworkList<ulong>(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            s_all.Add(this);
+            if (IsServer)
+            {
+                for (int i = 0; i < def.seats; i++) _seats.Add(EmptySeat);
+                NetworkManager.OnClientDisconnectCallback += OnClientDisconnected;
+            }
+            _seats.OnListChanged += OnSeatListChanged;
+            PlayerAvatar.Spawned += OnAvatarSpawned;
+            motor.Simulate = IsOwner;
+            ApplySeats();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            s_all.Remove(this);
+            _seats.OnListChanged -= OnSeatListChanged;
+            PlayerAvatar.Spawned -= OnAvatarSpawned;
+            if (IsServer && NetworkManager != null) NetworkManager.OnClientDisconnectCallback -= OnClientDisconnected;
+            foreach (var avatar in PlayerAvatar.All)
+                if (avatar.CurrentVehicle == this) avatar.SetSeated(null, -1);
+        }
+
+        protected override void OnOwnershipChanged(ulong previous, ulong current)
+        {
+            motor.Simulate = IsOwner;
+            if (!IsOwner) motor.ClearInput();
+        }
+
+        // ------------------------------------------------------------ seats
+
+        public int SeatOf(ulong clientId)
+        {
+            for (int i = 0; i < _seats.Count; i++)
+                if (_seats[i] == clientId) return i;
+            return -1;
+        }
+
+        public Vector3 SeatPosition(int seat) => transform.TransformPoint(def.SeatLocalPosition(seat));
+
+        /// <summary>A free spot beside the car for someone leaving <paramref name="seat"/>.</summary>
+        public Vector3 ExitPosition(int seat)
+        {
+            var f = balance.onFoot;
+            float side = def.SeatSide(seat);
+            Vector3 local = def.SeatLocalPosition(seat);
+            foreach (float s in new[] { side, -side })
+            {
+                Vector3 candidate = transform.TransformPoint(new Vector3(s * (def.size.x * 0.5f + 0.8f), 0f, local.z));
+                candidate.y = transform.position.y + 0.15f;
+                Vector3 bottom = candidate + Vector3.up * (f.radius + 0.1f);
+                Vector3 top = candidate + Vector3.up * (f.standHeight - f.radius);
+                if (!Physics.CheckCapsule(bottom, top, f.radius, Layers.SolidMask, QueryTriggerInteraction.Ignore))
+                    return candidate;
+            }
+            return transform.position + Vector3.up * (def.size.y + 0.3f); // boxed in: climb out on the roof
+        }
+
+        [Rpc(SendTo.Server)]
+        public void RequestEnterRpc(RpcParams rpc = default)
+        {
+            ulong clientId = rpc.Receive.SenderClientId;
+            var avatar = PlayerAvatar.Find(clientId);
+            if (avatar == null || avatar.CurrentVehicle != null) return;
+            if (health != null && health.IsDead) return;
+
+            Vector3 closest = GetComponent<Collider>().ClosestPoint(avatar.transform.position);
+            if (Vector3.Distance(closest, avatar.transform.position) > balance.vehicles.enterRange + 1.5f) return;
+
+            var seats = new List<ulong>(_seats.Count);
+            foreach (ulong s in _seats) seats.Add(s);
+            int seat = VehicleMath.FirstFreeSeat(seats, EmptySeat);
+            if (seat < 0) return;
+
+            _seats[seat] = clientId;
+            if (seat == 0 && OwnerClientId != clientId) NetworkObject.ChangeOwnership(clientId);
+        }
+
+        /// <summary>The leaving driver reports the car's motion so it keeps rolling under server control.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestExitRpc(Vector3 linearVelocity, Vector3 angularVelocity, RpcParams rpc = default)
+        {
+            int seat = SeatOf(rpc.Receive.SenderClientId);
+            if (seat < 0) return;
+            float maxSpeed = def.TopSpeed * 1.2f;
+            Vacate(seat, Vector3.ClampMagnitude(linearVelocity, maxSpeed), Vector3.ClampMagnitude(angularVelocity, 10f));
+        }
+
+        /// <summary>Server: empties every seat (wrecked car, match reset).</summary>
+        public void EjectAll()
+        {
+            if (!IsServer) return;
+            Vector3 v = motor.Body.linearVelocity, w = motor.Body.angularVelocity;
+            for (int i = _seats.Count - 1; i >= 0; i--)
+                if (_seats[i] != EmptySeat) Vacate(i, v, w);
+        }
+
+        void Vacate(int seat, Vector3 linearVelocity, Vector3 angularVelocity)
+        {
+            _seats[seat] = EmptySeat;
+            if (seat != 0) return;
+            bool handOver = OwnerClientId != NetworkManager.ServerClientId;
+            if (handOver) NetworkObject.RemoveOwnership();
+            StartCoroutine(KeepRolling(linearVelocity, angularVelocity, handOver));
+        }
+
+        IEnumerator KeepRolling(Vector3 linearVelocity, Vector3 angularVelocity, bool wasRemote)
+        {
+            motor.ClearInput();
+            if (!wasRemote) yield break; // server was already simulating: momentum is intact
+            yield return new WaitForFixedUpdate();
+            if (!motor.Body.isKinematic)
+            {
+                motor.Body.linearVelocity = linearVelocity;
+                motor.Body.angularVelocity = angularVelocity;
+            }
+        }
+
+        void OnClientDisconnected(ulong clientId)
+        {
+            int seat = SeatOf(clientId);
+            if (seat >= 0) Vacate(seat, Vector3.zero, Vector3.zero);
+        }
+
+        void OnSeatListChanged(NetworkListEvent<ulong> change) => ApplySeats();
+        void OnAvatarSpawned(PlayerAvatar avatar) => ApplySeats();
+
+        /// <summary>Runs on every machine: makes each avatar match the replicated seat list.</summary>
+        void ApplySeats()
+        {
+            foreach (var avatar in PlayerAvatar.All)
+            {
+                int seat = SeatOf(avatar.OwnerClientId);
+                if (seat >= 0) avatar.SetSeated(this, seat);
+                else if (avatar.CurrentVehicle == this) avatar.SetSeated(null, -1);
+            }
+            SeatsChanged?.Invoke();
+        }
+
+        // ------------------------------------------------------------ local driver
+
+        /// <summary>Called every frame by the local player while they are in the driver's seat.</summary>
+        public void Drive(float throttle, float steer, bool handbrake, bool flipHeld)
+        {
+            if (!IsOwner) return; // ownership has not arrived yet
+            motor.Throttle = throttle;
+            motor.Steer = steer;
+            motor.Handbrake = handbrake;
+
+            bool stuck = transform.up.y < 0.5f && motor.Body.linearVelocity.magnitude < 3f;
+            _flipHeld = flipHeld && stuck ? _flipHeld + Time.deltaTime : 0f;
+            if (_flipHeld >= balance.vehicles.flipHoldSeconds)
+            {
+                _flipHeld = 0f;
+                motor.FlipUpright();
+            }
+        }
+    }
+}

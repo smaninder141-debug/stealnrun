@@ -14,81 +14,10 @@ namespace StealAndRun.Tests
     /// Hosts the Sandbox scene and drives the local player with simulated keys.
     /// Checks the on-foot numbers in GDD §6.2.
     /// </summary>
-    public class OnFootTests
+    public class OnFootTests : SandboxTestBase
     {
-        // An open stretch of the Sandbox with 100 m of clear ground ahead (+Z).
-        static readonly Vector3 OpenGround = new Vector3(47f, 0.1f, -52f);
-
-        Keyboard _keyboard;
-        readonly System.Collections.Generic.List<InputDevice> _disabledDevices = new System.Collections.Generic.List<InputDevice>();
-        InputSettings.BackgroundBehavior _savedBackground;
-        InputSettings.EditorInputBehaviorInPlayMode _savedEditorBehavior;
-
-        [UnitySetUp]
-        public IEnumerator SetUp()
-        {
-            // Simulated input must arrive even when the editor window is not focused.
-            _savedBackground = InputSystem.settings.backgroundBehavior;
-            _savedEditorBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
-            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            InputSystem.settings.editorInputBehaviorInPlayMode =
-                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-
-            yield return SceneManager.LoadSceneAsync("Sandbox", LoadSceneMode.Single);
-
-            float deadline = Time.realtimeSinceStartup + 10f;
-            while (PlayerAvatar.Local == null && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.IsNotNull(PlayerAvatar.Local, "DevAutoHost should host and spawn the local player");
-
-            // Real devices must not interfere: disable them and drive a virtual keyboard instead.
-            _disabledDevices.Clear();
-            foreach (var device in InputSystem.devices)
-                if ((device is Pointer || device is Keyboard) && device.enabled)
-                {
-                    InputSystem.DisableDevice(device);
-                    _disabledDevices.Add(device);
-                }
-            _keyboard = InputSystem.AddDevice<Keyboard>("TestKeyboard");
-            yield return null;
-        }
-
-        [UnityTearDown]
-        public IEnumerator TearDown()
-        {
-            if (_keyboard != null) InputSystem.RemoveDevice(_keyboard);
-            _keyboard = null;
-            foreach (var device in _disabledDevices) InputSystem.EnableDevice(device);
-            _disabledDevices.Clear();
-            InputSystem.settings.backgroundBehavior = _savedBackground;
-            InputSystem.settings.editorInputBehaviorInPlayMode = _savedEditorBehavior;
-
-            var network = NetworkManager.Singleton;
-            if (network != null)
-            {
-                network.Shutdown();
-                while (network.ShutdownInProgress) yield return null;
-                Object.Destroy(network.gameObject);
-            }
-            yield return null;
-        }
-
-        void Hold(params Key[] keys) => InputSystem.QueueStateEvent(_keyboard, new KeyboardState(keys));
-
-        /// <summary>Average speed along the path actually travelled (robust to the camera turning).</summary>
-        IEnumerator MeasureSpeed(System.Action<float> report, float settle = 0.5f, float window = 1.5f)
-        {
-            var t = PlayerAvatar.Local.transform;
-            yield return new WaitForSeconds(settle);
-            Vector3 last = t.position;
-            float t0 = Time.time, path = 0f;
-            while (Time.time - t0 < window)
-            {
-                yield return null;
-                path += Vector3.Distance(last, t.position);
-                last = t.position;
-            }
-            report(path / (Time.time - t0));
-        }
+        // An open stretch of the Sandbox (east of the ring road) with 100 m of clear ground ahead (+Z).
+        static readonly Vector3 OpenGround = new Vector3(69f, 0.1f, -52f);
 
         [UnityTest]
         public IEnumerator Host_spawns_local_player_on_a_spawn_point()

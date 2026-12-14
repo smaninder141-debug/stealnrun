@@ -16,6 +16,8 @@ GameObject:
   - component: {fileID: 8555790878556500129}
   - component: {fileID: 4926734872405420873}
   - component: {fileID: 6978930388011677364}
+  - component: {fileID: 6788197975001956621}
+  - component: {fileID: 676784022780755557}
   m_Layer: 6
   m_Name: Player
   m_TagString: Untagged
@@ -77,7 +79,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 89641893
+  GlobalObjectIdHash: 2826228876
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -200,6 +202,38 @@ MonoBehaviour:
   networkTransform: {fileID: 3388150497966705142}
   visual: {fileID: 3704875621456323760}
   nameTag: {fileID: 8607905093639122848}
+  vehicleControl: {fileID: 6788197975001956621}
+  devHud: {fileID: 676784022780755557}
+  body: {fileID: 1169701878501104735}
+--- !u!114 &6788197975001956621
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 915380715437097954}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0102c24162eab5d47a0a6d209b93c314, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Player.PlayerVehicleControl
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
+  input: {fileID: 7692922558780805835}
+  avatar: {fileID: 6978930388011677364}
+--- !u!114 &676784022780755557
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 915380715437097954}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48e1134c69e00ee43bf2a56d99eb36d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Player.DevHud
+  avatar: {fileID: 6978930388011677364}
+  vehicleControl: {fileID: 6788197975001956621}
 --- !u!1 &5748292458016961675
 GameObject:
   m_ObjectHideFlags: 0

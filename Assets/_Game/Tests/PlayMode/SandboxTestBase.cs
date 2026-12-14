@@ -1,0 +1,96 @@
+using System.Collections;
+using NUnit.Framework;
+using StealAndRun.Player;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace StealAndRun.Tests
+{
+    /// <summary>
+    /// Hosts the Sandbox scene for each test and offers a virtual keyboard. Real input devices are
+    /// disabled while a test runs so the person at the machine cannot disturb it.
+    /// </summary>
+    public abstract class SandboxTestBase
+    {
+        protected Keyboard _keyboard;
+        readonly System.Collections.Generic.List<InputDevice> _disabledDevices = new System.Collections.Generic.List<InputDevice>();
+        InputSettings.BackgroundBehavior _savedBackground;
+        InputSettings.EditorInputBehaviorInPlayMode _savedEditorBehavior;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            // Simulated input must arrive even when the editor window is not focused.
+            _savedBackground = InputSystem.settings.backgroundBehavior;
+            _savedEditorBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+
+            yield return SceneManager.LoadSceneAsync("Sandbox", LoadSceneMode.Single);
+
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (PlayerAvatar.Local == null && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsNotNull(PlayerAvatar.Local, "DevAutoHost should host and spawn the local player");
+
+            // Real devices must not interfere: disable them and drive a virtual keyboard instead.
+            _disabledDevices.Clear();
+            foreach (var device in InputSystem.devices)
+                if ((device is Pointer || device is Keyboard) && device.enabled)
+                {
+                    InputSystem.DisableDevice(device);
+                    _disabledDevices.Add(device);
+                }
+            _keyboard = InputSystem.AddDevice<Keyboard>("TestKeyboard");
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (_keyboard != null) InputSystem.RemoveDevice(_keyboard);
+            _keyboard = null;
+            foreach (var device in _disabledDevices) InputSystem.EnableDevice(device);
+            _disabledDevices.Clear();
+            InputSystem.settings.backgroundBehavior = _savedBackground;
+            InputSystem.settings.editorInputBehaviorInPlayMode = _savedEditorBehavior;
+
+            var network = NetworkManager.Singleton;
+            if (network != null)
+            {
+                network.Shutdown();
+                while (network.ShutdownInProgress) yield return null;
+                Object.Destroy(network.gameObject);
+            }
+            yield return null;
+        }
+
+        protected void Hold(params Key[] keys) => InputSystem.QueueStateEvent(_keyboard, new KeyboardState(keys));
+
+        /// <summary>Average speed along the path actually travelled (robust to the camera turning).</summary>
+        protected IEnumerator MeasureSpeed(System.Action<float> report, float settle = 0.5f, float window = 1.5f)
+        {
+            var t = PlayerAvatar.Local.transform;
+            yield return new WaitForSeconds(settle);
+            Vector3 last = t.position;
+            float t0 = Time.time, path = 0f;
+            while (Time.time - t0 < window)
+            {
+                yield return null;
+                path += Vector3.Distance(last, t.position);
+                last = t.position;
+            }
+            report(path / (Time.time - t0));
+        }
+
+        protected static IEnumerator WaitUntil(System.Func<bool> condition, float timeout = 5f)
+        {
+            float deadline = Time.time + timeout;
+            while (!condition() && Time.time < deadline) yield return null;
+        }
+    }
+}

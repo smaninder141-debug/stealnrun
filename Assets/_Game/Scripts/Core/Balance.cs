@@ -55,6 +55,36 @@ namespace StealAndRun
         }
 
         [Serializable]
+        public sealed class Vehicles
+        {
+            [Header("Getting in and out")]
+            public float enterRange = 3.5f;
+            public float flipHoldSeconds = 0.6f;
+
+            [Header("Handling shared by all cars")]
+            [Tooltip("Rear tyre grip multiplier while the handbrake is held.")]
+            public float handbrakeRearGrip = 0.35f;
+            public float reverseSpeedFactor = 0.3f;
+            [Tooltip("m/s² lost when coasting with no throttle.")]
+            public float coastDeceleration = 1.5f;
+
+            [Header("Damage — GDD §7")]
+            [Tooltip("Crashes that change speed by less than this (m/s) do no damage.")]
+            public float crashMinDeltaV = 3f;
+            public float crashDamagePerMs = 25f;
+            public float crashMaxDamage = 600f;
+            public float smokeHealthFraction = 0.3f;
+            public float smokeSpeedFactor = 0.7f;
+            public float flatTireGrip = 0.45f;
+
+            [Header("Chase camera")]
+            public float cameraDistance = 7.5f;
+            public float cameraPivotHeight = 1.6f;
+            public float cameraRecenterDelay = 1.2f;
+            public float cameraRecenterSpeed = 3f;
+        }
+
+        [Serializable]
         public sealed class Network
         {
             public ushort port = 7777;
@@ -63,6 +93,7 @@ namespace StealAndRun
 
         public OnFoot onFoot = new OnFoot();
         public ThirdPersonCamera camera = new ThirdPersonCamera();
+        public Vehicles vehicles = new Vehicles();
         public Network network = new Network();
     }
 }

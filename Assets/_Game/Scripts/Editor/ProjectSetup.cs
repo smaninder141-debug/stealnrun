@@ -20,7 +20,7 @@ namespace StealAndRun.EditorTools
     /// </summary>
     public static class ProjectSetup
     {
-        const string Root = "Assets/_Game";
+        internal const string Root = "Assets/_Game";
         const string BalancePath = Root + "/Data/Balance.asset";
         const string InputPath = Root + "/Data/InputSystem_Actions.inputactions";
         const string MaterialDir = Root + "/Art/Materials";
@@ -28,13 +28,15 @@ namespace StealAndRun.EditorTools
         const string NetworkPrefabPath = Root + "/Prefabs/Network/NetworkManager.prefab";
         const string SandboxPath = Root + "/Scenes/Dev/Sandbox.unity";
         const string BootPath = Root + "/Scenes/Boot.unity";
-        const string DefaultPrefabListPath = "Assets/DefaultNetworkPrefabs.asset";
+        internal const string DefaultPrefabListPath = "Assets/DefaultNetworkPrefabs.asset";
 
         [MenuItem("Steal and Run/Setup/Run All", priority = 0)]
         public static void RunAll()
         {
             SetupLayers();
             CreateBalance();
+            VehicleSetup.CreateDefs();
+            VehicleSetup.BuildPrefabs();
             BuildPlayerPrefab();
             BuildNetworkPrefab();
             BuildSandboxScene();
@@ -74,7 +76,7 @@ namespace StealAndRun.EditorTools
             return balance;
         }
 
-        static Material Mat(string name, Color color, float smoothness = 0.1f)
+        internal static Material Mat(string name, Color color, float smoothness = 0.1f)
         {
             string path = $"{MaterialDir}/{name}.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -143,6 +145,8 @@ namespace StealAndRun.EditorTools
             var motor = root.AddComponent<PlayerMotor>();
             var camera = root.AddComponent<PlayerCamera>();
             var avatar = root.AddComponent<PlayerAvatar>();
+            var vehicleControl = root.AddComponent<PlayerVehicleControl>();
+            var hud = root.AddComponent<DevHud>();
 
             Set(input, "actions", actions);
             Set(motor, "balance", balance);
@@ -157,11 +161,21 @@ namespace StealAndRun.EditorTools
             Set(avatar, "networkTransform", nt);
             Set(avatar, "visual", visual);
             Set(avatar, "nameTag", tag);
+            Set(avatar, "vehicleControl", vehicleControl);
+            Set(avatar, "devHud", hud);
+            Set(avatar, "body", cc);
+            Set(vehicleControl, "balance", balance);
+            Set(vehicleControl, "input", input);
+            Set(vehicleControl, "avatar", avatar);
+            Set(hud, "avatar", avatar);
+            Set(hud, "vehicleControl", vehicleControl);
 
             // Local-only parts start off; PlayerAvatar turns them on for the owner.
             input.enabled = false;
             motor.enabled = false;
             camera.enabled = false;
+            vehicleControl.enabled = false;
+            hud.enabled = false;
 
             EnsureFolder(Path.GetDirectoryName(PlayerPrefabPath));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
@@ -323,6 +337,9 @@ namespace StealAndRun.EditorTools
             for (int i = 0; i < points.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            // Parked cars beside the spawn ring
+            VehicleSetup.AddSandboxVehicles();
+
             // Dev bootstrap
             var dev = new GameObject("DevAutoHost");
             Set(dev.AddComponent<DevAutoHost>(), "networkPrefab", networkPrefab);
@@ -393,7 +410,20 @@ namespace StealAndRun.EditorTools
 
         // ------------------------------------------------------------------ helpers
 
-        static GameObject Primitive(PrimitiveType type, string name, Transform parent, Material material, bool keepCollider)
+        internal static void RegisterNetworkPrefab(GameObject prefab)
+        {
+            var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(DefaultPrefabListPath);
+            if (list == null)
+            {
+                list = ScriptableObject.CreateInstance<NetworkPrefabsList>();
+                AssetDatabase.CreateAsset(list, DefaultPrefabListPath);
+            }
+            if (list.Contains(prefab)) return;
+            list.Add(new NetworkPrefab { Prefab = prefab });
+            EditorUtility.SetDirty(list);
+        }
+
+        internal static GameObject Primitive(PrimitiveType type, string name, Transform parent, Material material, bool keepCollider)
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
@@ -404,7 +434,7 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>Solid static box.</summary>
-        static GameObject Box(string name, Transform parent, Vector3 position, Vector3 size, Material material,
+        internal static GameObject Box(string name, Transform parent, Vector3 position, Vector3 size, Material material,
             int layer = Layers.World)
         {
             var go = Primitive(PrimitiveType.Cube, name, parent, material, true);
@@ -416,7 +446,7 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>Visual-only static box (no collider).</summary>
-        static GameObject Deco(string name, Transform parent, Vector3 position, Vector3 size, Material material)
+        internal static GameObject Deco(string name, Transform parent, Vector3 position, Vector3 size, Material material)
         {
             var go = Primitive(PrimitiveType.Cube, name, parent, material, false);
             go.transform.position = position;
@@ -426,7 +456,7 @@ namespace StealAndRun.EditorTools
             return go;
         }
 
-        static void Set(Object target, string property, Object value)
+        internal static void Set(Object target, string property, Object value)
         {
             var so = new SerializedObject(target);
             var p = so.FindProperty(property);
@@ -435,7 +465,7 @@ namespace StealAndRun.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        static void Set(Object target, string property, string value)
+        internal static void Set(Object target, string property, string value)
         {
             var so = new SerializedObject(target);
             var p = so.FindProperty(property);
@@ -444,7 +474,7 @@ namespace StealAndRun.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             path = path.Replace('\\', '/');
             if (AssetDatabase.IsValidFolder(path)) return;

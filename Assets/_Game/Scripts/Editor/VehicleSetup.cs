@@ -1,0 +1,211 @@
+using System.IO;
+using StealAndRun.Vehicles;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using UnityEditor;
+using UnityEngine;
+
+namespace StealAndRun.EditorTools
+{
+    /// <summary>Creates the vehicle definitions (GDD §7) and their greybox prefabs.</summary>
+    public static class VehicleSetup
+    {
+        const string DefDir = ProjectSetup.Root + "/Data/Vehicles";
+        const string PrefabDir = ProjectSetup.Root + "/Prefabs/Vehicles";
+        const string PhysicsMaterialPath = ProjectSetup.Root + "/Data/Vehicles/VehicleBody.physicMaterial";
+
+        // GDD dots → numbers.
+        static readonly float[] Accel = { 0f, 3.5f, 5f, 6.5f, 8.5f, 11f };
+        static readonly float[] Grip = { 0f, 1.3f, 1.6f, 1.9f, 2.3f, 2.6f };
+
+        struct Row
+        {
+            public string name; public bool police; public Color color; public Vector3 size; public float mass;
+            public float top; public int accel, handling; public float durability; public int seats, trunk, chop;
+        }
+
+        static readonly Row[] Rows =
+        {
+            new Row { name = "Compact", color = new Color(0.85f, 0.80f, 0.30f), size = new Vector3(1.75f, 1.45f, 3.8f), mass = 1050, top = 130, accel = 3, handling = 4, durability = 700, seats = 4, trunk = 2, chop = 800 },
+            new Row { name = "Sedan", color = new Color(0.55f, 0.60f, 0.68f), size = new Vector3(1.9f, 1.45f, 4.6f), mass = 1350, top = 150, accel = 3, handling = 3, durability = 900, seats = 4, trunk = 3, chop = 1400 },
+            new Row { name = "Muscle", color = new Color(0.75f, 0.25f, 0.15f), size = new Vector3(1.95f, 1.35f, 4.8f), mass = 1550, top = 180, accel = 4, handling = 2, durability = 900, seats = 2, trunk = 2, chop = 2600 },
+            new Row { name = "Sports", color = new Color(0.90f, 0.15f, 0.20f), size = new Vector3(1.95f, 1.2f, 4.4f), mass = 1250, top = 200, accel = 5, handling = 4, durability = 600, seats = 2, trunk = 1, chop = 4000 },
+            new Row { name = "SUV", color = new Color(0.25f, 0.35f, 0.28f), size = new Vector3(2.05f, 1.8f, 4.8f), mass = 2000, top = 145, accel = 2, handling = 2, durability = 1300, seats = 5, trunk = 4, chop = 2000 },
+            new Row { name = "Pickup", color = new Color(0.50f, 0.38f, 0.25f), size = new Vector3(2.05f, 1.8f, 5.3f), mass = 2100, top = 135, accel = 2, handling = 2, durability = 1200, seats = 4, trunk = 5, chop = 1600 },
+            new Row { name = "Van", color = new Color(0.88f, 0.88f, 0.85f), size = new Vector3(2.1f, 2.2f, 5.4f), mass = 2300, top = 120, accel = 1, handling = 1, durability = 1400, seats = 6, trunk = 8, chop = 1800 },
+            new Row { name = "Cruiser", police = true, color = new Color(0.12f, 0.16f, 0.35f), size = new Vector3(1.95f, 1.45f, 4.8f), mass = 1500, top = 185, accel = 4, handling = 4, durability = 1100, seats = 4, trunk = 3, chop = 0 },
+            new Row { name = "PoliceSUV", police = true, color = new Color(0.12f, 0.16f, 0.35f), size = new Vector3(2.05f, 1.8f, 4.9f), mass = 2100, top = 160, accel = 3, handling = 3, durability = 1600, seats = 5, trunk = 4, chop = 0 },
+        };
+
+        // Prefabs built so far (roadmap M2.1). The rest get prefabs when the city needs them.
+        static readonly string[] PrefabNames = { "Sedan", "Sports", "Van", "Cruiser" };
+
+        public static string DefPath(string name) => $"{DefDir}/{name}.asset";
+        public static string PrefabPath(string name) => $"{PrefabDir}/Vehicle_{name}.prefab";
+
+        [MenuItem("Steal and Run/Setup/Vehicle Definitions", priority = 22)]
+        public static void CreateDefs()
+        {
+            ProjectSetup.EnsureFolder(DefDir);
+            foreach (var r in Rows)
+            {
+                var def = AssetDatabase.LoadAssetAtPath<VehicleDef>(DefPath(r.name));
+                if (def != null) continue; // never overwrite tuned values
+                def = ScriptableObject.CreateInstance<VehicleDef>();
+                def.id = "vehicle." + r.name.ToLowerInvariant();
+                def.displayName = r.name == "PoliceSUV" ? "Police SUV" : r.name == "Cruiser" ? "Police Cruiser" : r.name;
+                def.police = r.police;
+                def.bodyColor = r.color;
+                def.size = r.size;
+                def.mass = r.mass;
+                def.topSpeedKmh = r.top;
+                def.acceleration = Accel[r.accel];
+                def.grip = Grip[r.handling];
+                def.brake = 12f + r.handling;
+                def.steerAngleLowSpeed = 30f + r.handling * 2f;
+                def.durability = r.durability;
+                def.seats = r.seats;
+                def.trunkBags = r.trunk;
+                def.chopValue = r.chop;
+                AssetDatabase.CreateAsset(def, DefPath(r.name));
+            }
+        }
+
+        [MenuItem("Steal and Run/Setup/Vehicle Prefabs", priority = 42)]
+        public static void BuildPrefabs()
+        {
+            CreateDefs();
+            var balance = ProjectSetup.CreateBalance();
+            ProjectSetup.EnsureFolder(PrefabDir);
+
+            var physicsMaterial = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(PhysicsMaterialPath);
+            if (physicsMaterial == null)
+            {
+                physicsMaterial = new PhysicsMaterial("VehicleBody")
+                {
+                    dynamicFriction = 0.05f, staticFriction = 0.05f, bounciness = 0f,
+                    frictionCombine = PhysicsMaterialCombine.Minimum, bounceCombine = PhysicsMaterialCombine.Minimum,
+                };
+                AssetDatabase.CreateAsset(physicsMaterial, PhysicsMaterialPath);
+            }
+
+            var glass = ProjectSetup.Mat("Grey_Glass", new Color(0.15f, 0.2f, 0.25f), 0.8f);
+            var tyre = ProjectSetup.Mat("Grey_Tyre", new Color(0.06f, 0.06f, 0.06f));
+            var smokeMat = ProjectSetup.Mat("Grey_Smoke", new Color(0.25f, 0.25f, 0.25f));
+            var lightBar = ProjectSetup.Mat("Grey_LightBar", new Color(0.2f, 0.4f, 1f), 0.6f);
+
+            foreach (string name in PrefabNames)
+            {
+                var def = AssetDatabase.LoadAssetAtPath<VehicleDef>(DefPath(name));
+                var paint = ProjectSetup.Mat("Vehicle_" + name, def.bodyColor, 0.5f);
+                Vector3 size = def.size;
+                const float clearance = 0.3f;
+                float bodyHeight = size.y - clearance;
+
+                var root = new GameObject("Vehicle_" + name) { layer = Layers.Vehicle };
+
+                var rb = root.AddComponent<Rigidbody>();
+                rb.mass = def.mass;
+                rb.interpolation = RigidbodyInterpolation.Interpolate;
+                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                rb.angularDamping = 1.5f;
+                rb.linearDamping = 0f;
+
+                var box = root.AddComponent<BoxCollider>();
+                box.center = new Vector3(0f, clearance + bodyHeight * 0.5f, 0f);
+                box.size = new Vector3(size.x, bodyHeight, size.z);
+                box.sharedMaterial = physicsMaterial;
+
+                var visual = new GameObject("Visual").transform;
+                visual.SetParent(root.transform, false);
+
+                float lowerHeight = bodyHeight * 0.5f;
+                var body = ProjectSetup.Primitive(PrimitiveType.Cube, "Body", visual, paint, false);
+                body.transform.localPosition = new Vector3(0f, clearance + lowerHeight * 0.5f, 0f);
+                body.transform.localScale = new Vector3(size.x, lowerHeight, size.z);
+
+                bool boxy = name == "Van";
+                var cabin = ProjectSetup.Primitive(PrimitiveType.Cube, "Cabin", visual, boxy ? paint : glass, false);
+                float cabinLength = size.z * (boxy ? 0.8f : 0.5f);
+                cabin.transform.localPosition = new Vector3(0f, clearance + lowerHeight + (bodyHeight - lowerHeight) * 0.5f, boxy ? -size.z * 0.08f : -size.z * 0.05f);
+                cabin.transform.localScale = new Vector3(size.x * 0.9f, bodyHeight - lowerHeight, cabinLength);
+
+                float wx = def.Track * 0.5f, wz = def.WheelBase * 0.5f;
+                for (int i = 0; i < 4; i++)
+                {
+                    var wheel = ProjectSetup.Primitive(PrimitiveType.Cylinder, "Wheel_" + i, visual, tyre, false);
+                    wheel.transform.localPosition = new Vector3(i % 2 == 0 ? -wx : wx, 0.35f, i < 2 ? wz : -wz);
+                    wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                    wheel.transform.localScale = new Vector3(0.7f, 0.13f, 0.7f);
+                }
+
+                if (def.police)
+                {
+                    var bar = ProjectSetup.Primitive(PrimitiveType.Cube, "LightBar", visual, lightBar, false);
+                    bar.transform.localPosition = new Vector3(0f, size.y + 0.08f, -size.z * 0.05f);
+                    bar.transform.localScale = new Vector3(size.x * 0.6f, 0.16f, 0.3f);
+                }
+
+                var smoke = ProjectSetup.Primitive(PrimitiveType.Sphere, "Smoke", visual, smokeMat, false);
+                smoke.transform.localPosition = new Vector3(0f, clearance + lowerHeight + 0.5f, size.z * 0.38f);
+                smoke.transform.localScale = new Vector3(0.9f, 1.3f, 0.9f);
+                smoke.SetActive(false);
+
+                foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layers.Vehicle;
+
+                var networkObject = root.AddComponent<NetworkObject>();
+                networkObject.DontDestroyWithOwner = true;
+                var nt = root.AddComponent<NetworkTransform>();
+                nt.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
+                nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+                nt.Interpolate = true;
+                root.AddComponent<NetworkRigidbody>();
+
+                var motor = root.AddComponent<VehicleMotor>();
+                var health = root.AddComponent<VehicleHealth>();
+                var vehicle = root.AddComponent<Vehicle>();
+
+                ProjectSetup.Set(motor, "def", def);
+                ProjectSetup.Set(motor, "balance", balance);
+                ProjectSetup.Set(health, "def", def);
+                ProjectSetup.Set(health, "balance", balance);
+                ProjectSetup.Set(health, "motor", motor);
+                ProjectSetup.Set(health, "vehicle", vehicle);
+                ProjectSetup.Set(health, "smoke", smoke);
+                ProjectSetup.Set(health, "bodyRenderer", body.GetComponent<Renderer>());
+                ProjectSetup.Set(vehicle, "def", def);
+                ProjectSetup.Set(vehicle, "balance", balance);
+                ProjectSetup.Set(vehicle, "motor", motor);
+                ProjectSetup.Set(vehicle, "health", health);
+
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath(name));
+                Object.DestroyImmediate(root);
+                ProjectSetup.RegisterNetworkPrefab(prefab);
+            }
+        }
+
+        /// <summary>Adds a VehicleSpawner with four parked cars to the scene being built.</summary>
+        public static void AddSandboxVehicles()
+        {
+            if (!File.Exists(PrefabPath(PrefabNames[0]))) BuildPrefabs();
+
+            var root = new GameObject("VehicleSpawner");
+            var spawner = root.AddComponent<VehicleSpawner>();
+            var so = new SerializedObject(spawner);
+            var entries = so.FindProperty("entries");
+            entries.arraySize = PrefabNames.Length;
+            for (int i = 0; i < PrefabNames.Length; i++)
+            {
+                var point = new GameObject("Park_" + PrefabNames[i]).transform;
+                point.SetParent(root.transform, false);
+                // Side by side on the open ground east of the centre, noses north: 150 m of clear run ahead.
+                point.position = new Vector3(43f + i * 4f, 0.2f, -50f);
+                point.rotation = Quaternion.identity;
+                var entry = entries.GetArrayElementAtIndex(i);
+                entry.FindPropertyRelative("prefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath(PrefabNames[i]));
+                entry.FindPropertyRelative("point").objectReferenceValue = point;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}
