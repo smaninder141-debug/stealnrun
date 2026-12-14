@@ -1,0 +1,174 @@
+# Steal and Run — Build Roadmap
+
+The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH.md).
+
+## How to use this file
+
+- Work **top to bottom, one task at a time**. Do not start a milestone before the previous gate is passed.
+- When a task is finished and proven, tick it `[x]` and update **Current status**.
+- A task that needs something unlisted: add the task here first.
+- Ideas not in the GDD go to `Docs/IDEAS.md`.
+- **Multiplayer first:** every feature is built networked from its first line and checked with a non-host client. Nothing is "made multiplayer later".
+- Greybox only (primitives, flat colours) until phase C.
+
+## Current status
+
+**Milestone:** M0 — in progress
+**Next task:** M0.1
+**Needs the user:** —
+**Last playtest notes:** —
+
+---
+
+## Phase A — Networked core loop (greybox)
+
+### M0 · Project setup
+- [ ] **M0.1** `git init`, Unity `.gitignore`, `.gitattributes`, first commit.
+- [ ] **M0.2** Add packages: Netcode for GameObjects, Multiplayer Play Mode. Pin versions.
+- [ ] **M0.3** Folder layout and four assembly definitions (TECH §3). Remove template `TutorialInfo`, `Readme.asset`, `SampleScene`.
+- [ ] **M0.4** Physics layers (TECH §6.8).
+- [ ] **M0.5** Input actions for GDD §6.1 (on foot) and a `Vehicle` map; `PlayerInput` wrapper.
+- [ ] **M0.6** `Balance` asset with on-foot numbers, created by editor menu.
+- [ ] **M0.7** `Dev/Sandbox` scene built by editor script: 200 × 200 m ground, a road loop, a few box buildings of different heights, ramps.
+- [ ] **M0.8** One passing EditMode test.
+
+**Gate:** project compiles clean, Sandbox exists, tests run, everything committed.
+
+### M1 · Two players in one world
+- [ ] **M1.1** Boot scene with `NetworkManager`, Unity Transport, `ConnectionManager` (host / join by IP / leave), minimal on-screen connect UI.
+- [ ] **M1.2** Player prefab: `NetworkObject`, owner-authoritative transform, `PlayerMotor` (run, sprint + stamina, crouch, jump) on `CharacterController`.
+- [ ] **M1.3** `PlayerCamera`: third-person orbit, over-shoulder, collision, owner only.
+- [ ] **M1.4** Remote players interpolate smoothly; name tag above head.
+- [ ] **M1.5** `DevAutoHost` so Sandbox plays directly.
+- [ ] **M1.6** PlayMode test: host + client connect, both avatars exist on both sides.
+
+**Gate:** two instances (Multiplayer Play Mode) run around the Sandbox and see each other move smoothly. Measured speeds match GDD §6.2.
+
+### M2 · Vehicles
+- [ ] **M2.1** `VehicleDef` assets (Sedan, Sports, Van, Cruiser to start).
+- [ ] **M2.2** `VehicleMotor`: ray suspension, arcade tyre model, handbrake, flip recovery.
+- [ ] **M2.3** Enter / exit, seats, ownership transfer to the driver, passengers ride along.
+- [ ] **M2.4** `VehicleCamera` chase cam; vehicle HUD (speed).
+- [ ] **M2.5** `VehicleHealth`: collision damage, smoke, dead state; tire damage.
+- [ ] **M2.6** Being hit by a car on foot.
+
+**Gate:** two players can share a car, swap drivers, chase each other in two cars, and it feels good at 150 km/h on the host *and* the client. Tune handling here until driving alone is fun.
+
+### M3 · Combat
+- [ ] **M3.1** `WeaponDef` (pistol, SMG, shotgun, rifle), `WeaponHandler`: aim, fire, reload, spread, recoil, tracers.
+- [ ] **M3.2** `HitValidator` + `Damageable`: server-validated hits on players and vehicles. EditMode tests.
+- [ ] **M3.3** `PlayerHealth`: armor, regen, Downed state, crawl, revive.
+- [ ] **M3.4** Passengers shooting from cars.
+- [ ] **M3.5** Aim camera, crosshair, hit markers, health HUD.
+
+**Gate:** a 1v1 shoot-out feels fair from both the host and the client seat.
+
+### M4 · Teams and the match
+- [ ] **M4.1** `TeamManager`: team split table (GDD §3.2), auto-balance. EditMode tests.
+- [ ] **M4.2** `MatchManager`: Lobby → Prep → Play → Results, clock, restart.
+- [ ] **M4.3** Lobby UI: list, team, ready, start. Spawn points per team.
+- [ ] **M4.4** Arrest: taser stun, cuff Downed/stunned robbers, Busted flow, respawn timers for both teams.
+- [ ] **M4.5** Scoreboard and results screen v0.
+
+**Gate:** a full match of "tag with guns and cars" runs start to finish and restarts without errors.
+
+### M5 · Steal → Run → Sell
+- [ ] **M5.1** `LootBag`: carry, drop, throw, speed penalty, weapon restriction, despawn rule.
+- [ ] **M5.2** `Trunk`: load, unload, capacity per `VehicleDef`.
+- [ ] **M5.3** `IInteractable` path (TECH §6.3) used by everything above; refactor earlier interactions onto it.
+- [ ] **M5.4** First target: **convenience store** with a clerk stand-in and an alarm.
+- [ ] **M5.5** `Fence` with demand pricing; wallet; **Crew Take**, target, bail; win conditions. EditMode tests.
+- [ ] **M5.6** Cops recover bags; department budget.
+- [ ] **M5.7** Minimal heat: alarm gives heat, Spotted / Hunted with line of sight, decay, fence refuses heat 2+. Cop map markers.
+- [ ] **M5.8** HUD: Crew Take bar, timer, heat stars, wallet, prompts.
+
+**Gate — the big one: FUN CHECK with real people (3–4 players).** Is a robbery → getaway → sale exciting? Do cops have enough information to hunt but not so much that hiding is impossible? Tune `Balance` until both sides want another round. Nothing after this fixes a dull core. Record conclusions in *Last playtest notes*.
+
+---
+
+## Phase B — The living city (greybox)
+
+### M6 · Heat, witnesses, hiding in plain sight
+- [ ] **M6.1** Full crime table and `HeatSystem` (GDD §4.3). EditMode tests for decay.
+- [ ] **M6.2** Hot vehicles.
+- [ ] **M6.3** Identity rules: no nameplate or marker for clean robbers on cop clients; "see the evidence" spotting; trunk search.
+- [ ] **M6.4** Rules of engagement penalty for cops.
+- [ ] **M6.5** Safehouse outfit change.
+
+### M7 · Civilians
+- [ ] **M7.1** `Pedestrian`: sidewalk wander on NavMesh, panic, dodge; server-simulated with far mode.
+- [ ] **M7.2** `LaneGraph` + `TrafficCar`: lanes, lights, yielding, pulling over for sirens.
+- [ ] **M7.3** `Witness` behaviour and call-in.
+- [ ] **M7.4** Carjacking AI drivers; hotwiring parked cars; car alarms.
+- [ ] **M7.5** Shared `OutfitDef` pool for civilians and robbers.
+
+### M8 · AI police
+- [ ] **M8.1** `PoliceUnit` on foot: patrol, investigate, pursue, tase/shoot by heat, cuff, recover.
+- [ ] **M8.2** `PoliceUnit` in a cruiser: pursue, ram, dismount.
+- [ ] **M8.3** `PoliceDispatcher`: response table and global cap (GDD §9.3), roadblocks.
+- [ ] **M8.4** Cop player tools: siren, spike strip, radio ping, roadblock request.
+
+**Gate:** one robber alone against AI only is a good game at heat 1–5.
+
+### M9 · Garages and shops
+- [ ] **M9.1** `Garage`: respray, repair, store / call, upgrades, chop with diminishing value.
+- [ ] **M9.2** `GunShop` and Station armory / motor pool; shop menus.
+- [ ] **M9.3** Remaining weapons and items (armor, crowbar, charge).
+- [ ] **M9.4** Economy pass against GDD §3.3 pace target.
+
+### M10 · Robbery roster
+- [ ] **M10.1** ATM. **M10.2** House (residents, neighbours). **M10.3** Electronics shop.
+- [ ] **M10.4** Jewelry store. **M10.5** Armored truck. **M10.6** Bank (drill, jam, silent alarm).
+- [ ] **M10.7** The Van (mobile fence).
+
+### M11 · Brightwater
+- [ ] **M11.1** Greybox city kit on the 10 m grid: roads, sidewalks, building shells of varied height, parking garage with ramps, bridge, tunnel.
+- [ ] **M11.2** City builder + layout for all five districts (GDD §10). NavMesh, lane graph.
+- [ ] **M11.3** Place every target, fence, garage, shop, base, spawn. Validators pass.
+- [ ] **M11.4** Rooftop routes, fire escapes, alleys.
+- [ ] **M11.5** Minimap and full map.
+
+### M12 · Online
+- [ ] **M12.1** Multiplayer Services package; Relay + Lobby session with join code. **Needs the user to link the project to a Unity Cloud project.**
+- [ ] **M12.2** Main menu, lobby polish, host options, disconnect handling, return-to-lobby.
+- [ ] **M12.3** Standalone build; test over the internet with 8 players. Bandwidth and host-CPU check against TECH §9.
+
+**Gate — ALPHA:** eight players on separate machines complete a full match on Brightwater with every system live. **Playtest several evenings before continuing.**
+
+---
+
+## Phase C — Make it good
+
+### M13 · Art
+- [ ] Style test (one street corner, one character, one car) approved before production.
+- [ ] City kit, characters and outfits, vehicles, weapons, props, VFX, lighting.
+
+### M14 · Audio and juice
+- [ ] Positional alarms and sirens, engine audio, weapons, two-layer music by Spotted state, UI sounds.
+- [ ] Camera shake, hit feedback, screen effects, controller rumble.
+
+### M15 · UI and onboarding
+- [ ] Final UI skin; gamepad navigation; settings (graphics, audio, controls, rebinding).
+- [ ] First-match tips per team; accessibility (colour-blind-safe team colours, text scale).
+
+---
+
+## Phase D — Ship
+
+### M16 · Balance and stability
+- [ ] Team-size balance at every player count 2–8.
+- [ ] Performance pass, soak test (ten matches in a row on one host), bug bash.
+
+### M17 · Release
+- [ ] Persistent profile (rank, stats, outfit unlocks), local save.
+- [ ] Build pipeline, icon, credits, store page material.
+
+---
+
+## Standing rules for every task
+
+1. Read the matching GDD section before starting.
+2. Numbers go in data assets, never in code.
+3. New mechanic → prove it in `Dev/Sandbox` with host **and** client.
+4. Console clean, tests green, then commit with the task id.
+5. Stop at each **Gate** and report honestly what works and what does not.

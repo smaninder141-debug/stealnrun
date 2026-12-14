@@ -1,0 +1,330 @@
+# Steal and Run — Game Design Document
+
+Version 2.0 · 2026-12-14 · Source of truth for *what* the game is.
+Companion docs: [TECH.md](TECH.md) (how it is built) · [ROADMAP.md](ROADMAP.md) (in what order).
+
+Version 2.0 replaces the single-player top-down design. All numbers are **starting values**: they live in data assets and are tuned in playtests. When a number changes in the game, change it here too.
+
+---
+
+## 1. The game in one breath
+
+**Rob the city. Lose the cops. Sell the loot.**
+
+An 8-player, third-person, cops-versus-robbers game in one open city. Robbers hit shops, houses, a jewelry store and a bank, stuff the loot in a car, shake off the police, and sell to a fence. Cops — players backed by AI patrols — hunt them down, arrest them and recover the loot. One match is 15 minutes.
+
+| | |
+|---|---|
+| Genre | Multiplayer open-city crime action (asymmetric teams) |
+| Camera | Third person: over-the-shoulder on foot, chase camera in cars |
+| Players | 2–8 online. 8 = 5 robbers vs 3 cops |
+| Match | 15 minutes, lobby → match → results → lobby |
+| Platform | PC (keyboard + mouse, gamepad) |
+| Engine | Unity 6 (6000.4), URP, Netcode for GameObjects |
+| Tone | Bright, arcade, cheeky. Stylised, no gore. Downed players are arrested or revived, not killed |
+
+### Decisions I made (change these first if they are wrong)
+1. **Player-hosted matches** (one player is the server) with join codes. No dedicated servers.
+2. **Match-scoped economy.** Cash, guns and cars reset every match. A persistent profile (rank, cosmetics) comes late.
+3. **Arcade, not simulation.** Cars grip and drift, guns are easy to use, nobody stays dead.
+4. **Only robbery targets and service buildings have interiors.** The rest of the city is solid shells you can climb in places.
+
+## 2. Design pillars
+
+Every feature must serve at least one pillar, otherwise it goes to `IDEAS.md`.
+
+1. **Steal → Run → Sell.** Loot is worth nothing until it is fenced, and a fence will not deal with someone the police are chasing. Every robbery therefore creates a getaway. This is the loop the whole game is tuned around.
+2. **Greed versus speed.** Loot is physical bags. One bag on foot slows you. More bags need a bigger, slower car, more crew, or more trips.
+3. **Hide in plain sight.** A robber with no heat looks like any AI civilian to the cops. Crime, witnesses and visible loot blow that cover. Cops must find the wolves among the sheep; robbers must act normal until they don't.
+4. **A city that reacts.** Civilians witness and call it in, traffic gets in the way, AI police escalate with heat. The city is a system, not a backdrop.
+5. **Every system feeds the loop.** Cars, guns, garages and fences each have one clear job in Steal → Run → Sell. Nothing is a side game.
+
+## 3. The match
+
+### 3.1 Flow
+`Lobby → Prep (30 s) → Play (15:00) → Results (20 s) → Lobby`
+
+- **Lobby:** players join by code, pick a team or auto-balance, ready up. Host sets options (match length, target, AI density).
+- **Prep:** robbers spawn at the Safehouse, cops at the Police Station. Everyone picks a starting loadout. Robbers cannot commit crimes yet.
+- **Play:** the loop.
+- **Results:** winner, scoreboard, awards (Biggest Score, Top Cop, Getaway Driver, Most Wanted).
+
+### 3.2 Teams
+
+| Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|
+| Cops | 1 | 1 | 1 | 2 | 2 | 3 | 3 |
+| Robbers | 1 | 2 | 3 | 3 | 4 | 4 | 5 |
+
+AI police fill the gap: fewer human cops means more AI units (section 9.3).
+
+### 3.3 Winning — the Crew Take
+One number decides the match: the **Crew Take**, the total value the robbers have fenced.
+
+- **Robbers win** the moment the Crew Take reaches the **target** (`$24,000 × number of robbers`; $120,000 at five).
+- **Cops win** if the timer runs out first.
+- Every arrest subtracts **bail** from the Crew Take: `$1,500 × the robber's heat level` (minimum $1,500).
+- The Crew Take bar and timer are always on everyone's HUD. Both teams always know who is ahead.
+
+Reference pace: a competent crew should reach about 110 % of the target in 15 minutes against no human cops, and about 80 % against competent cops. Tune loot values to hit that.
+
+### 3.4 Personal money
+- **Robbers:** fencing a bag pays its value into the seller's **wallet** (and counts fully toward the Crew Take). Wallet buys guns, armor, car services. Spending never lowers the Crew Take.
+- **Cops:** arrests and recovered loot pay into a shared **department budget** that buys better guns and vehicles.
+
+## 4. The robber loop
+
+```
+        ┌─────────────── spend: guns, armor, car upgrades ◄───────────────┐
+        ▼                                                                  │
+   Scout a target ─► STEAL (fill bags) ─► load the car ─► RUN (lose heat) ─► SELL at a fence
+        ▲                  │ alarm, witnesses                 │ caught            │
+        │                  ▼                                  ▼                   │
+        └───── respawn ◄── Busted: lose bags, bail off the Crew Take              │
+        └─────────────────────────────────────────────────────────────────────────┘
+```
+
+### 4.1 Robbery targets
+
+| Tier | Target | On map | How | Bags | Value per bag | Alarm | Re-arms |
+|---|---|---|---|---|---|---|---|
+| 1 | Parked car | many | Hotwire 4 s, drive to a chop shop | — | $800–4,000 (the car) | 40 % car alarm | — |
+| 1 | ATM | 6 | Crowbar 10 s, loud | 1 | $1,200 | on start | 4 min |
+| 1 | Convenience store | 4 | Aim a gun at the clerk; register empties over 8 s | 1 | $1,500 | clerk presses it after 5–12 s | 4 min |
+| 1 | House | 10 | Pick the door 5 s (or break a window: loud); collect valuables | 2 | $1,800 | only if a resident or neighbour notices | 5 min |
+| 2 | Electronics shop | 2 | Smash the shutter 6 s, grab stock | 3 | $2,500 | instant | 5 min |
+| 2 | Jewelry store | 1 | Smash 6 display cases, 2 s each | 4 | $4,000 | instant | 6 min |
+| 2 | Armored truck | 1 roaming | Stop it, blow the rear doors (charge, 8 s fuse) | 4 | $4,500 | instant, heat 3 | 6 min |
+| 3 | Bank | 1 | Control the lobby, drill the vault 60 s (drill can jam; someone must restart it), carry bags out | 10 | $6,000 | silent alarm at 15 s | 8 min |
+
+- Totals are deliberately more than one car can carry in comfort (pillar 2).
+- A target being robbed shows on the **cop** map only once its alarm trips.
+- Tier 3 is designed for 3+ robbers: one drills, one watches the door, one drives.
+
+### 4.2 Loot bags
+- Loot is a **physical, networked duffel bag** with a category (Cash, Jewelry, Electronics, Valuables) and a value.
+- **On foot:** you carry one bag. Speed ×0.75, no sprint, pistols only. Throw it (short arc) into a trunk, over a fence, to a friend.
+- **In cars:** bags go in the trunk (section 7). Open-bed pickups show their bags to everyone.
+- A dropped bag stays in the world for 90 s, then returns to its source (no payout for anyone).
+- **Cops recover** a bag by holding Interact on it for 2 s: it is removed and the department earns 25 % of its value.
+
+### 4.3 Heat (the wanted level)
+Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
+
+| Crime (must be witnessed or alarmed) | Heat |
+|---|---|
+| Weapon out in public, seen by a witness who phones it in | at least 1 |
+| Carjacking, hotwire with alarm, hit-and-run | +1 |
+| Robbery alarm trips (tier 1 / 2 / 3) | at least 2 / 3 / 4 |
+| Firing a gun | at least 2 |
+| Shooting at police | at least 3 |
+| Downing an officer | +1 (max 5) |
+
+**Being seen:**
+- **Spotted** — a cop (player or AI) has line of sight. You are live on the cops' map with a marker over your head.
+- **Hunted** — nobody sees you. Cops see only your last known position as a shrinking search circle.
+- Heat drops one level for every `12 s × current level` spent Hunted (from 5 to 0 takes 180 s). Being Spotted resets the current step.
+- A **vehicle** you were Spotted in becomes *hot*: getting back in it while any cop sees the car re-spots you. Switch cars or respray.
+
+**Faster ways down:** respray at a garage (section 8.2), or change clothes at the Safehouse (clears all heat; not while Spotted).
+
+### 4.4 Fences (pillar 1)
+Loot only counts when sold.
+
+| Fence | Where | Bonus |
+|---|---|---|
+| Pawn broker | Downtown back alley | Jewelry +25 % |
+| Laundromat | Midtown | Cash +25 % |
+| Dock container | Industrial docks | Electronics, Valuables +25 % |
+| **The Van** | Moves every 3 minutes between 6 spots; only robbers see it | none, but cops don't know where it is |
+
+- Sell by carrying a bag to the counter, or parking in the fence bay and holding Interact: 3 s per bag.
+- **A fence will not deal while you are Spotted or at heat 2+.** At heat 1 they pay 80 %.
+- **Demand:** each bag sold to a fence lowers that fence's price by 8 % (floor 60 %), recovering 2 % every 10 s. Dumping ten bank bags at one fence is a waste; splitting up is a risk.
+- Fixed fences are known to cops, so they can be staked out. The Van exists so camping three doors can never lock the robbers out.
+
+### 4.5 Getting busted
+- At 0 health a robber is **Downed** for 20 s: can crawl, cannot act.
+- A teammate **revives** in 4 s (back at 40 health).
+- A cop **cuffs** in 2 s. A tased robber (stunned 4 s) can be cuffed without being shot.
+- Cuffed, or the timer runs out → **Busted**: bags dropped, 30 % of wallet lost, bail off the Crew Take, respawn at the Safehouse after 15 s with heat 0.
+
+## 5. The cop loop
+
+```
+Patrol / stake out ─► alarm or witness call on the map ─► respond ─► chase ─► tase or down ─► cuff ─► recover bags
+        ▲                                                                                              │
+        └──────────────── budget: better guns, faster cars, spike strips ◄───────────────────────────┘
+```
+
+- **Information is the cop's weapon.** The map shows alarms (with target tier), witness calls (approximate area), Spotted robbers (live), Hunted robbers (search circle) and hot vehicles.
+- **Clean robbers are invisible.** A robber at heat 0 has no nameplate and no map marker and looks like a civilian. Cops can expose them:
+  - **See the evidence:** looking at a player who has a weapon out or a bag on their back for 1 s spots them (heat becomes at least 1).
+  - **Search a trunk:** hold Interact on a stopped car's trunk for 3 s. Bags inside → the occupants get heat 3.
+- **Rules of engagement:** damaging a civilian or a clean player costs the department $500 and locks the cop's weapons for 5 s. Cops must be sure before they shoot.
+- **Arrest pay:** `$500 + $300 × heat` to the budget. Recovered bag: 25 % of its value.
+- **Downed cops** are revived by a teammate (4 s) or respawn at the Station after 10 s. No other penalty; whoever downed them gains heat.
+- **Tools:** taser, pistol, siren (AI traffic pulls over; civilians clear the way), spike strip (2 charges, shreds tires), radio ping (mark a spot for the team), request roadblock (AI blocks one bridge or avenue for 45 s, 90 s cooldown).
+
+## 6. On foot
+
+### 6.1 Controls
+
+| Action | Keyboard / mouse | Gamepad |
+|---|---|---|
+| Move / look | WASD / mouse | Left / right stick |
+| Sprint | Shift | L3 |
+| Crouch | C | B |
+| Jump / vault | Space | A |
+| Aim | Right mouse | LT |
+| Fire | Left mouse | RT |
+| Reload | R | X |
+| Interact / enter vehicle | E (tap or hold) | Y |
+| Weapon wheel / next | 1–4, scroll | D-pad |
+| Throw / drop bag | G | RB |
+| Map · Scoreboard | M · Tab | Back · hold Back |
+| Voice / ping | V / middle mouse | LB |
+
+### 6.2 Movement
+
+| | Speed | |
+|---|---|---|
+| Walk (aiming, crouch-walk) | 2.2 m/s | |
+| Run (default) | 5.0 m/s | |
+| Sprint | 7.2 m/s | 8 s stamina, refills in 5 s after 1 s rest |
+| Carrying a bag | ×0.75, no sprint | |
+| Jump | 1.1 m high | Vault obstacles up to 1.2 m, climb ledges up to 2.2 m |
+
+Responsive first: turn-in-place is instant, acceleration 0.15 s. Camera sits over the right shoulder, 3.2 m back, and tightens to 1.6 m when aiming.
+
+### 6.3 Health
+- 100 health; regenerates to 50 after 6 s without damage. Armor vest: +50, does not regenerate.
+- Being hit by a car: damage scales with speed (knocked down under 30 km/h, downed above 60 km/h).
+
+## 7. Vehicles
+
+Driving is half the game. Handling is arcade: lots of grip, easy handbrake drifts, forgiving collisions, quick recovery (hold a key to flip upright).
+
+| Class | Top speed | Accel | Handling | Durability | Seats | Trunk (bags) | Chop value |
+|---|---|---|---|---|---|---|---|
+| Compact | 130 km/h | ●●● | ●●●● | 700 | 4 | 2 | $800 |
+| Sedan | 150 | ●●● | ●●● | 900 | 4 | 3 | $1,400 |
+| Muscle | 180 | ●●●● | ●● | 900 | 2 | 2 | $2,600 |
+| Sports | 200 | ●●●●● | ●●●● | 600 | 2 | 1 | $4,000 |
+| SUV | 145 | ●● | ●● | 1,300 | 5 | 4 | $2,000 |
+| Pickup | 135 | ●● | ●● | 1,200 | 2 (+2 in bed) | 5, visible | $1,600 |
+| Van | 120 | ● | ● | 1,400 | 2 (+4 in back) | 8 | $1,800 |
+| Police cruiser | 185 | ●●●● | ●●●● | 1,100 | 4 | 3 | — |
+| Police SUV | 160 | ●●● | ●●● | 1,600 | 5 | 4 | — |
+
+- **The choice:** a sports car escapes anything but carries one bag. A van carries a bank job but cannot outrun a cruiser — it needs a blocker, a decoy or a clever route.
+- **Getting a car:** hotwire a parked one (4 s), carjack an AI driver (1.5 s, a crime), or call your stored car at a garage.
+- **Seats:** driver drives. Passengers can lean out and shoot (pistols and SMGs). Drivers cannot shoot.
+- **Damage:** body health drops from crashes and bullets. Below 30 % the engine smokes and top speed falls 30 %. At 0 the car is dead (burns, everyone bails; no explosion damage). Each tire can be shot or spiked: one flat = pulling to that side, two = barely drivable.
+- **Ramming** is a real tactic for both sides. A side-swipe at speed spins the target (PIT).
+
+## 8. Service buildings
+
+### 8.1 Gun shops (2) and the Station armory
+
+| Weapon | Damage | Rate | Mag | Best range | Robber price | Cop price |
+|---|---|---|---|---|---|---|
+| Pistol | 22 | 300 rpm | 12 | 0–25 m | free | free |
+| SMG | 16 | 750 rpm | 30 | 0–20 m | $2,500 | $2,000 |
+| Shotgun | 9 × 9 pellets | 70 rpm | 6 | 0–10 m | $3,500 | $2,500 |
+| Rifle | 30 | 480 rpm | 25 | 15–60 m | $6,000 | $5,000 |
+| Taser | stun 4 s | 1 shot, 3 s reload | 1 | 0–12 m | — | free |
+| Armor vest | +50 | | | | $1,500 | $1,000 |
+| Crowbar | melee 35; opens ATMs, shutters | | | | free | — |
+| Charge | opens the armored truck | | | | $2,000 | — |
+| Spike strip | | | 2 | | — | $1,000 |
+
+- Headshots ×1.5. Hip fire spreads; aiming tightens. Target time-to-down: about 1 second at best range.
+- Bought weapons are kept for the whole match, even through an arrest. Losing gear on arrest would snowball.
+- Guns are deliberately a tool for the *Run* step and for tier 2–3 jobs, not the point of the game: firing always raises heat.
+
+### 8.2 Garages (3 chop-and-spray shops)
+Drive in; the door closes behind you. Not usable while Spotted.
+
+| Service | Cost | Effect |
+|---|---|---|
+| **Respray** | $500 | Car is no longer hot. Everyone inside loses 2 heat |
+| **Repair** | $300 | Full body and tires |
+| **Store** | free | Marks this car as yours (one stored car per robber). Call it at any garage for $250 |
+| **Upgrade** (stored car only) | $1,500 each | Engine (+10 % speed and accel) · Armor (+40 % durability) · Trunk (+2 bags) · Run-flat tires |
+| **Chop** | pays chop value × condition | Sells a stolen car. Counts toward the Crew Take. Each repeat of the same class pays 20 % less |
+
+Cops use the **Station motor pool**: free cruiser, Police SUV for $3,000 of budget, free repairs.
+
+### 8.3 Safehouse and Station
+Team spawn points. Safehouse: change clothes (clear heat), free pistol and crowbar. Station: armory, motor pool. Each side's base is a no-fire zone for the other side's weapons within 20 m (no spawn camping).
+
+## 9. The living city
+
+### 9.1 Civilians
+- About **40 pedestrians** on sidewalks and in parks, **25 traffic cars** on a lane network obeying lights.
+- Reactions: gunfire or a visible weapon → panic and flee. Car coming → dodge.
+- **Witnesses:** a civilian who sees a crime within 25 m stops, takes out a phone, and reports after 4 s. The report raises heat and puts a marker on the cop map. Scaring them off, breaking line of sight, or being gone before the call ends prevents it. This is the core stealth interaction.
+- Clerks and residents are special civilians tied to targets (section 4.1).
+
+### 9.2 Blending in (pillar 3)
+- Player robbers choose from the same outfits AI civilians wear. Walking at civilian pace, driving with traffic and stopping at lights is real camouflage.
+- Tells a sharp cop can read: running, sprinting, jumping fences, driving on the wrong side, carrying a bag, loitering at a target.
+
+### 9.3 AI police
+AI units patrol on foot and in cruisers and respond to heat. They are the baseline pressure; human cops are the brains.
+
+| Highest heat nearby | AI response |
+|---|---|
+| 1 | One unit comes to look |
+| 2 | Two units pursue; taser and tackle only |
+| 3 | Four units; they shoot |
+| 4 | Six units; roadblocks on bridges |
+| 5 | Eight units and an armored police truck |
+
+- Global cap: `12 − 2 × human cops` AI units alive at once.
+- AI cops arrest downed robbers, recover bags, and can be outrun, outsmarted and hidden from — they obey the same Spotted/Hunted rules as players.
+
+## 10. The map — Brightwater
+
+One city, about **700 × 700 m**, built on a 10 m block grid with a river through the middle.
+
+| District | Contains | Feel |
+|---|---|---|
+| **Downtown** (north-east) | Bank, jewelry store, Police Station, two multi-storey parking garages, towers 30–80 m, pawn broker | Dense, tall, many cops, the big scores |
+| **Midtown strip** (centre) | Convenience stores, electronics shops, gun shop, laundromat, ATMs, garage | Busy streets, most civilians |
+| **Riverside Park** (centre-west) | Paths, pond, trees, bandstand | Open ground, no cars, good for losing a car chase on foot |
+| **Maple Heights** (west) | Ten houses with yards and fences, cul-de-sacs, garage | Quiet, few witnesses, low pay |
+| **Docks** (south) | Warehouses, container yard, dock fence, chop garage, Safehouse, gun shop | Wide roads, hiding places, far from the Station |
+
+**Layout rules**
+1. Two bridges and one tunnel cross the river: natural chokepoints for roadblocks and stake-outs.
+2. A ring road gives fast driving; alleys, parking garages, the park and the container yard give ways to break line of sight.
+3. The Safehouse and the Station are at opposite corners.
+4. High-value targets are closest to the Station; fences are far from them. Distance is the difficulty.
+5. Verticality: parking garages (3–4 drivable levels, ramps, roof), fire escapes and stairs to selected rooftops, jumpable roof gaps in Downtown. Height is for escaping and scouting, never required.
+6. Every robbery target has at least two exits and one of them is not on the street.
+7. No dead-end road longer than one block.
+
+## 11. Interface
+
+- **Main menu:** Host · Join with code · Settings · Quit.
+- **Lobby:** player list, team, ready state, host options, join code.
+- **HUD (both teams):** health and armor, ammo, minimap, Crew Take bar with target and timer (top centre), event feed (robberies, arrests), interaction prompt, team-mate markers.
+- **Robber HUD:** heat stars with Spotted/Hunted state and step timer, wallet, carried bag, fence markers, The Van's current spot.
+- **Cop HUD:** department budget, alarm and witness markers, search circles, hot-vehicle tags.
+- **Full map (M), scoreboard (Tab), shop menus** (garage, gun shop, armory), **results screen**.
+- Vehicle HUD: speed, body health, trunk contents.
+
+## 12. Art and audio direction
+
+- **Style:** chunky low-poly, flat colour, strong silhouettes, daytime with long warm shadows. Readable at speed.
+- **Reserved colours:** robbers' team colour orange, cops blue, loot gold, interactables white outline, heat red. Clean robbers have **no** team colour visible to cops.
+- **Audio as information:** alarms are positional and audible two blocks away; sirens announce cops; each heat level has a sting; music has a calm layer and a pursuit layer that follows your Spotted state.
+- Greybox with primitives until the game is proven fun (ROADMAP phase C).
+
+## 13. Out of scope for 1.0
+
+Dedicated servers · anti-cheat · more than one map · more than 8 players · aircraft and boats · character customisation beyond outfits · persistent economy · story missions · mobile and console.
+
+New ideas go to `Docs/IDEAS.md`, not into the build.

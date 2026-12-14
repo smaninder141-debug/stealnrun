@@ -1,0 +1,125 @@
+# Steal and Run — Technical Design
+
+How the game in [GDD.md](GDD.md) is built. Read this before writing code.
+
+## 1. Stack
+
+| | |
+|---|---|
+| Unity | 6000.4.8f1, URP 17.4 |
+| Networking | **Netcode for GameObjects** (NGO) + Unity Transport |
+| Sessions | Direct IP until milestone 12, then Unity Multiplayer Services (Relay + Lobby, join codes) |
+| Multi-client testing | Multiplayer Play Mode (virtual players in the editor) |
+| Input | Input System (`Assets/InputSystem_Actions.inputactions`) |
+| AI navigation | AI Navigation (`NavMeshSurface`, `NavMeshAgent`) for people; a custom lane graph for traffic |
+| UI | uGUI + TextMeshPro |
+| Tests | Unity Test Framework; NGO integration test helpers |
+
+Package versions are whatever the Package Manager resolves for this editor; they are pinned in `Packages/manifest.json`. **Before using any package API, check the installed source in `Library/PackageCache/<package>` — do not trust memory for NGO or Services signatures.**
+
+No other packages or third-party assets without asking the user.
+
+Unity 6 reminders: `Rigidbody.linearVelocity`, `FindFirstObjectByType<T>()`.
+
+## 2. Network model
+
+**Player-hosted, server-authoritative state, owner-driven movement.**
+
+| Thing | Who simulates | How it syncs |
+|---|---|---|
+| Player character movement | Owning client | Owner-authoritative `NetworkTransform`; server sanity-checks speed |
+| Vehicle | The driver's client (ownership transfers on entering the driver seat; server owns empty cars) | Owner-authoritative `NetworkTransform` + `NetworkRigidbody` |
+| Health, downed, arrests | Server | `NetworkVariable` |
+| Shooting | Client does the raycast and shows effects immediately; sends hit claim to server; server validates (fire rate, ammo, range, rough line of sight, target position tolerance) and applies damage | RPC |
+| Loot bags, robbery progress, fences, garages, money, heat, Crew Take, match clock | Server | `NetworkVariable` / RPC |
+| AI civilians, traffic, AI police | Server | `NetworkTransform`, low send rate, interpolated |
+| Animation, VFX, audio | Each client, driven by synced state | — |
+
+Rules:
+1. **Clients request, the server decides.** Every gameplay action is `client → ServerRpc(request) → server validates → state changes → everyone sees it`. A client never changes shared state locally.
+2. **Movement is the one exception** (owner-authoritative) because it must feel instant. It is the right trade for a friends-lobby game with no anti-cheat goal.
+3. **Tick rate 30 Hz.** AI transforms send at 10 Hz.
+4. **Late join** is allowed in the Lobby only. A disconnect mid-match removes the player and re-balances AI police; host disconnect ends the match (no host migration).
+5. **Everything spawned at runtime** goes through one `NetworkSpawner` helper with pooling for bags, bullets-FX, AI.
+6. **Budget:** ≤ 8 players, ≤ 40 pedestrians, ≤ 25 traffic cars, ≤ 12 AI police, ≤ 60 loot bags. AI beyond 120 m from every player is simulated in a cheap "far" mode (no physics, no animation, position on its path only).
+
+## 3. Folder layout
+
+```
+Assets/_Game/
+  Scripts/
+    Core/        GameBootstrap, Balance, Layers, EventFeed
+    Net/         ConnectionManager, NetworkSpawner, PlayerSession, SessionService (M12)
+    Match/       MatchManager (states, clock, Crew Take), TeamManager, Scoreboard, SpawnPoints
+    Player/      PlayerAvatar, PlayerMotor, PlayerInput, PlayerCamera, PlayerHealth, PlayerInteractor, PlayerCarry
+    Combat/      WeaponDef, WeaponHandler, HitValidator, Damageable, Taser, Arrest
+    Vehicles/    Vehicle, VehicleMotor, VehicleSeats, VehicleHealth, Trunk, VehicleCamera, Siren
+    Loot/        LootBag, RobberyTarget (+ per-target scripts), Fence, MobileFence
+    Heat/        HeatSystem, Witness, SpottedTracker, HotVehicle
+    City/        Garage, GunShop, Safehouse, Station, Door, Alarm
+    AI/          Pedestrian, TrafficCar, LaneGraph, Clerk, Resident, PoliceUnit, PoliceDispatcher
+    UI/          MainMenu, Lobby, HUD/*, Map, ShopMenus, ResultsScreen
+    Editor/      City builder, validators, data creation menus
+  Data/          ScriptableObjects (Balance, Weapons/, Vehicles/, Targets/, Outfits/)
+  Prefabs/       Player, Vehicles/, Loot/, AI/, City/, UI/, Network/
+  Scenes/        Boot, MainMenu, City, Dev/Sandbox
+  Art/  Audio/
+  Tests/         EditMode/, PlayMode/
+Docs/            GDD.md, TECH.md, ROADMAP.md, IDEAS.md   (outside Assets on purpose)
+```
+
+Namespace root `StealAndRun`. Assembly definitions: `StealAndRun.Runtime`, `StealAndRun.Editor`, `StealAndRun.Tests.EditMode`, `StealAndRun.Tests.PlayMode`.
+
+## 4. Scenes
+
+- **Boot** — holds the `NetworkManager` and persistent services, then loads MainMenu.
+- **MainMenu** — menu and lobby UI.
+- **City** — the match map (Brightwater). Loaded through NGO's scene manager so all clients follow.
+- **Dev/Sandbox** — one greybox block with a road loop. Every mechanic is proven here first, with two or more clients.
+
+Any gameplay scene must be playable by pressing Play in it directly: a `DevAutoHost` object starts a host if no network is running (editor only).
+
+## 5. Data
+
+No gameplay number is hard-coded in a behaviour. GDD tables map to:
+
+| Asset | Holds |
+|---|---|
+| `Balance` (single) | On-foot speeds, stamina, health, carry penalties, heat timings, fence demand, bail, match length, take target per robber, AI caps |
+| `WeaponDef` | Damage, rate, magazine, spread, falloff, prices |
+| `VehicleDef` | Speed, acceleration, grip, durability, seats, trunk size, chop value, prefab |
+| `RobberyTargetDef` | Tier, timings, bag count, bag value, category, alarm rule, re-arm time |
+| `OutfitDef` | Shared by player robbers and AI civilians |
+
+Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network and into saves.
+
+## 6. Architecture rules
+
+1. **`MatchManager` (server) is the only owner of match state**: phase, clock, Crew Take, winner. Others raise events to it.
+2. **`HeatSystem` (server) is the only thing that changes heat.** Crimes are reported to it as `ReportCrime(robber, crimeType, position)`.
+3. **One interaction path:** `PlayerInteractor` finds the best `IInteractable`, shows the prompt locally, sends one RPC; the interactable's server code validates and executes. Hotwiring, bagging, cuffing, fencing, garages all use it.
+4. **Pure logic is separate from behaviours and unit-tested:** team split, bail, heat decay, fence demand pricing, damage falloff, hit validation, chop pricing.
+5. **Player:** `CharacterController` motor. **Vehicles:** `Rigidbody` with a custom four-ray suspension and arcade tyre forces (not `WheelCollider`), so handling is fully tunable from `VehicleDef`.
+6. **AI:** one enum-state machine per agent class with `Enter/Tick/Exit`. No generic framework. Server only.
+7. **Communication:** C# events and `NetworkVariable.OnValueChanged`. Allowed statics: `NetworkManager.Singleton`, `MatchManager.Instance`, `HeatSystem.Instance`.
+8. **Physics layers:** `Player`, `Vehicle`, `Loot`, `Interactable`, `AI`, `World`, `VisionBlocker`, `Trigger`.
+9. **Local-only presentation** (camera, HUD, audio, VFX) never runs on a non-owner or on a headless path; guard with `IsOwner` / `IsClient`.
+
+## 7. Editor tooling
+
+- **City builder** editor scripts place kit pieces on the 10 m grid from a layout description, so the map is reviewable and regenerable.
+- **Validators:** every target has two exits and a re-arm time; every spawn point is on the NavMesh; lane graph is connected; no missing `NetworkObject` on a network prefab; network prefab list is complete.
+- **Data creation menus** create all defs by script.
+
+## 8. How Claude works in this project
+
+1. **Scripts:** write `.cs` on disk, let Unity recompile, read the console (`Unity_GetConsoleLogs`). Zero errors before moving on.
+2. **Scenes, prefabs, assets:** create and change them through editor code (`Unity_RunCommand`). Never hand-edit `.unity` / `.prefab` / `.asset` YAML.
+3. **Look at the result:** capture the scene or camera after visual changes.
+4. **Prove it:** pure logic → EditMode test. Networked behaviour → PlayMode test with host + client where practical, otherwise a written manual check that the user runs with Multiplayer Play Mode. **A feature is not done until it works for a non-host client.**
+5. **Commit** after every finished task, message starting with the roadmap id (`M3.2 server-validated hits`).
+6. **Models** come from Blender as `.fbx`, 1 unit = 1 m, origin at floor centre — only from phase C.
+
+## 9. Performance targets
+
+60 fps on a mid-range PC with a full match. Bandwidth under 256 kbit/s per client. Host CPU: all AI in under 4 ms per frame.

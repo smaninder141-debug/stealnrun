@@ -1,0 +1,29 @@
+* text=auto
+
+*.cs       text diff=csharp
+*.shader   text
+*.md       text
+*.json     text
+
+# Unity YAML: keep LF so diffs stay stable
+*.meta         text eol=lf
+*.unity        text eol=lf
+*.prefab       text eol=lf
+*.asset        text eol=lf
+*.mat          text eol=lf
+*.anim         text eol=lf
+*.controller   text eol=lf
+*.inputactions text eol=lf
+*.asmdef       text eol=lf
+
+# Binary
+*.png  binary
+*.jpg  binary
+*.psd  binary
+*.fbx  binary
+*.blend binary
+*.wav  binary
+*.ogg  binary
+*.mp3  binary
+*.ttf  binary
+*.otf  binary
