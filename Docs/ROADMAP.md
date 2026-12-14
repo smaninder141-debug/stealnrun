@@ -13,10 +13,10 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 
 ## Current status
 
-**Milestone:** M1 — built, gate not passed yet
-**Next task:** M2.1 (vehicles)
-**Needs the user:** one look at M1.4 smoothness. Open `Assets/_Game/Scenes/Dev/Sandbox`, press Play, then run `Builds/DevClient/StealAndRun.exe` (it joins by itself). Run around in both windows and say whether the other player moves smoothly.
-**Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 4 EditMode + 5 PlayMode passing on 2026-12-15.
+**Milestone:** M2 — built, gate not passed yet (M1 gate also waits on the same look)
+**Next task:** M3.1 (combat)
+**Needs the user:** ten minutes of driving. Open `Assets/_Game/Scenes/Dev/Sandbox`, press Play. Four cars are parked east of the spawn ring: E gets in, WASD drives, Space is the handbrake, hold R to flip. Say how each car feels (too slow, too grippy, too twitchy, camera). For a second player run `Builds/DevClient/StealAndRun.exe` (add `-bot` and it drives the sedan by itself, so you can watch a remote car and ride as a passenger).
+**Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 8 EditMode + 11 PlayMode passing on 2026-12-15. Headless client check on 2026-12-15: remote client took the driver seat, got ownership, drove to 93 km/h, host rode as passenger, driver bailed at 47 km/h and the car rolled on under host ownership.
 **Last playtest notes:** —
 
 ---
@@ -46,12 +46,12 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 **Gate:** two instances (Multiplayer Play Mode) run around the Sandbox and see each other move smoothly. Measured speeds match GDD §6.2.
 
 ### M2 · Vehicles
-- [ ] **M2.1** `VehicleDef` assets (Sedan, Sports, Van, Cruiser to start).
-- [ ] **M2.2** `VehicleMotor`: ray suspension, arcade tyre model, handbrake, flip recovery.
-- [ ] **M2.3** Enter / exit, seats, ownership transfer to the driver, passengers ride along.
-- [ ] **M2.4** `VehicleCamera` chase cam; vehicle HUD (speed).
-- [ ] **M2.5** `VehicleHealth`: collision damage, smoke, dead state; tire damage.
-- [ ] **M2.6** Being hit by a car on foot.
+- [x] **M2.1** `VehicleDef` assets (Sedan, Sports, Van, Cruiser to start).
+- [x] **M2.2** `VehicleMotor`: ray suspension, arcade tyre model, handbrake, flip recovery.
+- [x] **M2.3** Enter / exit, seats, ownership transfer to the driver, passengers ride along.
+- [x] **M2.4** Chase cam (lives in `PlayerCamera`); dev HUD (speed, health, seat).
+- [x] **M2.5** `VehicleHealth`: collision damage, smoke, dead state; tire damage.
+- [ ] **M2.7** Server sanity check on owner-reported vehicle state (speed cap per class, teleport distance). *(Do together with the on-foot check before M6.)*
 
 **Gate:** two players can share a car, swap drivers, chase each other in two cars, and it feels good at 150 km/h on the host *and* the client. Tune handling here until driving alone is fun.
 
@@ -60,6 +60,7 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 - [ ] **M3.2** `HitValidator` + `Damageable`: server-validated hits on players and vehicles. EditMode tests.
 - [ ] **M3.3** `PlayerHealth`: armor, regen, Downed state, crawl, revive.
 - [ ] **M3.4** Passengers shooting from cars.
+- [ ] **M3.6** Being hit by a car on foot (moved from M2: needs `PlayerHealth`). Until then a standing player blocks a car like a post.
 - [ ] **M3.5** Aim camera, crosshair, hit markers, health HUD.
 
 **Gate:** a 1v1 shoot-out feels fair from both the host and the client seat.

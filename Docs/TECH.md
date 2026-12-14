@@ -130,6 +130,11 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - A game-view screenshot in play mode: `ScreenCapture.CaptureScreenshot("Temp/game.png")`, then read the file.
 - A headless second player: `Steal and Run → Build → Dev Client (Sandbox)`, then run `Builds/DevClient/StealAndRun.exe -batchmode -nographics -logFile <path>` while the editor is hosting the Sandbox.
 
+- The dev client takes `-bot` (a scripted player that enters the sedan, drives, stops, waits 12 s, then bails out moving; lines start with `[Bot]` in its log) and `-port N`.
+- If the editor keeps UDP 7777 bound after a failed session (`netstat -ano -p UDP | grep 7777` shows Unity.exe while not playing), hosting fails with "Server failed to bind". Restart the editor, or set `PlayerPrefs` key `dev.port` in the editor and pass the same `-port` to the client. **`dev.port` is currently 7791 on this machine; delete the key after the next editor restart.**
+- A player build cannot start while play mode is still closing: check `EditorApplication.isPlayingOrWillChangePlaymode` first. Confirm a build is fresh by the timestamp of `Temp/build-result.txt`.
+- A client that teleports must wait for the server to receive its new position before a range-checked request (entering a car) will pass.
+
 ## 9. Performance targets
 
 60 fps on a mid-range PC with a full match. Bandwidth under 256 kbit/s per client. Host CPU: all AI in under 4 ms per frame.

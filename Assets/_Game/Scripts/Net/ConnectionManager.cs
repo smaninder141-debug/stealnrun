@@ -24,7 +24,23 @@ namespace StealAndRun.Net
 
         public bool IsOnline => _network != null && (_network.IsListening || _network.IsConnectedClient);
         public bool IsBusy => _network != null && _network.ShutdownInProgress;
-        public ushort Port => balance.network.port;
+        public ushort Port => DevPortOverride() ?? balance.network.port;
+
+        /// <summary>
+        /// Development only: "-port N" on the command line, or the PlayerPrefs key "dev.port" in the
+        /// editor, moves the session to another port (for example when a crashed session left 7777 busy).
+        /// </summary>
+        static ushort? DevPortOverride()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            string[] args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "-port");
+            if (i >= 0 && i + 1 < args.Length && ushort.TryParse(args[i + 1], out ushort fromArgs)) return fromArgs;
+            int fromPrefs = PlayerPrefs.GetInt("dev.port", 0);
+            if (fromPrefs > 0 && fromPrefs <= ushort.MaxValue) return (ushort)fromPrefs;
+#endif
+            return null;
+        }
 
         void Awake()
         {

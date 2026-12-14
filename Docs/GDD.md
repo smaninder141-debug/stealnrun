@@ -217,6 +217,8 @@ Driving is half the game. Handling is arcade: lots of grip, easy handbrake drift
 | Police cruiser | 185 | ●●●● | ●●●● | 1,100 | 4 | 3 | — |
 | Police SUV | 160 | ●●● | ●●● | 1,600 | 5 | 4 | — |
 
+Dots to numbers (in `VehicleDef`): Accel ● to ●●●●● = 3.5 / 5 / 6.5 / 8.5 / 11 m/s² (three dots is about 3 s to 60 km/h); Handling ● to ●●●●● = 1.3 / 1.6 / 1.9 / 2.3 / 2.6 tyre grip. Engine force fades from 70 % of top speed to zero at top speed.
+
 - **The choice:** a sports car escapes anything but carries one bag. A van carries a bank job but cannot outrun a cruiser — it needs a blocker, a decoy or a clever route.
 - **Getting a car:** hotwire a parked one (4 s), carjack an AI driver (1.5 s, a crime), or call your stored car at a garage.
 - **Seats:** driver drives. Passengers can lean out and shoot (pistols and SMGs). Drivers cannot shoot.

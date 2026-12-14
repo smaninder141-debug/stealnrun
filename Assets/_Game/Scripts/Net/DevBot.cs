@@ -30,7 +30,8 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(2f);
 
             avatar.Motor.Teleport(car.ExitPosition(0), Quaternion.identity);
-            yield return new WaitForSeconds(0.5f);
+            // The server validates range against the position it has received, so let it catch up.
+            yield return new WaitForSeconds(2.5f);
             car.RequestEnterRpc();
             float deadline = Time.time + 5f;
             while (avatar.CurrentVehicle != car && Time.time < deadline) yield return null;
