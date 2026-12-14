@@ -9,10 +9,21 @@ namespace StealAndRun.EditorTools
     /// <summary>
     /// Runs the project's tests from a menu item and writes a plain-text summary to
     /// Temp/test-results.txt, so results can be read without the Test Runner window.
+    /// Callbacks are re-registered on every domain load because PlayMode runs reload scripts.
     /// </summary>
+    [InitializeOnLoad]
     public static class TestRunnerBridge
     {
         public const string ResultPath = "Temp/test-results.txt";
+
+        static readonly TestRunnerApi s_api;
+
+        static TestRunnerBridge()
+        {
+            s_api = ScriptableObject.CreateInstance<TestRunnerApi>();
+            s_api.hideFlags = HideFlags.HideAndDontSave;
+            s_api.RegisterCallbacks(new Callbacks());
+        }
 
         [MenuItem("Steal and Run/Tests/Run EditMode")]
         public static void RunEditMode() => Run(TestMode.EditMode, "StealAndRun.Tests.EditMode");
@@ -23,31 +34,34 @@ namespace StealAndRun.EditorTools
         static void Run(TestMode mode, string assembly)
         {
             File.WriteAllText(ResultPath, "RUNNING\n");
-            var api = ScriptableObject.CreateInstance<TestRunnerApi>();
-            api.RegisterCallbacks(new Callbacks());
-            api.Execute(new ExecutionSettings(new Filter { testMode = mode, assemblyNames = new[] { assembly } }));
+            s_api.Execute(new ExecutionSettings(new Filter { testMode = mode, assemblyNames = new[] { assembly } }));
         }
 
         sealed class Callbacks : ICallbacks
         {
-            readonly StringBuilder _log = new StringBuilder();
-
             public void RunStarted(ITestAdaptor testsToRun) { }
             public void TestStarted(ITestAdaptor test) { }
-
-            public void TestFinished(ITestResultAdaptor result)
-            {
-                if (result.HasChildren) return;
-                _log.AppendLine($"{result.TestStatus}  {result.FullName}");
-                if (result.TestStatus == TestStatus.Failed) _log.AppendLine("    " + result.Message);
-            }
+            public void TestFinished(ITestResultAdaptor result) { }
 
             public void RunFinished(ITestResultAdaptor result)
             {
-                string summary = $"FINISHED status={result.TestStatus} passed={result.PassCount} " +
-                                 $"failed={result.FailCount} skipped={result.SkipCount}";
-                File.WriteAllText(ResultPath, summary + "\n" + _log);
-                Debug.Log("[Tests] " + summary);
+                var log = new StringBuilder();
+                log.AppendLine($"FINISHED status={result.TestStatus} passed={result.PassCount} " +
+                               $"failed={result.FailCount} skipped={result.SkipCount}");
+                Append(result, log);
+                File.WriteAllText(ResultPath, log.ToString());
+                Debug.Log("[Tests] " + log.ToString().Split('\n')[0]);
+            }
+
+            static void Append(ITestResultAdaptor result, StringBuilder log)
+            {
+                if (!result.HasChildren)
+                {
+                    log.AppendLine($"{result.TestStatus}  {result.FullName}  ({result.Duration:0.0}s)");
+                    if (result.TestStatus == TestStatus.Failed) log.AppendLine("    " + result.Message);
+                    return;
+                }
+                foreach (var child in result.Children) Append(child, log);
             }
         }
     }

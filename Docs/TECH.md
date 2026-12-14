@@ -51,7 +51,7 @@ Assets/_Game/
     Core/        GameBootstrap, Balance, Layers, EventFeed
     Net/         ConnectionManager, NetworkSpawner, PlayerSession, SessionService (M12)
     Match/       MatchManager (states, clock, Crew Take), TeamManager, Scoreboard, SpawnPoints
-    Player/      PlayerAvatar, PlayerMotor, PlayerInput, PlayerCamera, PlayerHealth, PlayerInteractor, PlayerCarry
+    Player/      PlayerAvatar, PlayerMotor, InputReader, PlayerCamera, PlayerHealth, PlayerInteractor, PlayerCarry
     Combat/      WeaponDef, WeaponHandler, HitValidator, Damageable, Taser, Arrest
     Vehicles/    Vehicle, VehicleMotor, VehicleSeats, VehicleHealth, Trunk, VehicleCamera, Siren
     Loot/        LootBag, RobberyTarget (+ per-target scripts), Fence, MobileFence
@@ -117,8 +117,10 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 2. **Scenes, prefabs, assets:** create and change them through editor code (`Unity_RunCommand`). Never hand-edit `.unity` / `.prefab` / `.asset` YAML.
 3. **Look at the result:** capture the scene or camera after visual changes.
 4. **Prove it:** pure logic → EditMode test. Networked behaviour → PlayMode test with host + client where practical, otherwise a written manual check that the user runs with Multiplayer Play Mode. **A feature is not done until it works for a non-host client.**
-5. **Commit** after every finished task, message starting with the roadmap id (`M3.2 server-validated hits`).
-6. **Models** come from Blender as `.fbx`, 1 unit = 1 m, origin at floor centre — only from phase C.
+5. **Run the tests** from the menu `Steal and Run → Tests`; read `Temp/test-results.txt`. PlayMode tests drive a virtual keyboard and disable real input devices, so they are safe to run while the user is at the machine.
+6. **Regenerate, don't hand-fix:** prefabs and scenes come from `Steal and Run → Setup` (`ProjectSetup.cs`). Change the builder and re-run it.
+7. **Commit** after every finished task, message starting with the roadmap id (`M3.2 server-validated hits`).
+8. **Models** come from Blender as `.fbx`, 1 unit = 1 m, origin at floor centre — only from phase C.
 
 ## 9. Performance targets
 
