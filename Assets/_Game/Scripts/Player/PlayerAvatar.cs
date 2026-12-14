@@ -53,6 +53,7 @@ namespace StealAndRun.Player
             if (IsOwner && NetworkManager.SceneManager != null)
                 NetworkManager.SceneManager.OnLoadComplete += OnSceneLoadComplete;
 
+            Debug.Log($"[Net] Avatar spawned: owner={OwnerClientId} local={IsOwner} total={s_all.Count}");
             Spawned?.Invoke(this);
         }
 

@@ -122,6 +122,14 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 7. **Commit** after every finished task, message starting with the roadmap id (`M3.2 server-validated hits`).
 8. **Models** come from Blender as `.fbx`, 1 unit = 1 m, origin at floor centre — only from phase C.
 
+### Unity MCP quirks found in practice
+- After any script or asmdef change Unity reloads its domain and the MCP bridge answers "Unity not detected" for roughly 20–30 s. Wait, then retry; it is not a crash.
+- `Unity_RunCommand` code cannot use `System.IO` file writes or deletes ("user interaction not supported"). Put such work in a menu item in `StealAndRun.Editor` and call it with `EditorApplication.ExecuteMenuItem`.
+- `Unity_RunCommand` code can reference `StealAndRun.Runtime`, `Unity.Netcode` and `UnityEngine.InputSystem` directly, including while in play mode.
+- Long editor jobs (builds, test runs) are started from a menu item and report to a file in `Temp/`: `test-results.txt`, `build-result.txt`.
+- A game-view screenshot in play mode: `ScreenCapture.CaptureScreenshot("Temp/game.png")`, then read the file.
+- A headless second player: `Steal and Run → Build → Dev Client (Sandbox)`, then run `Builds/DevClient/StealAndRun.exe -batchmode -nographics -logFile <path>` while the editor is hosting the Sandbox.
+
 ## 9. Performance targets
 
 60 fps on a mid-range PC with a full match. Bandwidth under 256 kbit/s per client. Host CPU: all AI in under 4 ms per frame.

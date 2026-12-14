@@ -14,8 +14,8 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 ## Current status
 
 **Milestone:** M1 — built, gate not passed yet
-**Next task:** two-client check of M1.4 / M1.6, then M2.1
-**Needs the user:** open `Assets/_Game/Scenes/Dev/Sandbox`, turn on one virtual player in *Window → Multiplayer → Multiplayer Play Mode*, press Play. Expected: the main editor hosts, the second instance joins by itself, and each sees the other's capsule and name tag moving smoothly. Report what happens.
+**Next task:** M2.1 (vehicles)
+**Needs the user:** one look at M1.4 smoothness. Open `Assets/_Game/Scenes/Dev/Sandbox`, press Play, then run `Builds/DevClient/StealAndRun.exe` (it joins by itself). Run around in both windows and say whether the other player moves smoothly.
 **Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 4 EditMode + 5 PlayMode passing on 2026-12-15.
 **Last playtest notes:** —
 
@@ -39,7 +39,7 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 - [x] **M1.1** Boot scene with `NetworkManager`, Unity Transport, `ConnectionManager` (host / join by IP / leave), minimal on-screen connect UI.
 - [x] **M1.2** Player prefab: `NetworkObject`, owner-authoritative transform, `PlayerMotor` (run, sprint + stamina, crouch, jump) on `CharacterController`.
 - [x] **M1.3** `PlayerCamera`: third-person orbit, over-shoulder, collision, owner only.
-- [ ] **M1.4** Remote players interpolate smoothly; name tag above head. *(Built. Not yet seen with a real second client.)*
+- [ ] **M1.4** Remote players interpolate smoothly; name tag above head. *(Replication confirmed with a headless client on 2026-12-15: correct spawn point, name tag. Smoothness still needs a human eye.)*
 - [x] **M1.5** `DevAutoHost` so Sandbox plays directly.
 - [ ] **M1.6** PlayMode test: host + client connect, both avatars exist on both sides. *(Host-side tests exist in `OnFootTests`: spawn, run, sprint, crouch, jump. A two-process client test is still missing.)*
 
