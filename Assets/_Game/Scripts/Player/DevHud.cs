@@ -1,43 +1,132 @@
+using StealAndRun.Combat;
 using UnityEngine;
 
 namespace StealAndRun.Player
 {
-    /// <summary>Greybox HUD for the owner: prompt, stamina, vehicle speed and health. Replaced in M5.8.</summary>
+    /// <summary>
+    /// Greybox HUD for the owner: crosshair, health, ammo, prompts, vehicle speed. Replaced in M5.8.
+    /// </summary>
     public sealed class DevHud : MonoBehaviour
     {
         [SerializeField] PlayerAvatar avatar;
         [SerializeField] PlayerVehicleControl vehicleControl;
+        [SerializeField] Balance balance;
 
-        GUIStyle _big, _small;
+        GUIStyle _big, _small, _right, _left, _centerBig;
 
         void OnGUI()
         {
             _big ??= new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerRight };
             _small ??= new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.LowerCenter };
+            _right ??= new GUIStyle(_small) { alignment = TextAnchor.LowerRight };
+            _left ??= new GUIStyle(_small) { alignment = TextAnchor.LowerLeft };
+            _centerBig ??= new GUIStyle(_big) { alignment = TextAnchor.MiddleCenter };
 
             float w = Screen.width, h = Screen.height;
+            var health = avatar.Health;
+            var weapons = avatar.Weapons;
             var vehicle = avatar.CurrentVehicle;
+
+            // ---- health and armor, bottom left
+            Bar(new Rect(20, h - 34, 220, 14), health.Current / health.Max, new Color(0.85f, 0.2f, 0.2f));
+            if (health.Armor > 0f) Bar(new Rect(20, h - 50, 220, 10), health.Armor / balance.combat.armorVest, new Color(0.3f, 0.6f, 0.95f));
+            string numbers = Mathf.CeilToInt(health.Current).ToString();
+            if (health.Armor > 0f) numbers += " +" + Mathf.CeilToInt(health.Armor);
+            GUI.Label(new Rect(250, h - 46, 200, 26), numbers, _left);
+
+            // ---- weapon, above the speed read-out
+            var def = weapons.Equipped;
+            if (def != null)
+            {
+                string ammo = weapons.IsReloading ? "reloading" : $"{weapons.Ammo} / {def.magazine}";
+                GUI.Label(new Rect(w - 320, h - 170, 300, 30), $"{def.displayName} · {ammo}", _right);
+                DrawCrosshair(w, h, weapons);
+            }
+            else if (avatar.SeatIndex != 0 && health.CanAct)
+                GUI.Label(new Rect(w - 320, h - 170, 300, 30), "1–4 draw a weapon", _right);
+
+            // ---- downed
+            if (health.IsDowned)
+            {
+                string text = health.BeingRevived
+                    ? $"Being revived… {health.ReviveProgress * 100f:0}%"
+                    : $"DOWNED — {health.DownedSecondsLeft:0} s";
+                GUI.Label(new Rect(0, h * 0.3f, w, 50), text, _centerBig);
+            }
+
             if (vehicle != null)
             {
                 string seat = avatar.SeatIndex == 0 ? "Driver" : $"Passenger {avatar.SeatIndex}";
                 string state = vehicle.Health.IsDead ? "WRECKED" : vehicle.Health.IsSmoking ? "SMOKING" : "";
                 GUI.Label(new Rect(w - 320, h - 110, 300, 40), $"{vehicle.Motor.SpeedKmh:0} km/h", _big);
                 GUI.Label(new Rect(w - 320, h - 70, 300, 30),
-                    $"{vehicle.Def.displayName} · {seat} · {vehicle.Health.Current:0}/{vehicle.Health.Max:0} {state}",
-                    new GUIStyle(_small) { alignment = TextAnchor.LowerRight });
-                GUI.Label(new Rect(0, h - 40, w, 30), "E exit · Space handbrake · R (hold) flip", _small);
+                    $"{vehicle.Def.displayName} · {seat} · {vehicle.Health.Current:0}/{vehicle.Health.Max:0} {state}", _right);
+                string keys = avatar.SeatIndex == 0
+                    ? "E exit · Space handbrake · R (hold) flip"
+                    : "E exit · 1–2 weapon · Mouse fire · R reload";
+                GUI.Label(new Rect(0, h - 40, w, 30), keys, _small);
+                return;
             }
-            else
+
+            var revive = health.ReviveCandidate;
+            if (revive != null)
             {
-                if (vehicleControl.Candidate != null)
-                    GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — get in {vehicleControl.Candidate.Def.displayName}", _small);
-                float stamina = avatar.Motor.StaminaNormalized;
-                if (stamina < 0.999f)
-                {
-                    GUI.Box(new Rect(w * 0.5f - 100, h - 40, 200, 12), GUIContent.none);
-                    GUI.Box(new Rect(w * 0.5f - 100, h - 40, 200 * stamina, 12), GUIContent.none);
-                }
+                string text = revive.BeingRevived
+                    ? $"Reviving… {revive.ReviveProgress * 100f:0}%"
+                    : $"Hold E — revive {revive.Avatar.PlayerName.Value}";
+                GUI.Label(new Rect(0, h * 0.62f, w, 30), text, _small);
             }
+            else if (vehicleControl.Candidate != null)
+                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — get in {vehicleControl.Candidate.Def.displayName}", _small);
+
+            float stamina = avatar.Motor.StaminaNormalized;
+            if (stamina < 0.999f) Bar(new Rect(w * 0.5f - 100, h - 40, 200, 10), stamina, new Color(0.9f, 0.85f, 0.3f));
+        }
+
+        void DrawCrosshair(float w, float h, WeaponHandler weapons)
+        {
+            var cam = avatar.View.Camera;
+            if (cam == null) return;
+            // The gap matches the real cone: pixels for the spread half-angle at this field of view.
+            float pixelsPerDegree = h / cam.fieldOfView;
+            float gap = Mathf.Max(4f, weapons.CurrentSpread * pixelsPerDegree);
+            float cx = w * 0.5f, cy = h * 0.5f;
+
+            bool hit = Time.time - weapons.LastHitTime < 0.2f;
+            Color color = Color.white;
+            if (hit && weapons.LastHitDowned) color = new Color(1f, 0.25f, 0.2f);
+            else if (hit && weapons.LastHitCritical) color = new Color(1f, 0.8f, 0.2f);
+
+            Fill(new Rect(cx - 1, cy - 1, 2, 2), color);
+            Fill(new Rect(cx - gap - 8, cy - 1, 8, 2), color);
+            Fill(new Rect(cx + gap, cy - 1, 8, 2), color);
+            Fill(new Rect(cx - 1, cy - gap - 8, 2, 8), color);
+            Fill(new Rect(cx - 1, cy + gap, 2, 8), color);
+
+            if (!hit) return;
+            // Hit marker: four short diagonal ticks.
+            var saved = GUI.matrix;
+            GUIUtility.RotateAroundPivot(45f, new Vector2(cx, cy));
+            Fill(new Rect(cx - 14, cy - 1, 8, 2), color);
+            Fill(new Rect(cx + 6, cy - 1, 8, 2), color);
+            Fill(new Rect(cx - 1, cy - 14, 2, 8), color);
+            Fill(new Rect(cx - 1, cy + 6, 2, 8), color);
+            GUI.matrix = saved;
+        }
+
+        static void Bar(Rect rect, float fraction, Color color)
+        {
+            Fill(rect, new Color(0f, 0f, 0f, 0.55f));
+            rect.width *= Mathf.Clamp01(fraction);
+            Fill(rect, color);
+        }
+
+        static void Fill(Rect rect, Color color)
+        {
+            var saved = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = saved;
         }
     }
 }

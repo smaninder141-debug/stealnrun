@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StealAndRun.Combat;
 using StealAndRun.Match;
 using StealAndRun.Vehicles;
 using Unity.Collections;
@@ -26,6 +27,8 @@ namespace StealAndRun.Player
         [SerializeField] PlayerVehicleControl vehicleControl;
         [SerializeField] DevHud devHud;
         [SerializeField] CharacterController body;
+        [SerializeField] PlayerHealth health;
+        [SerializeField] WeaponHandler weapons;
 
         public readonly NetworkVariable<FixedString32Bytes> PlayerName = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -41,6 +44,15 @@ namespace StealAndRun.Player
 
         public PlayerMotor Motor => motor;
         public PlayerCamera View => playerCamera;
+        public PlayerHealth Health => health;
+        public WeaponHandler Weapons => weapons;
+        public InputReader Input => input;
+        /// <summary>Height of the body right now, on every machine.</summary>
+        public float BodyHeight => Crouching.Value ? balance.onFoot.crouchHeight : balance.onFoot.standHeight;
+        /// <summary>Where shots leave from: the eyes on foot, head height in a seat.</summary>
+        public Vector3 EyePosition => CurrentVehicle != null
+            ? CurrentVehicle.SeatPosition(SeatIndex) + CurrentVehicle.transform.up * 0.9f
+            : transform.position + Vector3.up * (BodyHeight * balance.combat.eyeHeightFraction);
 
         /// <summary>The car this player sits in, or null on foot. Set on every machine by <see cref="Vehicle"/>.</summary>
         public Vehicle CurrentVehicle { get; private set; }
@@ -132,7 +144,7 @@ namespace StealAndRun.Player
         }
 
         /// <summary>Owner only: the owner has authority over its own transform.</summary>
-        void PlaceAtSpawnPoint()
+        public void PlaceAtSpawnPoint()
         {
             var points = SpawnPoints.Instance;
             if (points == null) return;

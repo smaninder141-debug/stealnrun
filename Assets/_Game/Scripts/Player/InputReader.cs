@@ -14,6 +14,9 @@ namespace StealAndRun.Player
         InputActionMap _onFoot, _vehicle;
         InputAction _move, _look, _sprint, _crouch, _jump, _interact, _pause;
         InputAction _drive, _vehicleLook, _handbrake, _exit, _flip, _vehiclePause;
+        InputAction _attack, _aim, _reload, _vehicleAttack, _vehicleReload;
+        readonly InputAction[] _slots = new InputAction[4], _vehicleSlots = new InputAction[4];
+        InputAction _next, _previous, _holster, _vehicleNext, _vehiclePrevious, _vehicleHolster;
 
         public bool InVehicle { get; private set; }
 
@@ -23,6 +26,8 @@ namespace StealAndRun.Player
         public bool CrouchPressed => _crouch.WasPressedThisFrame();
         public bool JumpPressed => _jump.WasPressedThisFrame();
         public bool InteractPressed => _interact.WasPressedThisFrame();
+        public bool InteractHeld => !InVehicle && _interact.IsPressed();
+        public bool AimHeld => !InVehicle && _aim.IsPressed();
 
         // ---- vehicle ----
         /// <summary>x = steer (-1 left .. 1 right), y = throttle (-1 reverse/brake .. 1 forward).</summary>
@@ -30,6 +35,25 @@ namespace StealAndRun.Player
         public bool HandbrakeHeld => _handbrake.IsPressed();
         public bool ExitPressed => _exit.WasPressedThisFrame();
         public bool FlipHeld => _flip.IsPressed();
+
+        // ---- weapons (both maps) ----
+        public bool AttackHeld => (InVehicle ? _vehicleAttack : _attack).IsPressed();
+        public bool AttackPressed => (InVehicle ? _vehicleAttack : _attack).WasPressedThisFrame();
+        public bool ReloadPressed => (InVehicle ? _vehicleReload : _reload).WasPressedThisFrame();
+        public bool NextWeaponPressed => (InVehicle ? _vehicleNext : _next).WasPressedThisFrame();
+        public bool PreviousWeaponPressed => (InVehicle ? _vehiclePrevious : _previous).WasPressedThisFrame();
+        public bool HolsterPressed => (InVehicle ? _vehicleHolster : _holster).WasPressedThisFrame();
+        /// <summary>Slot 0..3 picked with the number keys this frame, or -1.</summary>
+        public int SlotPressed
+        {
+            get
+            {
+                var slots = InVehicle ? _vehicleSlots : _slots;
+                for (int i = 0; i < slots.Length; i++)
+                    if (slots[i].WasPressedThisFrame()) return i;
+                return -1;
+            }
+        }
 
         // ---- both ----
         InputAction ActiveLook => InVehicle ? _vehicleLook : _look;
@@ -56,6 +80,23 @@ namespace StealAndRun.Player
             _exit = _vehicle.FindAction("Exit", true);
             _flip = _vehicle.FindAction("Flip", true);
             _vehiclePause = _vehicle.FindAction("Pause", true);
+
+            _attack = _onFoot.FindAction("Attack", true);
+            _aim = _onFoot.FindAction("Aim", true);
+            _reload = _onFoot.FindAction("Reload", true);
+            _next = _onFoot.FindAction("Next", true);
+            _previous = _onFoot.FindAction("Previous", true);
+            _holster = _onFoot.FindAction("Holster", true);
+            _vehicleAttack = _vehicle.FindAction("Attack", true);
+            _vehicleReload = _vehicle.FindAction("Reload", true);
+            _vehicleNext = _vehicle.FindAction("Next", true);
+            _vehiclePrevious = _vehicle.FindAction("Previous", true);
+            _vehicleHolster = _vehicle.FindAction("Holster", true);
+            for (int i = 0; i < 4; i++)
+            {
+                _slots[i] = _onFoot.FindAction("Slot" + (i + 1), true);
+                _vehicleSlots[i] = _vehicle.FindAction("Slot" + (i + 1), true);
+            }
         }
 
         void OnEnable() => Apply();

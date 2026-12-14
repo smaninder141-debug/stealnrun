@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b26334473af1fd84083610a443213d61, type: 3}
+  m_Name: WeaponCatalog
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Combat.WeaponCatalog
+  weapons:
+  - {fileID: 11400000, guid: 38ec1b009601c19499597c1e1b80930d, type: 2}
+  - {fileID: 11400000, guid: 4b9037cb8fea49c4b9c3bbf8bd1cbb11, type: 2}
+  - {fileID: 11400000, guid: 475d04596c0d7454982f97a1b18f66ed, type: 2}
+  - {fileID: 11400000, guid: e7f77b32df94fce4e86486e597f42b8e, type: 2}

@@ -105,7 +105,7 @@ namespace StealAndRun.Vehicles
         {
             ulong clientId = rpc.Receive.SenderClientId;
             var avatar = PlayerAvatar.Find(clientId);
-            if (avatar == null || avatar.CurrentVehicle != null) return;
+            if (avatar == null || avatar.CurrentVehicle != null || !avatar.Health.CanAct) return;
             if (health != null && health.IsDead) return;
 
             Vector3 closest = GetComponent<Collider>().ClosestPoint(avatar.transform.position);

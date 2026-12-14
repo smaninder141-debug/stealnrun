@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f41d5c262d124ca42a5cfc0f77c152dd, type: 3}
+  m_Name: Rifle
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Combat.WeaponDef
+  id: weapon.rifle
+  displayName: Rifle
+  tint: {r: 0.35, g: 0.8, b: 0.45, a: 1}
+  modelSize: {x: 0.06, y: 0.16, z: 0.9}
+  damage: 30
+  pellets: 1
+  roundsPerMinute: 480
+  automatic: 1
+  magazine: 25
+  reloadSeconds: 2.3
+  bestRangeMin: 15
+  bestRangeMax: 60
+  maxRange: 120
+  nearMultiplier: 0.75
+  farMultiplier: 0.6
+  hipSpread: 4
+  aimSpread: 0.25
+  recoilPitch: 0.9
+  recoilYaw: 0.35
+  usableFromVehicle: 0
+  usableWithBag: 0
+  robberPrice: 6000
+  copPrice: 5000

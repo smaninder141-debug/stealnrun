@@ -19,7 +19,19 @@ namespace StealAndRun.Player
         float _lastLookTime;
         float _baseFov;
 
+        float _boomLength = -1f;
+
         public Camera Camera => _camera;
+        public bool CursorLocked => _cursorLocked;
+        /// <summary>Tightens the camera over the shoulder (GDD §6.2). Set by the weapon handler.</summary>
+        public bool Aiming { get; set; }
+
+        /// <summary>Kicks the view up and a little sideways.</summary>
+        public void AddRecoil(float pitchDegrees, float yawDegrees)
+        {
+            _pitch = Mathf.Clamp(_pitch - pitchDegrees, balance.camera.minPitch, balance.camera.maxPitch);
+            _yaw += yawDegrees;
+        }
 
         void OnEnable()
         {
@@ -93,9 +105,13 @@ namespace StealAndRun.Player
 
             // Boom, pulled in if something is behind the player.
             Vector3 back = rotation * Vector3.back;
-            float boom = CastDistance(shoulder, back, c.distance, c.collisionRadius);
+            float wanted = Aiming ? c.aimDistance : c.distance;
+            _boomLength = _boomLength < 0f ? wanted : Mathf.Lerp(_boomLength, wanted, 1f - Mathf.Exp(-14f * Time.deltaTime));
+            float boom = CastDistance(shoulder, back, _boomLength, c.collisionRadius);
 
             _camera.transform.SetPositionAndRotation(shoulder + back * boom, rotation);
+            float fov = Aiming ? balance.combat.aimFov : _baseFov;
+            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, fov, 1f - Mathf.Exp(-14f * Time.deltaTime));
         }
 
         void UpdateVehicleView(Balance.ThirdPersonCamera c)

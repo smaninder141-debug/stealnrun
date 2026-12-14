@@ -13,7 +13,7 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 
 ## Current status
 
-**Milestone:** M2 — built, gate not passed yet (M1 gate also waits on the same look)
+**Milestone:** M3 — in progress (M1 and M2 gates passed by the user on 2026-12-15: "it's alright")
 **Next task:** M3.1 (combat)
 **Needs the user:** ten minutes of driving. Open `Assets/_Game/Scenes/Dev/Sandbox`, press Play. Four cars are parked east of the spawn ring: E gets in, WASD drives, Space is the handbrake, hold R to flip. Say how each car feels (too slow, too grippy, too twitchy, camera). For a second player run `Builds/DevClient/StealAndRun.exe` (add `-bot` and it drives the sedan by itself, so you can watch a remote car and ride as a passenger).
 **Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 8 EditMode + 11 PlayMode passing on 2026-12-15. Headless client check on 2026-12-15: remote client took the driver seat, got ownership, drove to 93 km/h, host rode as passenger, driver bailed at 47 km/h and the car rolled on under host ownership.

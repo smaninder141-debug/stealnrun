@@ -147,6 +147,13 @@ namespace StealAndRun.EditorTools
             var avatar = root.AddComponent<PlayerAvatar>();
             var vehicleControl = root.AddComponent<PlayerVehicleControl>();
             var hud = root.AddComponent<DevHud>();
+            var health = root.AddComponent<PlayerHealth>();
+            var weapons = root.AddComponent<StealAndRun.Combat.WeaponHandler>();
+
+            // Greybox gun in the right hand; sized and tinted per weapon at run time.
+            var gun = Primitive(PrimitiveType.Cube, "Gun", visual, Mat("Grey_Gun", new Color(0.7f, 0.7f, 0.72f), 0.4f), false);
+            gun.transform.localPosition = new Vector3(f.radius + 0.05f, f.standHeight * 0.72f, 0.32f);
+            gun.SetActive(false);
 
             Set(input, "actions", actions);
             Set(motor, "balance", balance);
@@ -169,6 +176,24 @@ namespace StealAndRun.EditorTools
             Set(vehicleControl, "avatar", avatar);
             Set(hud, "avatar", avatar);
             Set(hud, "vehicleControl", vehicleControl);
+            Set(hud, "balance", balance);
+            Set(avatar, "health", health);
+            Set(avatar, "weapons", weapons);
+            Set(health, "balance", balance);
+            Set(health, "avatar", avatar);
+            Set(health, "motor", motor);
+            Set(health, "input", input);
+            Set(health, "visual", visual);
+            Set(weapons, "balance", balance);
+            Set(weapons, "catalog", WeaponSetup.CreateDefs());
+            Set(weapons, "avatar", avatar);
+            Set(weapons, "health", health);
+            Set(weapons, "motor", motor);
+            Set(weapons, "playerCamera", camera);
+            Set(weapons, "input", input);
+            Set(weapons, "gun", gun.transform);
+            Set(weapons, "gunRenderer", gun.GetComponent<Renderer>());
+            Set(weapons, "tracerMaterial", Mat("Grey_Tracer", new Color(1f, 0.92f, 0.55f), 0f));
 
             // Local-only parts start off; PlayerAvatar turns them on for the owner.
             input.enabled = false;

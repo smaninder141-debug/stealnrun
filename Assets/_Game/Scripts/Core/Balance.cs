@@ -65,10 +65,10 @@ namespace StealAndRun
             [Tooltip("Rear tyre grip multiplier while the handbrake is held.")]
             public float handbrakeRearGrip = 0.35f;
             public float reverseSpeedFactor = 0.3f;
-            [Tooltip("m/s² lost when coasting with no throttle.")]
+            [Tooltip("m/s2 lost when coasting with no throttle.")]
             public float coastDeceleration = 1.5f;
 
-            [Header("Damage — GDD §7")]
+            [Header("Damage - GDD 7")]
             [Tooltip("Crashes that change speed by less than this (m/s) do no damage.")]
             public float crashMinDeltaV = 3f;
             public float crashDamagePerMs = 25f;
@@ -85,6 +85,59 @@ namespace StealAndRun
         }
 
         [Serializable]
+        public sealed class Combat
+        {
+            [Header("Health - GDD 6.3")]
+            public float maxHealth = 100f;
+            public float regenTo = 50f;
+            public float regenDelay = 6f;
+            [Tooltip("Health per second once regeneration starts.")]
+            public float regenPerSecond = 10f;
+            public float armorVest = 50f;
+            public float headshotMultiplier = 1.5f;
+            [Tooltip("Hits this far below the top of the body count as the head (m).")]
+            public float headZone = 0.32f;
+
+            [Header("Downed - GDD 4.5")]
+            public float downedSeconds = 20f;
+            public float crawlSpeed = 1.0f;
+            public float reviveSeconds = 4f;
+            public float reviveHealth = 40f;
+            public float reviveRange = 2.2f;
+
+            [Header("Hit by a car - GDD 6.3")]
+            [Tooltip("Slower than this (km/h) a car just nudges.")]
+            public float carHitMinKmh = 8f;
+            [Tooltip("At or above this speed the victim is downed outright.")]
+            public float carHitDownKmh = 60f;
+            [Tooltip("Damage just below the downing speed; scales linearly from zero.")]
+            public float carHitMaxDamage = 95f;
+            public float knockdownSeconds = 1.5f;
+            [Tooltip("Share of the car's speed given to the victim as a shove.")]
+            public float carHitShove = 0.6f;
+
+            [Header("Development")]
+            [Tooltip("Hand every weapon to every player. Switch off when the gun shop exists (milestone 7).")]
+            public bool devAllWeapons = true;
+
+            [Header("Aiming")]
+            public float aimFov = 48f;
+            [Tooltip("Seconds the body keeps facing the camera after a hip shot.")]
+            public float faceViewAfterShot = 0.8f;
+            public float eyeHeightFraction = 0.86f;
+
+            [Header("Server hit checks - TECH 2")]
+            [Tooltip("Shots may arrive this much faster than the weapon's interval (network jitter).")]
+            public float fireRateSlack = 0.75f;
+            [Tooltip("How far (m) the claimed muzzle may be from where the server sees the shooter.")]
+            public float originTolerance = 2.5f;
+            [Tooltip("How far (m) the shot line may pass from where the server sees the target.")]
+            public float targetTolerance = 3f;
+            [Tooltip("Extra tolerance per m/s of shooter or target speed (seconds of lag allowed).")]
+            public float lagAllowance = 0.25f;
+        }
+
+        [Serializable]
         public sealed class Network
         {
             public ushort port = 7777;
@@ -94,6 +147,7 @@ namespace StealAndRun
         public OnFoot onFoot = new OnFoot();
         public ThirdPersonCamera camera = new ThirdPersonCamera();
         public Vehicles vehicles = new Vehicles();
+        public Combat combat = new Combat();
         public Network network = new Network();
     }
 }
