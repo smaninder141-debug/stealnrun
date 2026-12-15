@@ -139,8 +139,8 @@ namespace StealAndRun.EditorTools
             ProjectSetup.Box("Shelf_L", shell, origin + new Vector3(-3.2f, 0.8f, -1f), new Vector3(0.6f, 1.6f, 3f), fittings);
             ProjectSetup.Box("Shelf_R", shell, origin + new Vector3(3.2f, 0.8f, -1f), new Vector3(0.6f, 1.6f, 3f), fittings);
 
-            var root = new GameObject("TargetSpawner");
-            var spawner = root.AddComponent<TargetSpawner>();
+            var root = new GameObject("NetworkPlacer");
+            var spawner = root.AddComponent<NetworkPlacer>();
             var point = new GameObject("Target_ConvenienceStore").transform;
             point.SetParent(root.transform, false);
             point.position = origin;

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace StealAndRun.Match
 {
     /// <summary>
-    /// The only owner of match state (TECH §6.1): phase, clock and winner. Runs on the server; everyone
+    /// The only owner of match state (TECH §6.1): phase, clock, Crew Take, wallets and winner. Runs on the server; everyone
     /// else reads. One exists per session, spawned by the ConnectionManager when hosting starts.
     ///
     /// Lobby → Prep → Play → Results → Lobby (GDD §3.1). Until the real menu arrives (milestone 12) the
@@ -22,6 +22,8 @@ namespace StealAndRun.Match
         readonly NetworkVariable<double> _phaseEndsAt = new NetworkVariable<double>(0);
         readonly NetworkVariable<Team> _winner = new NetworkVariable<Team>(Team.None);
         readonly NetworkVariable<int> _matchNumber = new NetworkVariable<int>(0);
+        readonly NetworkVariable<int> _crewTake = new NetworkVariable<int>(0);
+        readonly NetworkVariable<int> _takeTarget = new NetworkVariable<int>(0);
 
         bool _rosterDirty;
 
@@ -33,6 +35,12 @@ namespace StealAndRun.Match
 
         public MatchPhase Phase => _phase.Value;
         public Team Winner => _winner.Value;
+        /// <summary>What the robbers have fenced this match, less bail (GDD §3.3).</summary>
+        public int CrewTake => _crewTake.Value;
+        /// <summary>The Crew Take that wins it for the robbers; set when the match starts.</summary>
+        public int TakeTarget => _takeTarget.Value;
+        /// <summary>Fences deal only while the match is being played.</summary>
+        public static bool FencesOpenNow => Instance == null || Instance.Phase == MatchPhase.Play;
         /// <summary>How many matches have started in this session.</summary>
         public int MatchNumber => _matchNumber.Value;
         public float SecondsLeft => Phase == MatchPhase.Lobby || !IsSpawned ? 0f
@@ -125,11 +133,13 @@ namespace StealAndRun.Match
                     _winner.Value = Team.None;
                     TeamManager.AssignTeams(MatchPlayer.All, m.copsByPlayerCount);
                     foreach (var player in MatchPlayer.All) player.ServerResetScore();
+                    _crewTake.Value = 0;
+                    _takeTarget.Value = MoneyMath.TakeTarget(CountRobbers(), balance.economy.takeTargetPerRobber);
                     ServerResetWorld();
                     break;
 
                 case MatchPhase.Results:
-                    _winner.Value = TeamMath.WinnerAtTimeUp();
+                    if (_winner.Value == Team.None) _winner.Value = TeamMath.WinnerAtTimeUp();
                     break;
 
                 case MatchPhase.Lobby:
@@ -140,12 +150,38 @@ namespace StealAndRun.Match
             }
         }
 
+        static int CountRobbers()
+        {
+            int robbers = 0;
+            foreach (var player in MatchPlayer.All) if (player.Team == Team.Robbers) robbers++;
+            return robbers;
+        }
+
+        /// <summary>
+        /// Server, from a fence: <paramref name="seller"/> sold a bag for <paramref name="payout"/>. It goes into
+        /// their wallet and onto the Crew Take (GDD §3.4); reaching the target ends the match, robbers win.
+        /// </summary>
+        public void ServerFenced(MatchPlayer seller, int payout)
+        {
+            if (!IsServer || Phase != MatchPhase.Play || seller == null || payout <= 0) return;
+            seller.ServerSetWallet(seller.Wallet + payout);
+            seller.ServerAddFenced(payout);
+            _crewTake.Value += payout;
+            Debug.Log($"[Match] {seller.Avatar.PlayerName.Value} fenced ${payout:N0}: Crew Take ${CrewTake:N0} / ${TakeTarget:N0}");
+            if (MoneyMath.RobbersWin(CrewTake, TakeTarget))
+            {
+                _winner.Value = Team.Robbers;
+                ServerEnter(MatchPhase.Results);
+            }
+        }
+
         /// <summary>Cars back where they were parked, every player whole and at their spawn point.</summary>
         void ServerResetWorld()
         {
             if (VehicleSpawner.Instance != null) VehicleSpawner.Instance.ServerRespawnAll();
             if (LootSpawner.Instance != null) LootSpawner.Instance.ServerRespawnAll();
             RobberyTarget.ServerRearmAll();
+            Fence.ServerResetAll();
             foreach (var player in MatchPlayer.All)
             {
                 player.Avatar.Health.ServerRespawn();
@@ -194,6 +230,12 @@ namespace StealAndRun.Match
             }
             player.ServerAddBusted();
             if (cop != null) cop.ServerAddArrest();
+            // Bail off the Crew Take and 30 % of the wallet (GDD §3.3, §4.5). Heat arrives in M5.7; until then
+            // every robber is at heat 0, which pays the minimum bail.
+            const int heat = 0;
+            var e = balance.economy;
+            if (Phase == MatchPhase.Play) _crewTake.Value = MoneyMath.TakeAfterBail(CrewTake, MoneyMath.Bail(heat, e.bailPerHeat));
+            player.ServerSetWallet(MoneyMath.WalletAfterBust(player.Wallet, e.bustWalletLoss));
             victim.ServerBust(balance.match.robberRespawnSeconds);
             Debug.Log($"[Match] {player.Avatar.PlayerName.Value} busted" + (cop != null ? $" by {cop.Avatar.PlayerName.Value}" : " (time ran out)"));
             Busted?.Invoke(player, cop);

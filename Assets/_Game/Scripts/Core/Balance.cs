@@ -192,12 +192,46 @@ namespace StealAndRun
             public float interactRangeSlack = 1.5f;
         }
 
+        [Serializable]
+        public sealed class Economy
+        {
+            [Header("Crew Take - GDD 3.3")]
+            [Tooltip("The robbers win when the Crew Take reaches this times the number of robbers.")]
+            public int takeTargetPerRobber = 24000;
+            [Tooltip("An arrest takes this times the robber's heat level (at least once) off the Crew Take.")]
+            public int bailPerHeat = 1500;
+
+            [Header("Busted - GDD 4.5")]
+            [Tooltip("Share of the wallet a busted robber loses.")]
+            public float bustWalletLoss = 0.3f;
+
+            [Header("Fences - GDD 4.4")]
+            [Tooltip("Seconds of holding Interact per bag sold.")]
+            public float sellSeconds = 3f;
+            [Tooltip("How close (m) to the counter you stand to sell.")]
+            public float counterRange = 2.5f;
+            [Tooltip("Extra pay on a fence's favourite categories.")]
+            public float favouriteBonus = 0.25f;
+            [Tooltip("Each bag sold lowers that fence's price by this much (0.08 = 8 points).")]
+            public float demandDropPerSale = 0.08f;
+            public float demandFloor = 0.6f;
+            [Tooltip("Demand comes back by this much...")]
+            public float demandRecovery = 0.02f;
+            [Tooltip("...every this many seconds.")]
+            public float demandRecoverySeconds = 10f;
+            [Tooltip("A robber at heat 1 is paid this share.")]
+            public float heatOnePay = 0.8f;
+            [Tooltip("Fences refuse robbers at this heat or more.")]
+            public int refuseAtHeat = 2;
+        }
+
         public OnFoot onFoot = new OnFoot();
         public ThirdPersonCamera camera = new ThirdPersonCamera();
         public Vehicles vehicles = new Vehicles();
         public Combat combat = new Combat();
         public MatchRules match = new MatchRules();
         public Loot loot = new Loot();
+        public Economy economy = new Economy();
         public Network network = new Network();
     }
 }

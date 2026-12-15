@@ -43,6 +43,7 @@ namespace StealAndRun.EditorTools
             BuildMatchPrefab();
             BuildLootBagPrefab();
             TargetSetup.BuildAll();
+            FenceSetup.BuildPrefabs();
             BuildNetworkPrefab();
             BuildSandboxScene();
             BuildBootScene();
@@ -472,6 +473,9 @@ namespace StealAndRun.EditorTools
             // Robbery targets: one convenience store (GDD §4.1).
             TargetSetup.AddSandboxTargets(world);
 
+            // Fences: pawn broker, laundromat, dock container (GDD §4.4).
+            FenceSetup.AddSandboxFences(world);
+
             // Dev bootstrap
             var dev = new GameObject("DevAutoHost");
             Set(dev.AddComponent<DevAutoHost>(), "networkPrefab", networkPrefab);
@@ -597,6 +601,10 @@ namespace StealAndRun.EditorTools
 
         internal static void RegisterNetworkPrefab(GameObject prefab)
         {
+            // A prefab saved from a scene object keeps the network id it had there; NGO only recomputes it
+            // when the asset loads. Store the real one so the file on disk matches (and no two prefabs share one).
+            var networkObject = prefab.GetComponent<NetworkObject>();
+            if (networkObject != null) EditorUtility.SetDirty(networkObject);
             var list = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(DefaultPrefabListPath);
             if (list == null)
             {

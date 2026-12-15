@@ -191,6 +191,15 @@ namespace StealAndRun.Loot
             if (previous != NoOne) Released?.Invoke(this, previous);
         }
 
+        /// <summary>Server, from a fence: sold. The bag leaves the game.</summary>
+        public void ServerSell()
+        {
+            if (!IsServer) return;
+            _carrier.Value = NoOne;
+            _stowedIn.Value = NoOne;
+            NetworkObject.Despawn(true);
+        }
+
         /// <summary>Server: back to where it started, with no payout for anyone (GDD §4.2).</summary>
         public void ServerReturnHome()
         {

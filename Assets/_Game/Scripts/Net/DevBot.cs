@@ -20,6 +20,8 @@ namespace StealAndRun.Net
     ///              trunk, throw the bag into the sedan's trunk, get into the sedan with a bag in hand
     ///   store      as a robber: hold up the convenience store clerk with the pistol, take the bag,
     ///              and check that an emptied store gives nothing more
+    ///   fence      as a robber: ready up, and once the host starts the match sell the cash bag at the
+    ///              laundromat counter and the jewelry bag from the sports car parked in the pawn broker's bay
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -65,6 +67,7 @@ namespace StealAndRun.Net
                 case "match": yield return PlayMatch(); break;
                 case "loot": yield return Loot(); break;
                 case "store": yield return Store(); break;
+                case "fence": yield return FenceRun(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -302,6 +305,84 @@ namespace StealAndRun.Net
             _me.Interactor.Hold(store, false);
             Log($"held up again while emptied: can={store.CanInteract(_me, 0f, out _)} held up={store.HeldUp} new bags={LootBag.All.Count - count} alarm still on={store.AlarmOn}");
             weapons.Equip(-1);
+        }
+
+        IEnumerator FenceRun()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: team={mine.Team} ready={mine.Ready}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            Log($"play: team={mine.Team} target=${match.TakeTarget:N0} take=${match.CrewTake:N0} fences={Fence.All.Count}");
+
+            Fence laundromat = null, pawn = null;
+            foreach (var f in Fence.All)
+            {
+                if (f.DisplayName == "Laundromat") laundromat = f;
+                if (f.DisplayName == "Pawn broker") pawn = f;
+            }
+            LootBag cash = null, jewelry = null;
+            foreach (var b in LootBag.All)
+            {
+                if (b.Category == LootCategory.Cash && b.Source == null) cash = b;
+                if (b.Category == LootCategory.Jewelry) jewelry = b;
+            }
+
+            // 1. A bag in hand, sold at the counter.
+            yield return GrabBag(cash);
+            _me.TeleportTo(laundromat.CounterPosition + Vector3.up * 0.1f, Quaternion.LookRotation(laundromat.transform.forward));
+            yield return new WaitForSeconds(2.5f);
+            Log($"at the laundromat: offered={ReferenceEquals(_me.Interactor.Current, laundromat)} prompt=\"{laundromat.Prompt(_me)}\"");
+            float start = Time.time;
+            _me.Interactor.Hold(laundromat, true);
+            float deadline = Time.time + 6f;
+            while (_me.Carry.IsCarrying && Time.time < deadline) yield return null;
+            _me.Interactor.Hold(laundromat, false);
+            yield return new WaitForSeconds(0.5f);
+            Log($"sold in {Time.time - start - 0.5f:0.0} s: carrying={_me.Carry.IsCarrying} wallet=${mine.Wallet:N0} take=${match.CrewTake:N0} laundromat demand={laundromat.Demand:P0}");
+
+            // 2. A bag in the trunk of a car parked in the pawn broker's bay.
+            Vehicle sports = null;
+            foreach (var v in Vehicle.All) if (v.Def.id == "vehicle.sports") sports = v;
+            yield return GrabBag(jewelry);
+            yield return Enter(sports);
+            Log($"in the sports car with the bag: trunk={sports.Trunk.Count}");
+            if (!sports.IsOwner) yield break;
+            var body = sports.GetComponent<Rigidbody>();
+            var pos = pawn.BayPosition + Vector3.up * 0.4f;
+            sports.GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(pos, pawn.BayRotation, sports.transform.localScale);
+            body.position = pos;
+            body.rotation = pawn.BayRotation;
+            body.linearVelocity = Vector3.zero;
+            yield return new WaitForSeconds(2f);
+            sports.RequestExitRpc(Vector3.zero, Vector3.zero);
+            deadline = Time.time + 3f;
+            while (_me.CurrentVehicle != null && Time.time < deadline) yield return null;
+            _me.TeleportTo(pawn.CounterPosition + Vector3.up * 0.1f, Quaternion.LookRotation(pawn.transform.forward));
+            yield return new WaitForSeconds(2.5f);
+            Log($"parked in the pawn broker's bay={pawn.InBay(sports.transform.position)}; offered={ReferenceEquals(_me.Interactor.Current, pawn)} prompt=\"{pawn.Prompt(_me)}\"");
+            int before = mine.Wallet;
+            _me.Interactor.Hold(pawn, true);
+            deadline = Time.time + 6f;
+            while (!sports.Trunk.IsEmpty && Time.time < deadline) yield return null;
+            _me.Interactor.Hold(pawn, false);
+            yield return new WaitForSeconds(0.5f);
+            Log($"sold from the trunk: trunk={sports.Trunk.Count} paid=${mine.Wallet - before:N0} wallet=${mine.Wallet:N0} take=${match.CrewTake:N0} / ${match.TakeTarget:N0}");
+        }
+
+        IEnumerator GrabBag(LootBag bag)
+        {
+            _me.TeleportTo(bag.transform.position + new Vector3(0f, 0.1f, -1.2f), Quaternion.identity);
+            yield return new WaitForSeconds(2.5f);
+            _me.Interactor.Use(bag);
+            float deadline = Time.time + 3f;
+            while (!_me.Carry.IsCarrying && Time.time < deadline) yield return null;
+            Log($"picked up {bag.Category} ${bag.Value:N0}: carrying={_me.Carry.IsCarrying}");
         }
 
         IEnumerator PlayMatch()

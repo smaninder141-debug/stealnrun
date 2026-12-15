@@ -96,6 +96,19 @@ MonoBehaviour:
     throwLift: 3.5
     trunkRange: 1.8
     trunkCatchFraction: 0.33
+  economy:
+    takeTargetPerRobber: 24000
+    bailPerHeat: 1500
+    bustWalletLoss: 0.3
+    sellSeconds: 3
+    counterRange: 2.5
+    favouriteBonus: 0.25
+    demandDropPerSale: 0.08
+    demandFloor: 0.6
+    demandRecovery: 0.02
+    demandRecoverySeconds: 10
+    heatOnePay: 0.8
+    refuseAtHeat: 2
   network:
     port: 7777
     maxPlayers: 8

@@ -69,7 +69,7 @@ One number decides the match: the **Crew Take**, the total value the robbers hav
 
 - **Robbers win** the moment the Crew Take reaches the **target** (`$24,000 × number of robbers`; $120,000 at five).
 - **Cops win** if the timer runs out first.
-- Every arrest subtracts **bail** from the Crew Take: `$1,500 × the robber's heat level` (minimum $1,500).
+- Every arrest subtracts **bail** from the Crew Take: `$1,500 × the robber's heat level` (minimum $1,500). The Crew Take never goes below $0.
 - The Crew Take bar and timer are always on everyone's HUD. Both teams always know who is ahead.
 
 Reference pace: a competent crew should reach about 110 % of the target in 15 minutes against no human cops, and about 80 % against competent cops. Tune loot values to hit that.
@@ -150,8 +150,10 @@ Loot only counts when sold.
 | **The Van** | Moves every 3 minutes between 6 spots; only robbers see it | none, but cops don't know where it is |
 
 - Sell by carrying a bag to the counter, or parking in the fence bay and holding Interact: 3 s per bag.
+  - You always hold Interact at the counter (within 2.5 m), on foot. Keep holding to go on selling: the bag in your hands first, then the bags in the trunk of a car parked in the bay, newest first. One seller at a time per counter.
+  - Fences deal only while the match is being played (not in the lobby warm-up, Prep or Results).
 - **A fence will not deal while you are Spotted or at heat 2+.** At heat 1 they pay 80 %.
-- **Demand:** each bag sold to a fence lowers that fence's price by 8 % (floor 60 %), recovering 2 % every 10 s. Dumping ten bank bags at one fence is a waste; splitting up is a risk.
+- **Demand:** each bag sold to a fence lowers that fence's price by 8 % (floor 60 %), recovering 2 % every 10 s. The 8 % and 2 % are points (100 % → 92 % → 84 %), and the 10 s count from that fence's last sale. Dumping ten bank bags at one fence is a waste; splitting up is a risk.
 - Fixed fences are known to cops, so they can be staked out. The Van exists so camping three doors can never lock the robbers out.
 
 ### 4.5 Getting busted
