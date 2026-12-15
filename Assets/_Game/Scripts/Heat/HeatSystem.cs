@@ -131,6 +131,20 @@ namespace StealAndRun.Heat
             heat.NextSpotCheck = 0f; // look straight away
         }
 
+        /// <summary>
+        /// Server: <paramref name="robber"/> changed clothes at the Safehouse (GDD §4.3, §8.3): all heat gone. Not while
+        /// Spotted, nor with a cop looking on: then nothing changes and this returns false.
+        /// </summary>
+        public bool ServerChangeClothes(PlayerAvatar robber)
+        {
+            if (!IsServer || robber == null || robber.Heat == null || robber.Match.Team != Team.Robbers) return false;
+            if (robber.Heat.Spotted || AnyCopSees(robber, balance.heat.spotRange)) return false;
+            int was = robber.Heat.Level;
+            ServerClear(robber);
+            Debug.Log($"[Heat] {robber.PlayerName.Value} changed clothes at the Safehouse: heat {was} -> 0");
+            return true;
+        }
+
         /// <summary>Server: clean again (busted, or a new match).</summary>
         public void ServerClear(PlayerAvatar who)
         {

@@ -124,6 +124,8 @@ MonoBehaviour:
     shotAtPoliceHeat: 3
     downedOfficerAdd: 1
     hotVehicleHeat: 1
+    changeClothesSeconds: 3
+    wardrobeRange: 1.8
     evidenceSeconds: 1
     evidenceHeat: 1
     searchSeconds: 3

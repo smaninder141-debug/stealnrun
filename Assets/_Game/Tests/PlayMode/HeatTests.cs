@@ -66,6 +66,44 @@ namespace StealAndRun.Tests
         }
 
         [UnityTest]
+        public IEnumerator Changing_clothes_at_the_Safehouse_clears_all_heat_in_3_seconds()
+        {
+            Wardrobe wardrobe = null;
+            yield return WaitUntil(() => (wardrobe = Object.FindAnyObjectByType<Wardrobe>()) != null && wardrobe.IsSpawned);
+            yield return StartPlay();
+            var avatar = PlayerAvatar.Local;
+            avatar.Motor.Teleport(wardrobe.Front + Vector3.up * 0.1f, Quaternion.LookRotation(wardrobe.transform.position - wardrobe.Front));
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsFalse(wardrobe.CanInteract(avatar, 0f, out _), "clean: nothing to change");
+
+            Assert.IsTrue(HeatSystem.Instance.ServerReportCrime(avatar, Crime.RobberyAlarm, avatar.transform.position, 2));
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreEqual(3, avatar.Heat.Level);
+            Assert.IsFalse(avatar.Heat.Spotted);
+            Assert.IsTrue(ReferenceEquals(wardrobe, avatar.Interactor.Current), "a hunted robber at the wardrobe is offered a change");
+            Assert.AreEqual("Hold E — change clothes (clears heat 3)", wardrobe.Prompt(avatar));
+
+            avatar.Interactor.Hold(wardrobe, true);
+            yield return new WaitForSeconds(1.5f);
+            Assert.Greater(wardrobe.Progress, 0.3f);
+            StringAssert.StartsWith("Changing clothes…", wardrobe.Prompt(avatar));
+            Assert.AreEqual(3, avatar.Heat.Level, "not done after 1.5 s");
+            yield return new WaitForSeconds(2f);
+            avatar.Interactor.Hold(wardrobe, false);
+            Assert.AreEqual(0, avatar.Heat.Level, "all heat gone after 3 s");
+            Assert.AreEqual(0f, wardrobe.Progress);
+            Assert.IsFalse(wardrobe.CanInteract(avatar, 0f, out _));
+
+            Assert.IsTrue(HeatSystem.Instance.ServerReportCrime(avatar, Crime.RobberyAlarm, avatar.transform.position, 1));
+            yield return null;
+            avatar.Match.ServerSetTeam(Team.Cops);
+            yield return null;
+            Assert.IsFalse(wardrobe.CanInteract(avatar, 0f, out _), "cops have no use for it");
+            Assert.IsFalse(HeatSystem.Instance.ServerChangeClothes(avatar));
+            avatar.Match.ServerSetTeam(Team.Robbers);
+        }
+
+        [UnityTest]
         public IEnumerator A_cop_searches_a_stopped_trunk_by_holding_interact_for_3_seconds()
         {
             yield return WaitUntil(() => Vehicle.All.Count >= 4 && LootBag.All.Count >= 4);

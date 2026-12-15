@@ -150,6 +150,9 @@ Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
   - Cops see a hot car as a tag over it while one of them can see it, and otherwise at the spot where a cop last saw it.
 
 **Faster ways down:** respray at a garage (section 8.2), or change clothes at the Safehouse (clears all heat; not while Spotted).
+- Changing clothes: hold Interact for **3 s** at the Safehouse wardrobe, within **1.8 m** of its doors. Only a robber with heat, on foot, while the match is being played; one robber at a time.
+  - It does not start while you are Spotted, and being Spotted during the 3 s stops it. A cop who can see you when it finishes stops it too.
+  - It clears heat only: bags, weapons and hot cars stay as they are. The outfits to pick from are the civilians' (section 9.2), once civilians exist.
 
 ### 4.4 Fences (pillar 1)
 Loot only counts when sold.
