@@ -24,6 +24,25 @@ namespace StealAndRun.Net
     /// </summary>
     public sealed class DevBot : MonoBehaviour
     {
+        /// <summary>
+        /// Editor only: the bot mode for a Multiplayer Play Mode virtual player, from the PlayerPrefs key
+        /// "dev.bot" (virtual players share the main editor's PlayerPrefs). The main editor never runs it,
+        /// so it stays the human host. Null when there is no bot to run here.
+        /// </summary>
+        public static string VirtualPlayerMode
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (Unity.Multiplayer.PlayMode.CurrentPlayer.IsMainEditor) return null;
+                string mode = PlayerPrefs.GetString("dev.bot", "");
+                return mode.Length > 0 ? mode : null;
+#else
+                return null;
+#endif
+            }
+        }
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         PlayerAvatar _me;
 
@@ -31,7 +50,7 @@ namespace StealAndRun.Net
         {
             string[] args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, "-bot");
-            string mode = i >= 0 && i + 1 < args.Length && !args[i + 1].StartsWith("-") ? args[i + 1] : "drive";
+            string mode = i >= 0 && i + 1 < args.Length && !args[i + 1].StartsWith("-") ? args[i + 1] : VirtualPlayerMode ?? "drive";
 
             while (PlayerAvatar.Local == null) yield return null;
             _me = PlayerAvatar.Local;

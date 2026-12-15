@@ -142,9 +142,7 @@ namespace StealAndRun.Loot
             if (!IsServer || IsCarried) return;
             _stowedIn.Value = NoOne;
             _carrier.Value = clientId;
-            networkBody.SetIsKinematic(true);
-            networkBody.SetLinearVelocity(Vector3.zero);
-            networkBody.SetAngularVelocity(Vector3.zero);
+            Freeze();
         }
 
         /// <summary>Server: let go of the bag at a place, with a starting velocity (zero = just drop).</summary>
@@ -178,6 +176,17 @@ namespace StealAndRun.Loot
             ReturnedHome?.Invoke(this);
         }
 
+        /// <summary>Server: stop the bag and take it out of the physics simulation. Speed first: a kinematic body refuses it.</summary>
+        void Freeze()
+        {
+            if (!body.isKinematic)
+            {
+                networkBody.SetLinearVelocity(Vector3.zero);
+                networkBody.SetAngularVelocity(Vector3.zero);
+            }
+            networkBody.SetIsKinematic(true);
+        }
+
         /// <summary>Server, through <see cref="Trunk.ServerLoad"/> only: into a car's trunk.</summary>
         public void ServerStow(Trunk trunk)
         {
@@ -187,9 +196,7 @@ namespace StealAndRun.Loot
             _stowedIn.Value = trunk.NetworkObjectId;
             _stowedAt.Value = NetworkManager.ServerTime.Time;
             _thrownAt = double.NegativeInfinity;
-            networkBody.SetIsKinematic(true);
-            networkBody.SetLinearVelocity(Vector3.zero);
-            networkBody.SetAngularVelocity(Vector3.zero);
+            Freeze();
             MoveTo(trunk.LoadPoint, trunk.transform.rotation);
             if (previous != NoOne) Released?.Invoke(this, previous);
         }
