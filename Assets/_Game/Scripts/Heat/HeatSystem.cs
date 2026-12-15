@@ -13,7 +13,8 @@ namespace StealAndRun.Heat
     /// witnesses them (civilian witnesses arrive in M7) or an alarm reports them; every robber with heat is
     /// checked against every cop for a clear line of sight (Spotted) and, when nobody sees them (Hunted), cools
     /// down one level every 12 s × level. A bust or a new match clears it. A car a robber is Spotted in turns hot,
-    /// and getting into a hot car in a cop's sight spots you again. Lives on the match object.
+    /// and getting into a hot car in a cop's sight spots you again. A clean robber is exposed by a cop who sees
+    /// their weapon or bag for a second, or finds bags in the trunk of the car they sit in. Lives on the match object.
     /// </summary>
     public sealed class HeatSystem : NetworkBehaviour
     {
@@ -135,6 +136,7 @@ namespace StealAndRun.Heat
         {
             if (!IsServer || who == null || who.Heat == null) return;
             who.Heat.StepProgress = 0f;
+            who.Heat.EvidenceSince = -1f;
             who.Heat.ServerWrite(0, false, who.Heat.LastKnown);
             who.Heat.ServerStartCooling(0f);
         }
@@ -165,14 +167,58 @@ namespace StealAndRun.Heat
         void OnEntered(Vehicle car, PlayerAvatar who)
         {
             if (!car.Hot || who.Match.Team != Team.Robbers || who.Heat == null) return;
+            if (!AnyCopSees(car, balance.heat.spotRange)) return;
+            Expose(who, balance.heat.hotVehicleHeat, $"got into the hot {car.Def.displayName} in sight of a cop");
+        }
+
+        /// <summary>A cop has found out who this robber is: heat at least <paramref name="atLeast"/>, and Spotted.</summary>
+        void Expose(PlayerAvatar robber, int atLeast, string how)
+        {
             var rules = balance.heat;
-            if (!AnyCopSees(car, rules.spotRange)) return;
-            var heat = who.Heat;
-            int level = HeatMath.AtLeast(heat.Level, rules.hotVehicleHeat, rules.maxHeat);
+            var heat = robber.Heat;
+            int level = HeatMath.AtLeast(heat.Level, atLeast, rules.maxHeat);
             heat.StepProgress = 0f;
-            heat.ServerWrite(level, true, who.transform.position);
+            heat.EvidenceSince = -1f;
+            heat.ServerWrite(level, true, robber.transform.position);
             heat.NextSpotCheck = Time.time + rules.spotCheckSeconds;
-            Debug.Log($"[Heat] {who.PlayerName.Value} got into the hot {car.Def.displayName} in sight of a cop -> heat {level}, Spotted");
+            Debug.Log($"[Heat] {robber.PlayerName.Value} {how} -> heat {level}, Spotted");
+        }
+
+        // ------------------------------------------------------------ exposing clean robbers
+
+        /// <summary>A weapon out or a bag on the back gives a robber away (GDD §5: see the evidence).</summary>
+        public static bool ShowsEvidence(PlayerAvatar who) =>
+            who.Carry.IsCarrying || (who.Weapons != null && who.Weapons.Equipped != null);
+
+        /// <summary>Server: a clean robber a cop has seen with the evidence for long enough is spotted.</summary>
+        void CheckEvidence(PlayerAvatar robber, Balance.HeatRules rules)
+        {
+            var heat = robber.Heat;
+            if (Time.time < heat.NextSpotCheck) return;
+            heat.NextSpotCheck = Time.time + rules.spotCheckSeconds;
+            if (!ShowsEvidence(robber) || !AnyCopSees(robber, rules.spotRange)) { heat.EvidenceSince = -1f; return; }
+            if (heat.EvidenceSince < 0f) heat.EvidenceSince = Time.time;
+            else if (Time.time - heat.EvidenceSince >= rules.evidenceSeconds)
+                Expose(robber, rules.evidenceHeat, robber.Carry.IsCarrying ? "was seen by a cop with a bag on their back" : "was seen by a cop with a weapon out");
+        }
+
+        /// <summary>
+        /// Server: <paramref name="cop"/> searched <paramref name="car"/>'s trunk and found <paramref name="bags"/> bags.
+        /// Any at all, and every robber in the car gets heat at least 3 (GDD §5: search a trunk).
+        /// </summary>
+        public void ServerTrunkSearched(Vehicle car, PlayerAvatar cop, int bags)
+        {
+            if (!IsServer || car == null) return;
+            Debug.Log($"[Heat] {cop.PlayerName.Value} searched the {car.Def.displayName}'s trunk: {bags} bag(s)");
+            if (bags <= 0) return;
+            for (int seat = 0; seat < car.SeatCount; seat++)
+            {
+                ulong id = car.Occupant(seat);
+                if (id == Vehicle.EmptySeat) continue;
+                var occupant = PlayerAvatar.Find(id);
+                if (occupant != null && occupant.Heat != null && occupant.Match.Team == Team.Robbers)
+                    Expose(occupant, balance.heat.searchHeat, $"was in the {car.Def.displayName} with bags in the trunk");
+            }
         }
 
         /// <summary>Whether a cop sees each hot car, and where they last did.</summary>
@@ -196,7 +242,12 @@ namespace StealAndRun.Heat
             foreach (var robber in PlayerAvatar.All)
             {
                 var heat = robber.Heat;
-                if (heat == null || heat.Level <= 0) continue;
+                if (heat == null) continue;
+                if (heat.Level <= 0)
+                {
+                    if (robber.Match.Team == Team.Robbers) CheckEvidence(robber, rules);
+                    continue;
+                }
 
                 bool spotted = heat.Spotted;
                 if (Time.time >= heat.NextSpotCheck)

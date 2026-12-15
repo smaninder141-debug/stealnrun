@@ -1,15 +1,20 @@
 using System.Collections;
 using StealAndRun.Match;
+using StealAndRun.Loot;
 using StealAndRun.Player;
+using StealAndRun.Vehicles;
 using UnityEngine;
 
 namespace StealAndRun.Net
 {
     /// <summary>
-    /// Editor only: with the PlayerPrefs key "dev.host" set to "cop" in the main editor, the host plays the other
-    /// side of a bot check (TECH §8) by itself: it takes the cops, readies, starts the match once another player is
-    /// ready, and skips Prep. Then it just stands at the Station. This saves driving the host through the Unity MCP,
-    /// which can attach to the second editor while a Play Mode Scenario runs.
+    /// Editor only: with the PlayerPrefs key "dev.host" set in the main editor, the host plays the other side of a
+    /// bot check (TECH §8) by itself: it takes a team, readies, starts the match once another player is ready, and
+    /// skips Prep. This saves driving the host through the Unity MCP, which can attach to the second editor while a
+    /// Play Mode Scenario runs.
+    ///   cop     take the cops, then just stand at the Station
+    ///   robber  take the robbers; once a cop comes close, stay clean for a while, then take a gun out; then put a
+    ///           bag in the sedan's trunk, get in, and wait to be searched (the bot's "search" mode)
     /// </summary>
     public sealed class DevHost : MonoBehaviour
     {
@@ -34,10 +39,11 @@ namespace StealAndRun.Net
             while (PlayerAvatar.Local == null || MatchManager.Instance == null) yield return null;
             var me = PlayerAvatar.Local;
             var match = MatchManager.Instance;
-            me.Match.RequestTeamRpc(Team.Cops);
+            bool robber = Mode == "robber";
+            me.Match.RequestTeamRpc(robber ? Team.Robbers : Team.Cops);
             yield return new WaitForSeconds(0.5f);
             me.Match.RequestReadyRpc(true);
-            Debug.Log("[Host] on the cops and ready; waiting for another player to ready up");
+            Debug.Log($"[Host] on the {(robber ? "robbers" : "cops")} and ready; waiting for another player to ready up");
 
             while (!EveryoneReady()) yield return null;
             match.RequestStartRpc();
@@ -45,6 +51,46 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(1f);
             match.ServerSkipPhase();
             Debug.Log($"[Host] started the match and skipped Prep: phase={match.Phase} me={me.Match.Team}");
+            if (robber) yield return RobberSide(me);
+        }
+
+        static IEnumerator RobberSide(PlayerAvatar me)
+        {
+            PlayerAvatar cop = null;
+            while (cop == null)
+            {
+                foreach (var avatar in PlayerAvatar.All) if (avatar != me) cop = avatar;
+                yield return null;
+            }
+
+            // 1. Clean and empty-handed with a cop close by: nothing to see.
+            while (Vector3.Distance(me.transform.position, cop.transform.position) > 15f) yield return null;
+            yield return new WaitForSeconds(4f);
+            Debug.Log($"[Host] clean and empty-handed, a cop {Vector3.Distance(me.transform.position, cop.transform.position):0} m away for 4 s: heat={me.Heat.Level}");
+
+            // 2. A gun out in front of the cop.
+            me.Weapons.Equip(0);
+            float start = Time.time;
+            while (me.Heat.Level == 0 && Time.time - start < 6f) yield return null;
+            Debug.Log($"[Host] gun out: heat {me.Heat.Level} after {Time.time - start:0.0} s, spotted={me.Heat.Spotted}");
+            me.Weapons.Equip(-1);
+
+            // 3. A bag in the sedan's trunk, and sit in the sedan.
+            Vehicle car = null;
+            foreach (var v in Vehicle.All) if (v.Def.id == "vehicle.sedan") car = v;
+            LootBag bag = null;
+            foreach (var b in LootBag.All) if (b.IsLoose && b.Source == null) bag = b;
+            car.Trunk.ServerLoad(bag);
+            me.TeleportTo(car.ExitPosition(0), Quaternion.identity);
+            yield return new WaitForSeconds(0.5f);
+            me.Interactor.Use(car);
+            start = Time.time;
+            while (me.CurrentVehicle != car && Time.time - start < 3f) yield return null;
+            Debug.Log($"[Host] in the sedan={me.CurrentVehicle == car} with {car.Trunk.ContentsLine()}: heat={me.Heat.Level}");
+
+            start = Time.time;
+            while (me.Heat.Level < 3 && Time.time - start < 90f) yield return null;
+            Debug.Log($"[Host] heat {me.Heat.Level} after {Time.time - start:0.0} s in the car");
         }
 
         static bool EveryoneReady()

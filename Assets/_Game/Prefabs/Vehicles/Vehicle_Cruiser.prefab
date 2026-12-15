@@ -687,6 +687,7 @@ GameObject:
   - component: {fileID: 6975341572766551509}
   - component: {fileID: 8077214086562847960}
   - component: {fileID: 6128190022845492056}
+  - component: {fileID: 8900760774732483985}
   m_Layer: 7
   m_Name: Vehicle_Cruiser
   m_TagString: Untagged
@@ -914,6 +915,22 @@ MonoBehaviour:
   def: {fileID: 11400000, guid: 308ebe569ee1e3f4ca12521d0f1eed58, type: 2}
   vehicle: {fileID: 8077214086562847960}
   balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
+--- !u!114 &8900760774732483985
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7662277912821275677}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ececf259eac8b6041af94a20869f7b2a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Vehicles.TrunkSearch
+  ShowTopMostFoldoutHeaderGroup: 1
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
+  vehicle: {fileID: 8077214086562847960}
+  trunk: {fileID: 6128190022845492056}
 --- !u!1 &7701767489655934900
 GameObject:
   m_ObjectHideFlags: 0

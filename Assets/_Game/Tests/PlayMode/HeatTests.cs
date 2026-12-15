@@ -1,6 +1,7 @@
 using System.Collections;
 using NUnit.Framework;
 using StealAndRun.Heat;
+using StealAndRun.Loot;
 using StealAndRun.Match;
 using StealAndRun.Player;
 using StealAndRun.Vehicles;
@@ -62,6 +63,44 @@ namespace StealAndRun.Tests
             yield return null;
             Assert.AreEqual(3, avatar.Heat.Level, "tier 2 alarm: at least 3");
             Assert.IsTrue(avatar.Heat.Hunted);
+        }
+
+        [UnityTest]
+        public IEnumerator A_cop_searches_a_stopped_trunk_by_holding_interact_for_3_seconds()
+        {
+            yield return WaitUntil(() => Vehicle.All.Count >= 4 && LootBag.All.Count >= 4);
+            yield return StartPlay();
+            var avatar = PlayerAvatar.Local;
+            Assert.AreEqual(TeamColors.Robbers, avatar.BodyColour, "a robber sees themself in robber colours");
+            Vehicle car = null;
+            foreach (var v in Vehicle.All) if (v.Def.id == "vehicle.sedan") car = v;
+            var search = car.GetComponent<TrunkSearch>();
+            LootBag bag = null;
+            foreach (var b in LootBag.All) if (b.IsLoose && b.Source == null) bag = b;
+            Assert.IsTrue(car.Trunk.ServerLoad(bag), "a bag in the sedan's trunk");
+
+            Vector3 behind = car.Trunk.LoadPoint - car.transform.forward * 1.0f;
+            avatar.Motor.Teleport(new Vector3(behind.x, car.transform.position.y + 0.1f, behind.z), car.transform.rotation);
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsFalse(search.CanInteract(avatar, 0f, out _), "robbers do not search trunks");
+
+            avatar.Match.ServerSetTeam(Team.Cops);
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreEqual(TeamColors.Cops, avatar.BodyColour);
+            Assert.IsTrue(ReferenceEquals(search, avatar.Interactor.Current), "a cop at the back of a stopped car is offered the search");
+            StringAssert.Contains("search the Sedan's trunk", search.Prompt(avatar));
+
+            avatar.Interactor.Hold(search, true);
+            yield return new WaitForSeconds(1.5f);
+            Assert.Greater(search.Progress, 0.3f);
+            Assert.AreEqual(-1, search.LastFound, "not done after 1.5 s");
+            yield return new WaitForSeconds(2f);
+            avatar.Interactor.Hold(search, false);
+            Assert.AreEqual(1, search.LastFound, "found the bag after 3 s");
+            Assert.AreEqual(0f, search.Progress);
+            StringAssert.Contains("searched: 1 bag", search.Prompt(avatar));
+            Assert.AreEqual(1, car.Trunk.Count, "searching takes nothing out");
+            avatar.Match.ServerSetTeam(Team.Robbers);
         }
 
         [UnityTest]
