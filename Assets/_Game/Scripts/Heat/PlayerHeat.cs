@@ -38,6 +38,10 @@ namespace StealAndRun.Heat
         public float SecondsToCool => !Hunted || !IsSpawned ? 0f
             : Mathf.Max(0f, _coolingSeconds.Value - (float)(NetworkManager.ServerTime.Time - _coolingSince.Value));
 
+        /// <summary>Seconds of hiding left until heat drops one level (only while Hunted): the step timer.</summary>
+        public float SecondsToNextStep => !Hunted ? 0f
+            : Mathf.Max(0f, SecondsToCool - HeatMath.SecondsToCool(Level - 1, 0f, balance.heat.stepSecondsPerLevel));
+
         /// <summary>The search circle the cops see around <see cref="LastKnown"/>; 0 when not Hunted.</summary>
         public float SearchRadius => Hunted
             ? HeatMath.SearchRadius(SecondsToCool, _coolingSeconds.Value, balance.heat.searchRadius) : 0f;

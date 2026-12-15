@@ -348,6 +348,7 @@ One city, about **700 × 700 m**, built on a 10 m block grid with a river throug
 - **Lobby:** player list, team, ready state, host options, join code.
 - **HUD (both teams):** health and armor, ammo, minimap, Crew Take bar with target and timer (top centre), event feed (robberies, arrests), interaction prompt, team-mate markers.
 - **Robber HUD:** heat stars with Spotted/Hunted state and step timer, wallet, carried bag, fence markers, The Van's current spot.
+  - The step timer counts down to the next drop while Hunted; while Spotted, or at heat 2+, the HUD also says the fences won't deal. The clock turns red in the last minute.
 - **Cop HUD:** department budget, alarm and witness markers, search circles, hot-vehicle tags.
 - **Full map (M), scoreboard (Tab), shop menus** (garage, gun shop, armory), **results screen**.
 - Vehicle HUD: speed, body health, trunk contents.

@@ -70,9 +70,8 @@ namespace StealAndRun.Player
                 return;
             }
 
-            // ---- the one interaction prompt (TECH §6.3)
-            var target = interactor.Holding ?? interactor.Current;
-            if (target != null) GUI.Label(new Rect(0, h * 0.62f, w, 30), target.Prompt(avatar), _small);            if (avatar.Carry.IsCarrying)
+            // ---- the one interaction prompt (TECH §6.3) is GameHud's; the bag line sits under it
+            if (avatar.Carry.IsCarrying)
             {
                 var bag = avatar.Carry.Bag;
                 GUI.Label(new Rect(0, h * 0.62f + 26, w, 30), $"Carrying {bag.Category} ${bag.Value:N0} · G drop · aim + G throw", _small);

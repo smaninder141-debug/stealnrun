@@ -1,0 +1,241 @@
+using StealAndRun.Match;
+using StealAndRun.Player;
+using TMPro;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StealAndRun.UI
+{
+    /// <summary>
+    /// The in-match HUD (GDD §11), uGUI + TextMeshPro, greybox look. Top centre: the clock and the Crew Take bar
+    /// with its target, for both teams. Top right: a robber's heat (five marks, Spotted / Hunted and the step
+    /// timer) and wallet, or a cop's department budget. Lower middle: the one interaction prompt. Built in code
+    /// when the match object appears on a client; local presentation only.
+    /// </summary>
+    public sealed class GameHud : MonoBehaviour
+    {
+        const int Marks = 5;
+        static readonly Color Gold = new Color(1f, 0.82f, 0.25f);
+        static readonly Color HeatRed = new Color(1f, 0.25f, 0.2f);
+        static readonly Color HuntedOrange = new Color(1f, 0.6f, 0.2f);
+        static readonly Color Dim = new Color(1f, 1f, 1f, 0.18f);
+        static readonly Color Backing = new Color(0f, 0f, 0f, 0.55f);
+
+        [SerializeField] MatchManager match;
+
+        Canvas _canvas;
+        TextMeshProUGUI _clock, _take, _heatState, _money, _prompt;
+        GameObject _takeBar, _heatPanel, _promptBox;
+        RectTransform _takeFill;
+        Image[] _marks;
+
+        /// <summary>For tests: what the HUD shows right now.</summary>
+        public string ClockText => _clock != null ? _clock.text : "";
+        public string TakeText => _take != null && _takeBar.activeSelf ? _take.text : "";
+        public float TakeFill => _takeFill != null ? _takeFill.anchorMax.x : 0f;
+        public string HeatText => _heatState != null && _heatPanel.activeSelf ? _heatState.text : "";
+        public int HeatMarksLit { get; private set; }
+        public string MoneyText => _money != null && _money.gameObject.activeSelf ? _money.text : "";
+        public string PromptText => _prompt != null && _promptBox.activeSelf ? _prompt.text : "";
+
+        void Start()
+        {
+            var network = NetworkManager.Singleton;
+            if (Application.isBatchMode || network == null || !network.IsClient) return;
+            Build();
+        }
+
+        void OnDestroy()
+        {
+            if (_canvas != null) Destroy(_canvas.gameObject);
+        }
+
+        // ------------------------------------------------------------ building
+
+        void Build()
+        {
+            var root = new GameObject("GameHud", typeof(RectTransform));
+            _canvas = root.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 10;
+            var scaler = root.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            var canvas = (RectTransform)root.transform;
+
+            // Top centre: clock, then the Crew Take bar.
+            _clock = Text(canvas, "Clock", new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(600f, 56f), 46f, TextAlignmentOptions.Top);
+            _clock.fontStyle = FontStyles.Bold;
+
+            _takeBar = Panel(canvas, "CrewTake", new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(520f, 30f), Backing);
+            var fill = Panel((RectTransform)_takeBar.transform, "Fill", Vector2.zero, Vector2.zero, Vector2.zero, Gold);
+            _takeFill = (RectTransform)fill.transform;
+            _takeFill.anchorMin = Vector2.zero;
+            _takeFill.anchorMax = new Vector2(0f, 1f);
+            _takeFill.pivot = new Vector2(0f, 0.5f);
+            _takeFill.offsetMin = _takeFill.offsetMax = Vector2.zero;
+            _take = Text((RectTransform)_takeBar.transform, "Label", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 30f), 20f, TextAlignmentOptions.Center);
+            _take.fontStyle = FontStyles.Bold;
+            _take.outlineWidth = 0.2f;
+            _take.outlineColor = new Color32(0, 0, 0, 255);
+
+            // Top right: heat and money.
+            _heatPanel = Panel(canvas, "Heat", new Vector2(1f, 1f), new Vector2(-24f, -20f), new Vector2(340f, 110f), Backing);
+            var heat = (RectTransform)_heatPanel.transform;
+            ((RectTransform)_heatPanel.transform).pivot = new Vector2(1f, 1f);
+            var heatLabel = Text(heat, "Label", new Vector2(0f, 1f), new Vector2(14f, -8f), new Vector2(90f, 30f), 20f, TextAlignmentOptions.Left);
+            heatLabel.rectTransform.pivot = new Vector2(0f, 1f);
+            heatLabel.text = "HEAT";
+            heatLabel.fontStyle = FontStyles.Bold;
+            _marks = new Image[Marks];
+            for (int i = 0; i < Marks; i++)
+            {
+                var mark = Panel(heat, "Mark" + i, new Vector2(0f, 1f), new Vector2(110f + i * 42f, -23f), new Vector2(22f, 22f), Dim);
+                mark.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                _marks[i] = mark.GetComponent<Image>();
+            }
+            _heatState = Text(heat, "State", new Vector2(0f, 1f), new Vector2(14f, -44f), new Vector2(312f, 26f), 18f, TextAlignmentOptions.Left);
+            _heatState.rectTransform.pivot = new Vector2(0f, 1f);
+            _money = Text(heat, "Money", new Vector2(0f, 1f), new Vector2(14f, -74f), new Vector2(312f, 28f), 22f, TextAlignmentOptions.Left);
+            _money.rectTransform.pivot = new Vector2(0f, 1f);
+            _money.fontStyle = FontStyles.Bold;
+
+            // Lower middle: the interaction prompt.
+            _promptBox = Panel(canvas, "Prompt", new Vector2(0.5f, 0.38f), Vector2.zero, new Vector2(900f, 40f), Backing);
+            _prompt = Text((RectTransform)_promptBox.transform, "Text", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 40f), 22f, TextAlignmentOptions.Center);
+        }
+
+        static GameObject Panel(RectTransform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color colour)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.pivot = new Vector2(0.5f, anchor.y >= 1f ? 1f : 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            var image = go.GetComponent<Image>();
+            image.color = colour;
+            image.raycastTarget = false;
+            return go;
+        }
+
+        static TextMeshProUGUI Text(RectTransform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, float fontSize, TextAlignmentOptions alignment)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.pivot = new Vector2(0.5f, anchor.y >= 1f ? 1f : 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            var text = go.AddComponent<TextMeshProUGUI>();
+            text.fontSize = fontSize;
+            text.alignment = alignment;
+            text.color = Color.white;
+            text.raycastTarget = false;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            return text;
+        }
+
+        // ------------------------------------------------------------ every frame
+
+        void LateUpdate()
+        {
+            if (_canvas == null) return;
+            var me = PlayerAvatar.Local;
+            bool show = me != null && match != null && match.IsSpawned;
+            _canvas.enabled = show;
+            if (!show) return;
+
+            var phase = match.Phase;
+            var team = me.Match.Team;
+            Clock(phase);
+            Take(phase);
+            HeatAndMoney(me, team);
+            Prompt(me);
+        }
+
+        void Clock(MatchPhase phase)
+        {
+            switch (phase)
+            {
+                case MatchPhase.Lobby: _clock.text = "LOBBY"; _clock.color = Color.white; break;
+                case MatchPhase.Prep: _clock.text = "GET READY  " + TeamMath.Clock(match.SecondsLeft); _clock.color = Color.white; break;
+                case MatchPhase.Play:
+                    _clock.text = TeamMath.Clock(match.SecondsLeft);
+                    _clock.color = match.SecondsLeft <= 60f ? HeatRed : Color.white; // the last minute
+                    break;
+                default:
+                    _clock.text = match.Winner == Team.None ? "MATCH OVER" : TeamColors.Name(match.Winner).ToUpperInvariant() + " WIN";
+                    _clock.color = match.Winner == Team.None ? Color.white : TeamColors.Of(match.Winner);
+                    break;
+            }
+        }
+
+        void Take(MatchPhase phase)
+        {
+            bool show = phase == MatchPhase.Play || phase == MatchPhase.Results;
+            _takeBar.SetActive(show);
+            if (!show) return;
+            float share = match.TakeTarget > 0 ? Mathf.Clamp01((float)match.CrewTake / match.TakeTarget) : 0f;
+            _takeFill.anchorMax = new Vector2(share, 1f);
+            _take.text = $"CREW TAKE  ${match.CrewTake:N0} / ${match.TakeTarget:N0}";
+        }
+
+        void HeatAndMoney(PlayerAvatar me, Team team)
+        {
+            bool robber = team == Team.Robbers, cop = team == Team.Cops;
+            _heatPanel.SetActive(robber || cop);
+            if (!robber && !cop) return;
+
+            if (cop)
+            {
+                SetMarksVisible(false);
+                _heatState.text = "";
+                _money.text = $"DEPARTMENT  ${match.DepartmentBudget:N0}";
+                _money.color = TeamColors.Of(Team.Cops);
+                return;
+            }
+
+            SetMarksVisible(true);
+            var heat = me.Heat;
+            int level = heat != null ? heat.Level : 0;
+            HeatMarksLit = level;
+            bool flash = heat != null && heat.Spotted && Mathf.Repeat(Time.time, 0.6f) < 0.3f;
+            for (int i = 0; i < Marks; i++)
+                _marks[i].color = i < level ? (flash ? Color.white : HeatRed) : Dim;
+
+            bool refused = heat != null && (heat.Spotted || level >= match.Balance.economy.refuseAtHeat);
+            if (level <= 0) { _heatState.text = "clean"; _heatState.color = Color.white; }
+            else if (heat.Spotted) { _heatState.text = "SPOTTED" + (refused ? " · fences won't deal" : ""); _heatState.color = HeatRed; }
+            else
+            {
+                _heatState.text = $"hunted · next drop in {Mathf.CeilToInt(heat.SecondsToNextStep)} s" + (refused ? " · no fences" : "");
+                _heatState.color = HuntedOrange;
+            }
+            _money.text = $"WALLET  ${me.Match.Wallet:N0}";
+            _money.color = Gold;
+        }
+
+        void SetMarksVisible(bool visible)
+        {
+            foreach (var mark in _marks) mark.enabled = visible;
+            if (!visible) HeatMarksLit = 0;
+            // The "HEAT" label sits beside the marks.
+            var label = _heatPanel.transform.Find("Label");
+            if (label != null) label.gameObject.SetActive(visible);
+        }
+
+        void Prompt(PlayerAvatar me)
+        {
+            var interactor = me.Interactor;
+            var target = interactor != null ? interactor.Holding ?? interactor.Current : null;
+            string text = target != null && me.Health.CanAct ? target.Prompt(me) : "";
+            _promptBox.SetActive(!string.IsNullOrEmpty(text));
+            _prompt.text = text;
+        }
+    }
+}
