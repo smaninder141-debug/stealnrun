@@ -20,6 +20,8 @@ namespace StealAndRun.Match
         readonly NetworkVariable<int> _arrests = new NetworkVariable<int>(0);
         readonly NetworkVariable<int> _timesBusted = new NetworkVariable<int>(0);
         readonly NetworkVariable<int> _downs = new NetworkVariable<int>(0);
+        readonly NetworkVariable<int> _wallet = new NetworkVariable<int>(0);
+        readonly NetworkVariable<int> _fenced = new NetworkVariable<int>(0);
 
         static readonly List<MatchPlayer> s_all = new List<MatchPlayer>();
         /// <summary>Everyone in the session, in the order they joined.</summary>
@@ -36,6 +38,10 @@ namespace StealAndRun.Match
         public int TimesBusted => _timesBusted.Value;
         /// <summary>Players this one has put on the ground.</summary>
         public int Downs => _downs.Value;
+        /// <summary>Robber's personal money (GDD §3.4). Changed only by <see cref="MatchManager"/>.</summary>
+        public int Wallet => _wallet.Value;
+        /// <summary>Total this player has fenced in the match.</summary>
+        public int Fenced => _fenced.Value;
         public event Action<Team> TeamChanged;
 
         public override void OnNetworkSpawn()
@@ -104,6 +110,10 @@ namespace StealAndRun.Match
         public void ServerAddArrest() { if (IsServer) _arrests.Value++; }
         public void ServerAddBusted() { if (IsServer) _timesBusted.Value++; }
         public void ServerAddDown() { if (IsServer) _downs.Value++; }
+        /// <summary>Server, <see cref="MatchManager"/> only.</summary>
+        public void ServerSetWallet(int amount) { if (IsServer) _wallet.Value = amount; }
+        /// <summary>Server, <see cref="MatchManager"/> only.</summary>
+        public void ServerAddFenced(int amount) { if (IsServer) _fenced.Value += amount; }
 
         public void ServerResetScore()
         {
@@ -111,6 +121,8 @@ namespace StealAndRun.Match
             _arrests.Value = 0;
             _timesBusted.Value = 0;
             _downs.Value = 0;
+            _wallet.Value = 0;
+            _fenced.Value = 0;
         }
     }
 }

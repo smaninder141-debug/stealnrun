@@ -5,10 +5,11 @@ using UnityEngine;
 namespace StealAndRun.Loot
 {
     /// <summary>
-    /// Server: puts the scene's robbery targets (their networked part: clerk, register, alarm) into the
+    /// Server: puts the networked part of the scene's robbery targets and fences (clerk, register,
+    /// alarm, counter, demand) into the
     /// world when a session starts. The buildings around them are plain scene geometry.
     /// </summary>
-    public sealed class TargetSpawner : MonoBehaviour
+    public sealed class NetworkPlacer : MonoBehaviour
     {
         [Serializable]
         public struct Entry
