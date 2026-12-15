@@ -43,6 +43,9 @@ namespace StealAndRun.Net
     ///              pose updates, see the robber with no name tag until it takes a gun out, panic a pedestrian
     ///              with a drawn gun, shoot one (fined), drive at one (it steps aside), run one down at 80 km/h
     ///              (fined again), and see it come back elsewhere
+    ///   traffic    as a cop (dev.host = traffic): count the traffic cars, their pose rate and smoothness; watch one
+    ///              light cycle (nobody crosses on red); drive the cruiser up behind a car with the siren on (it pulls
+    ///              over and stops), try to get into it (refused), then switch the siren off (it drives on)
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -99,6 +102,7 @@ namespace StealAndRun.Net
                 case "peds": yield return Pedestrians(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
+                case "traffic": yield return Traffic(); break;
                 case "idle": break;
                 default: yield return Drive(); break;
             }
@@ -855,6 +859,229 @@ namespace StealAndRun.Net
             float nearestPlayer = float.MaxValue;
             foreach (var p in PlayerAvatar.All) nearestPlayer = Mathf.Min(nearestPlayer, Flat(p.transform.position, victim.transform.position));
             Log($"the pedestrian is back: life {life} -> {victim.Life}, {victim.Mood}, health {victim.Health:0}, {Flat(downAt, victim.transform.position):0} m from where they fell, {nearestPlayer:0} m from the nearest player");
+        }
+
+        /// <summary>
+        /// As a cop (with dev.host = traffic): the traffic, the lights and a siren as this client sees them (M7.2).
+        /// </summary>
+        IEnumerator Traffic()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Cops);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(2f);
+            var graph = LaneGraph.Instance;
+            var cars = TrafficCar.All;
+            int stopCount = graph.StopCount;
+            var linePoint = new Vector3[stopCount];
+            var lineDir = new Vector3[stopCount];
+            for (int s = 0; s < stopCount; s++)
+            {
+                int node = graph.Stop(s).node;
+                linePoint[s] = graph.Point(node);
+                for (int l = 0; l < graph.LinkCount; l++)
+                    if (graph.Link(l).y == node) lineDir[s] = graph.Direction(l);
+            }
+            bool NearJunction(Vector3 p)
+            {
+                for (int s = 0; s < stopCount; s++)
+                    if (Flat(p, linePoint[s]) < 15f) return true;
+                return false;
+            }
+
+            // 1. Every traffic car: a pose 10 times a second (2 in far mode), shown on its lane, moving smoothly.
+            var posesBefore = new System.Collections.Generic.Dictionary<TrafficCar, int>();
+            foreach (var c in cars) posesBefore[c] = c.PosesReceived;
+            TrafficCar watched = null;
+            float best = float.MaxValue;
+            foreach (var c in cars)
+            {
+                float d = Flat(c.transform.position, _me.transform.position);
+                if (c.Mode == TrafficMode.Driving && c.Vehicle.Motor.GroundSpeedKmh > 20f && d < best) { best = d; watched = c; }
+            }
+            if (watched == null)
+                foreach (var c in cars)
+                    if (c.Mode == TrafficMode.Driving) { watched = c; break; }
+            Vector3 last = watched.transform.position;
+            float lastSpeed = -1f, t0 = Time.time, path = 0f, maxStep = 0f, maxOff = 0f;
+            int frames = 0, jolts = 0;
+            while (Time.time - t0 < 4f)
+            {
+                yield return null;
+                float step = Flat(last, watched.transform.position);
+                last = watched.transform.position;
+                float speed = step / Mathf.Max(Time.deltaTime, 1e-4f);
+                if (lastSpeed >= 0f && Mathf.Abs(speed - lastSpeed) > 3f) jolts++;
+                lastSpeed = speed;
+                path += step;
+                maxStep = Mathf.Max(maxStep, step);
+                frames++;
+                foreach (var c in cars)
+                    if (c.Mode == TrafficMode.Driving && !NearJunction(c.transform.position) &&
+                        graph.NearestOnRoad(c.transform.position, out _, out _, out float off))
+                        maxOff = Mathf.Max(maxOff, off);
+            }
+            float span = Time.time - t0;
+            int driving = 0, fast = 0, slow = 0;
+            float fastRate = 0f;
+            foreach (var c in cars)
+            {
+                if (c.Mode != TrafficMode.Driving || !posesBefore.TryGetValue(c, out int before)) continue;
+                driving++;
+                float rate = (c.PosesReceived - before) / span;
+                if (rate >= 5f) { fast++; fastRate += rate; }
+                else slow++;
+            }
+            Log($"I see {driving} traffic cars driving: {fast} send {fastRate / Mathf.Max(1, fast):0.0} poses a second each, {slow} fewer (far mode or standing still); "
+                + $"away from junctions they are shown at most {maxOff:0.00} m from a lane; the nearest ({watched.Vehicle.Def.displayName}) moved {path:0.0} m in {span:0.0} s, "
+                + $"at most {maxStep:0.000} m in a frame, {jolts} jolts (speed jumping by 3 m/s) in {frames} frames");
+
+            // 2. The lights as this client shows them, and what the cars it shows do at the stop lines over one cycle.
+            int heads = 0, agree = 0;
+            foreach (var head in UnityEngine.Object.FindObjectsByType<SignalHead>())
+            {
+                heads++;
+                if (head.Shown == graph.LightAt(head.Stop)) agree++;
+            }
+            var lastAhead = new System.Collections.Generic.Dictionary<(TrafficCar, int), float>();
+            var waitedAtRed = new System.Collections.Generic.HashSet<(TrafficCar, int)>();
+            var waitedAtGreen = new System.Collections.Generic.HashSet<(TrafficCar, int)>();
+            int crossedGreen = 0, crossedAmber = 0, ranRed = 0;
+            t0 = Time.time;
+            float nextSample = 0f;
+            while (Time.time - t0 < 32f)
+            {
+                yield return null;
+                if (Time.time < nextSample) continue;
+                nextSample = Time.time + 0.1f;
+                double now = LaneGraph.Now;
+                foreach (var c in cars)
+                {
+                    if (c.Mode != TrafficMode.Driving) continue;
+                    Vector3 forward = Flatten(c.transform.forward).normalized;
+                    Vector3 front = c.transform.position + forward * c.Vehicle.Def.size.z * 0.5f;
+                    for (int s = 0; s < stopCount; s++)
+                    {
+                        Vector3 rel = Flatten(front - linePoint[s]);
+                        float ahead = Vector3.Dot(rel, lineDir[s]);
+                        float side = Vector3.Dot(rel, Vector3.Cross(Vector3.up, lineDir[s]));
+                        if (Mathf.Abs(side) > 2f || ahead < -12f || ahead > 6f || Vector3.Dot(forward, lineDir[s]) < 0.7f)
+                        {
+                            lastAhead.Remove((c, s));
+                            continue;
+                        }
+                        var light = graph.LightAt(s, now);
+                        if (lastAhead.TryGetValue((c, s), out float before) && before < 0f && ahead >= 0f)
+                        {
+                            if (light == TrafficLight.Green) crossedGreen++;
+                            else if (light == TrafficLight.Amber || graph.LightAt(s, now - 1.0) != TrafficLight.Red) crossedAmber++;
+                            else
+                            {
+                                ranRed++;
+                                Log($"a {c.Vehicle.Def.displayName} crossed stop line {s} on red");
+                            }
+                        }
+                        lastAhead[(c, s)] = ahead;
+                        if (ahead < 0f && ahead > -3f && c.Vehicle.Motor.GroundSpeedKmh < 1f)
+                        {
+                            if (light != TrafficLight.Green) waitedAtRed.Add((c, s));
+                            else if (graph.LightAt(s, now - 2.0) == TrafficLight.Green) waitedAtGreen.Add((c, s));
+                        }
+                    }
+                }
+            }
+            Log($"lights: {agree} of {heads} heads show what the clock says; over {Time.time - t0:0} s, {waitedAtRed.Count} cars waited at a red or amber line, "
+                + $"{crossedGreen} crossed a line on green, {crossedAmber} on amber (or just after), {ranRed} on red; {waitedAtGreen.Count} stood at a green line (giving way or the exit full)");
+
+            // 3. The siren: a car ahead pulls over to the right and stops.
+            Vehicle cruiser = null;
+            yield return FindCar("vehicle.cruiser", c => cruiser = c);
+            yield return Enter(cruiser);
+            if (_me.CurrentVehicle != cruiser || !cruiser.IsOwner) yield break;
+            var control = _me.GetComponent<PlayerVehicleControl>();
+            var siren = cruiser.GetComponent<Siren>();
+            TrafficCar target = null;
+            int link = -1;
+            float along = 0f, deadline = Time.time + 60f;
+            while (target == null && Time.time < deadline)
+            {
+                foreach (var c in cars)
+                {
+                    if (c.Mode != TrafficMode.Driving || c.Vehicle.Motor.GroundSpeedKmh < 25f) continue;
+                    if (!graph.NearestOnRoad(c.transform.position, out int l, out float a, out float off) || off > 0.8f) continue;
+                    if (graph.Length(l) < 90f || a < 20f || a > 40f) continue;
+                    target = c;
+                    link = l;
+                    along = a;
+                    break;
+                }
+                yield return null;
+            }
+            if (target == null)
+            {
+                Log("no traffic car on a long straight to follow");
+                yield break;
+            }
+            Vector3 dir = graph.Direction(link), right = Vector3.Cross(Vector3.up, dir);
+            Vector3 lane = graph.PointOn(link, along - 18f);
+            lane.y = cruiser.transform.position.y;
+            var body = cruiser.Motor.Body;
+            cruiser.GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(lane, Quaternion.LookRotation(dir), cruiser.transform.localScale);
+            body.position = lane;
+            body.rotation = Quaternion.LookRotation(dir);
+            body.linearVelocity = dir * (target.Vehicle.Motor.GroundSpeedKmh / 3.6f + 3f);
+            body.angularVelocity = Vector3.zero;
+            siren.RequestToggleRpc();
+            float sirenAt = Time.time, pulledAfter = -1f, maxRight = 0f, gap = 0f;
+            deadline = Time.time + 15f;
+            while (Time.time < deadline)
+            {
+                Vector3 me = cruiser.transform.position;
+                float v = cruiser.Motor.ForwardSpeed;
+                gap = Vector3.Dot(target.transform.position - me, dir);
+                float lateral = Vector3.Dot(Flatten(me - lane), right);
+                float heading = Vector3.Dot(cruiser.transform.forward, right);
+                float steer = Mathf.Clamp(-0.4f * lateral - 2f * heading, -1f, 1f);
+                float throttle = gap > 9f + v * v / 14f ? 1f : (v > 0.5f ? -1f : 0f);
+                control.DriveOverride = new Vector2(steer, throttle);
+                float targetRight = Vector3.Dot(Flatten(target.transform.position - lane), right);
+                maxRight = Mathf.Max(maxRight, targetRight);
+                if (pulledAfter < 0f && targetRight > 1f && target.Vehicle.Motor.GroundSpeedKmh < 2f) pulledAfter = Time.time - sirenAt;
+                if (pulledAfter >= 0f && cruiser.Motor.SpeedKmh < 1f) break;
+                yield return null;
+            }
+            control.DriveOverride = Vector2.zero;
+            Log($"siren on={siren.IsOn} behind a {target.Vehicle.Def.displayName} on a straight: it pulled over and stopped after {pulledAfter:0.0} s, "
+                + $"{maxRight:0.0} m right of its lane, now {target.Vehicle.Motor.GroundSpeedKmh:0.0} km/h; the cruiser stopped {gap:0.0} m behind");
+
+            // 4. Nobody gets into a car while an AI drives it.
+            yield return GetOut(cruiser);
+            bool offered = target.Vehicle.CanInteract(_me, 1000f, out _);
+            yield return Enter(target.Vehicle);
+            bool gotIn = _me.CurrentVehicle == target.Vehicle;
+            Log($"tried to get into the {target.Vehicle.Def.displayName} while its AI drives: offered={offered}, got in={gotIn}");
+            if (gotIn) yield return GetOut(target.Vehicle);
+
+            // 5. Siren off: it drives on once the siren has been gone a moment.
+            yield return Enter(cruiser);
+            if (_me.CurrentVehicle != cruiser) yield break;
+            siren.RequestToggleRpc();
+            float offAt = Time.time, movedAfter = -1f;
+            deadline = Time.time + 10f;
+            while (Time.time < deadline && (movedAfter < 0f || target.Vehicle.Motor.GroundSpeedKmh < 15f))
+            {
+                if (movedAfter < 0f && target.Vehicle.Motor.GroundSpeedKmh > 2f) movedAfter = Time.time - offAt;
+                yield return null;
+            }
+            yield return new WaitForSeconds(3f);
+            graph.NearestOnRoad(target.transform.position, out _, out _, out float backOff);
+            Log($"siren off (on={siren.IsOn}): the {target.Vehicle.Def.displayName} moved off after {movedAfter:0.0} s, "
+                + $"{target.Vehicle.Motor.GroundSpeedKmh:0} km/h 3 s later, {backOff:0.0} m from its lane");
         }
 
         static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));

@@ -21,9 +21,14 @@ namespace StealAndRun.Tests
         InputSettings.BackgroundBehavior _savedBackground;
         InputSettings.EditorInputBehaviorInPlayMode _savedEditorBehavior;
 
+        /// <summary>Traffic stays off unless a test class is about it, so cars do not wander into other tests.</summary>
+        protected virtual bool WithTraffic => false;
+
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            StealAndRun.AI.TrafficSpawner.Enabled = WithTraffic;
+
             // Simulated input must arrive even when the editor window is not focused.
             _savedBackground = InputSystem.settings.backgroundBehavior;
             _savedEditorBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
@@ -58,6 +63,7 @@ namespace StealAndRun.Tests
             _disabledDevices.Clear();
             InputSystem.settings.backgroundBehavior = _savedBackground;
             InputSystem.settings.editorInputBehaviorInPlayMode = _savedEditorBehavior;
+            StealAndRun.AI.TrafficSpawner.Enabled = true;
 
             var network = NetworkManager.Singleton;
             if (network != null)

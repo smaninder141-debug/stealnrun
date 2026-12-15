@@ -13,7 +13,7 @@ namespace StealAndRun.Player
 
         InputActionMap _onFoot, _vehicle;
         InputAction _move, _look, _sprint, _crouch, _jump, _interact, _pause;
-        InputAction _drive, _vehicleLook, _handbrake, _exit, _flip, _vehiclePause;
+        InputAction _drive, _vehicleLook, _handbrake, _exit, _flip, _siren, _vehiclePause;
         InputAction _attack, _aim, _reload, _vehicleAttack, _vehicleReload;
         readonly InputAction[] _slots = new InputAction[5], _vehicleSlots = new InputAction[5];
         InputAction _next, _previous, _holster, _vehicleNext, _vehiclePrevious, _vehicleHolster;
@@ -38,6 +38,7 @@ namespace StealAndRun.Player
         public bool HandbrakeHeld => _handbrake.IsPressed();
         public bool ExitPressed => _exit.WasPressedThisFrame();
         public bool FlipHeld => _flip.IsPressed();
+        public bool SirenPressed => InVehicle && _siren.WasPressedThisFrame();
 
         // ---- weapons (both maps) ----
         public bool AttackHeld => (InVehicle ? _vehicleAttack : _attack).IsPressed();
@@ -84,6 +85,7 @@ namespace StealAndRun.Player
             _handbrake = _vehicle.FindAction("Handbrake", true);
             _exit = _vehicle.FindAction("Exit", true);
             _flip = _vehicle.FindAction("Flip", true);
+            _siren = _vehicle.FindAction("Siren", true);
             _vehiclePause = _vehicle.FindAction("Pause", true);
 
             _attack = _onFoot.FindAction("Attack", true);

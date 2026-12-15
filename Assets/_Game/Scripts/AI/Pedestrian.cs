@@ -514,6 +514,8 @@ namespace StealAndRun.AI
         public bool CanBeHit => IsSpawned && !IsDown;
 
         public float Speed => IsServer && agent.enabled ? agent.velocity.magnitude : IsServer && IsFar ? balance.onFoot.walkSpeed : 0f;
+        /// <summary>Server, near a player: where it is walking or running to (traffic looks ahead at it). Zero otherwise.</summary>
+        public Vector3 Velocity => IsServer && agent.enabled ? agent.velocity : Vector3.zero;
 
         public Vector3 WorldToHitSpace(Vector3 worldPoint) => worldPoint - transform.position;
 

@@ -21,6 +21,8 @@ namespace StealAndRun.Net
     ///           out for 3 s (the bot's "peds" mode)
     ///   target  take the robbers and stand still, clean, while the cop's weapons are locked twice for hurting
     ///           this robber; then take a gun out, so the cop may shoot (the bot's "roe" mode)
+    ///   traffic take the robbers and stand still; every 10 s log the traffic as the server sees it, and each car
+    ///           that pulls over for a siren or drives on again (the bot's "traffic" mode)
     /// </summary>
     public sealed class DevHost : MonoBehaviour
     {
@@ -45,7 +47,7 @@ namespace StealAndRun.Net
             while (PlayerAvatar.Local == null || MatchManager.Instance == null) yield return null;
             var me = PlayerAvatar.Local;
             var match = MatchManager.Instance;
-            bool robber = Mode == "robber" || Mode == "target" || Mode == "civilian";
+            bool robber = Mode == "robber" || Mode == "target" || Mode == "civilian" || Mode == "traffic";
             me.Match.RequestTeamRpc(robber ? Team.Robbers : Team.Cops);
             yield return new WaitForSeconds(0.5f);
             me.Match.RequestReadyRpc(true);
@@ -61,6 +63,50 @@ namespace StealAndRun.Net
             else if (Mode == "target") yield return TargetSide(me);
             else if (Mode == "guard") yield return GuardSide(me);
             else if (Mode == "civilian") yield return CivilianSide(me);
+            else if (Mode == "traffic") yield return TrafficSide();
+        }
+
+        static IEnumerator TrafficSide()
+        {
+            var pulling = new System.Collections.Generic.HashSet<AI.TrafficCar>();
+            float end = Time.time + 180f, nextReport = 0f;
+            while (Time.time < end)
+            {
+                foreach (var c in AI.TrafficCar.All)
+                {
+                    if (c.Mode != AI.TrafficMode.Driving) continue;
+                    if (c.PullingOver && pulling.Add(c))
+                    {
+                        float d = float.MaxValue;
+                        foreach (var s in Siren.All)
+                            if (s.IsOn) d = Mathf.Min(d, Vector3.Distance(s.transform.position, c.transform.position));
+                        Debug.Log($"[Host] a {c.Vehicle.Def.displayName} pulls over for a siren {d:0} m away, at {c.Vehicle.Motor.GroundSpeedKmh:0} km/h");
+                    }
+                    else if (!c.PullingOver && pulling.Remove(c))
+                        Debug.Log($"[Host] the {c.Vehicle.Def.displayName} drives on ({c.Hold}, {c.OffLane:0.0} m off its lane)");
+                }
+                if (Time.time >= nextReport)
+                {
+                    nextReport = Time.time + 10f;
+                    int driving = 0, far = 0, wrecked = 0, dented = 0, down = 0;
+                    var holds = new int[8];
+                    foreach (var c in AI.TrafficCar.All)
+                    {
+                        if (c.Mode == AI.TrafficMode.Wrecked) wrecked++;
+                        if (c.Mode != AI.TrafficMode.Driving) continue;
+                        driving++;
+                        if (c.IsFar) far++;
+                        holds[(int)c.Hold]++;
+                        if (c.Vehicle.Health.Current < c.Vehicle.Health.Max) dented++;
+                    }
+                    foreach (var p in AI.Pedestrian.All)
+                        if (p.IsDown) down++;
+                    Debug.Log($"[Host] traffic: {driving} driving ({far} far), {wrecked} wrecked, {dented} dented; at a light {holds[(int)AI.TrafficHold.Light]}, "
+                        + $"giving way {holds[(int)AI.TrafficHold.Yield]}, behind a car {holds[(int)AI.TrafficHold.Vehicle]}, for a person {holds[(int)AI.TrafficHold.Person]}, "
+                        + $"for a siren {holds[(int)AI.TrafficHold.Siren]}; pedestrians down {down}");
+                }
+                yield return null;
+            }
         }
 
         static IEnumerator CivilianSide(PlayerAvatar me)

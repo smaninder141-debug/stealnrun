@@ -448,9 +448,9 @@ namespace StealAndRun.EditorTools
             Box("CrouchTunnel_wallL", course, new Vector3(-17.25f, 0.9f, 8), new Vector3(0.5f, 1.8f, 4), prop);
             Box("CrouchTunnel_wallR", course, new Vector3(-10.75f, 0.9f, 8), new Vector3(0.5f, 1.8f, 4), prop);
 
-            // Drive-up ramp on the south road for vehicle testing later.
-            var jump = Box("Road_JumpRamp", course, Vector3.zero, new Vector3(6, 0.4f, 8), prop);
-            jump.transform.SetPositionAndRotation(new Vector3(-20, 0.75f, -60), Quaternion.Euler(0f, 90f, 12f));
+            // Drive-up ramp off the roads (traffic uses them), west of the loop: come down from the north and jump south.
+            var jump = Box("JumpRamp", course, Vector3.zero, new Vector3(6, 0.4f, 8), prop);
+            jump.transform.SetPositionAndRotation(new Vector3(-86f, 0.75f, -66f), Quaternion.Euler(0f, 90f, 12f));
 
             // Spawn points: eight in a ring near the centre, facing outward.
             var spawnRoot = new GameObject("SpawnPoints");
@@ -494,6 +494,9 @@ namespace StealAndRun.EditorTools
 
             // Pedestrians on sidewalks along the road loop (GDD §9.1).
             AISetup.AddSandboxPedestrians(world);
+
+            // Traffic: a second loop south of the ring, two junctions with lights, 25 cars (GDD §9.1).
+            TrafficSetup.AddSandboxTraffic(world);
 
             // Dev bootstrap
             var dev = new GameObject("DevAutoHost");
