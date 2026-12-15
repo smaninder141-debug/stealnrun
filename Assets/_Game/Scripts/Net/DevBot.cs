@@ -25,6 +25,8 @@ namespace StealAndRun.Net
     ///              laundromat counter and the jewelry bag from the sports car parked in the pawn broker's bay
     ///   recover    as a cop: ready up, and once the host starts the match hold Interact on the loose cash
     ///              bag until it is recovered for the department
+    ///   crimes     as a robber against the host's cop: fire out of sight (no heat), fire in sight (2), shoot
+    ///              the cop (3), down him (4), then drive the sedan into him once he is back up (5)
     ///   heat       as a robber: hold up the store until the alarm (heat 2), wait to be Spotted by the host's
     ///              cop and lost again, then try the laundromat with a bag (it refuses)
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
@@ -75,6 +77,7 @@ namespace StealAndRun.Net
                 case "fence": yield return FenceRun(); break;
                 case "recover": yield return Recover(); break;
                 case "heat": yield return HeatRun(); break;
+                case "crimes": yield return Crimes(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -410,6 +413,97 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(0.5f);
             Log($"recovered in {Time.time - start - 0.5f:0.0} s: bag gone={cash == null} budget=${match.DepartmentBudget:N0} my recovered={mine.Recovered}");
             Log(Hud());
+        }
+
+        IEnumerator Crimes()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish} ready={mine.Ready}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            PlayerAvatar cop = null;
+            yield return FindOther(o => cop = o);
+            var heat = _me.Heat;
+            var weapons = _me.Weapons;
+            Log($"play: me={mine.Team} heat={heat.Level}, the other player is {cop.Match.Team}");
+
+            // 1. Shots nobody sees: far from the cop.
+            var away = cop.transform.position + (new Vector3(-90f, 0f, -50f) - cop.transform.position).normalized * 100f;
+            _me.TeleportTo(new Vector3(away.x, 0.1f, away.z), Quaternion.identity);
+            yield return new WaitForSeconds(2.5f);
+            weapons.Equip(0);
+            yield return new WaitForSeconds(0.3f);
+            yield return FireIntoTheSky(3);
+            Log($"fired 3 shots {Vector3.Distance(_me.transform.position, cop.transform.position):0} m from the cop: heat={heat.Level} spotted={heat.Spotted}");
+
+            // 2. Shots the cop sees.
+            _me.TeleportTo(cop.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            yield return new WaitForSeconds(2.5f);
+            yield return FireIntoTheSky(1);
+            Log($"fired 1 shot 6 m from the cop: heat={heat.Level} spotted={heat.Spotted}");
+
+            // 3. Shoot the cop once, then down him.
+            int before = weapons.HitsConfirmed;
+            float deadline = Time.time + 4f;
+            while (weapons.HitsConfirmed == before && Time.time < deadline)
+            {
+                weapons.TryFire(cop.transform.position + Vector3.up * 1.0f, true);
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.5f);
+            Log($"hit the cop: hits={weapons.HitsConfirmed - before} cop health={cop.Health.Current:0} heat={heat.Level}");
+            deadline = Time.time + 8f;
+            while (!cop.Health.IsDowned && Time.time < deadline)
+            {
+                weapons.TryFire(cop.transform.position + Vector3.up * 1.0f, true);
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.5f);
+            Log($"cop downed={cop.Health.IsDowned}: heat={heat.Level}");
+            weapons.Equip(-1);
+
+            // 4. Run him over once he is back up.
+            Vehicle car = null;
+            yield return FindCar("vehicle.sedan", c => car = c);
+            yield return Enter(car);
+            Log($"in the sedan: driver={_me.SeatIndex == 0}; waiting for the cop to stand in front of it");
+            deadline = Time.time + 60f;
+            while (Time.time < deadline)
+            {
+                var ahead = car.transform.InverseTransformPoint(cop.transform.position);
+                if (cop.Health.CanAct && ahead.z > 4f && ahead.z < 20f && Mathf.Abs(ahead.x) < 1.5f) break;
+                yield return null;
+            }
+            var control = _me.GetComponent<PlayerVehicleControl>();
+            int heatBefore = heat.Level;
+            float health = cop.Health.Current;
+            control.DriveOverride = new Vector2(0f, 1f);
+            deadline = Time.time + 8f;
+            while (Time.time < deadline && !cop.Health.IsDowned && !cop.Health.IsStunned && cop.Health.Current >= health) yield return null;
+            float speed = car.Motor.SpeedKmh;
+            control.DriveOverride = new Vector2(0f, -1f);
+            yield return new WaitForSeconds(1f);
+            control.DriveOverride = Vector2.zero;
+            Log($"ran into the cop at {speed:0} km/h: cop health={cop.Health.Current:0} downed={cop.Health.IsDowned} stunned={cop.Health.IsStunned}; heat {heatBefore} -> {heat.Level}");
+            Log(Hud());
+        }
+
+        IEnumerator FireIntoTheSky(int shots)
+        {
+            var weapons = _me.Weapons;
+            int fired = 0;
+            float deadline = Time.time + 5f;
+            while (fired < shots && Time.time < deadline)
+            {
+                if (weapons.TryFire(_me.transform.position + _me.transform.forward * 10f + Vector3.up * 40f, true)) fired++;
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.8f);
         }
 
         IEnumerator HeatRun()

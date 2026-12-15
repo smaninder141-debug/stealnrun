@@ -1,3 +1,4 @@
+using StealAndRun.Combat;
 using StealAndRun.Loot;
 using StealAndRun.Match;
 using StealAndRun.Player;
@@ -7,15 +8,9 @@ using UnityEngine;
 
 namespace StealAndRun.Heat
 {
-    /// <summary>What a robber did that the city noticed (GDD §4.3). The rest of the table arrives in M6.1.</summary>
-    public enum Crime : byte
-    {
-        /// <summary>A robbery alarm tripped on a target this robber worked.</summary>
-        RobberyAlarm,
-    }
-
     /// <summary>
-    /// The only thing that changes heat (TECH §4). Server: crimes are reported here; every robber with heat is
+    /// The only thing that changes heat (TECH §4). Server: crimes are reported here, and count only when a cop
+    /// witnesses them (civilian witnesses arrive in M7) or an alarm reports them; every robber with heat is
     /// checked against every cop for a clear line of sight (Spotted) and, when nobody sees them (Hunted), cools
     /// down one level every 12 s × level. A bust or a new match clears it. Lives on the match object.
     /// </summary>
@@ -40,6 +35,10 @@ namespace StealAndRun.Heat
             RobberyTarget.RobberAlarmed += OnRobberAlarmed;
             MatchManager.Busted += OnBusted;
             MatchManager.PhaseChanged += OnPhaseChanged;
+            WeaponHandler.ShotFired += OnShotFired;
+            PlayerHealth.Shot += OnShot;
+            PlayerHealth.WentDown += OnWentDown;
+            PlayerHealth.RunOver += OnRunOver;
         }
 
         public override void OnNetworkDespawn()
@@ -48,24 +47,65 @@ namespace StealAndRun.Heat
             RobberyTarget.RobberAlarmed -= OnRobberAlarmed;
             MatchManager.Busted -= OnBusted;
             MatchManager.PhaseChanged -= OnPhaseChanged;
+            WeaponHandler.ShotFired -= OnShotFired;
+            PlayerHealth.Shot -= OnShot;
+            PlayerHealth.WentDown -= OnWentDown;
+            PlayerHealth.RunOver -= OnRunOver;
         }
 
         // ------------------------------------------------------------ crimes
 
-        /// <summary>Server: <paramref name="robber"/> committed <paramref name="crime"/> at <paramref name="position"/>.</summary>
-        public void ServerReportCrime(PlayerAvatar robber, Crime crime, Vector3 position, int tier = 1)
+        /// <summary>
+        /// Server: <paramref name="robber"/> committed <paramref name="crime"/> at <paramref name="position"/>.
+        /// <paramref name="witness"/> is a cop who saw it for themself (the officer who was shot, downed or run over);
+        /// otherwise it counts only if some cop can see the robber now. Returns whether it counted.
+        /// </summary>
+        public bool ServerReportCrime(PlayerAvatar robber, Crime crime, Vector3 position, int tier = 1, PlayerAvatar witness = null)
         {
-            if (!IsServer || robber == null || robber.Heat == null || robber.Match.Team != Team.Robbers) return;
-            var rules = balance.heat;
-            int level = robber.Heat.Level;
-            switch (crime)
-            {
-                case Crime.RobberyAlarm:
-                    level = HeatMath.AtLeast(level, HeatMath.AlarmHeat(tier, rules.alarmHeatByTier), rules.maxHeat);
-                    break;
-            }
-            Debug.Log($"[Heat] {robber.PlayerName.Value}: {crime} (tier {tier}) -> heat {level}");
+            if (!IsServer || robber == null || robber.Heat == null || robber.Match.Team != Team.Robbers) return false;
+            if (HeatMath.NeedsWitness(crime) && !Witnessed(robber, witness)) return false;
+            int before = robber.Heat.Level;
+            int level = HeatMath.AfterCrime(before, crime, tier, balance.heat);
+            if (level != before) Debug.Log($"[Heat] {robber.PlayerName.Value}: {crime} -> heat {level}");
             ServerSetLevel(robber, level, position);
+            return true;
+        }
+
+        bool Witnessed(PlayerAvatar robber, PlayerAvatar witness) =>
+            (witness != null && witness != robber && witness.Match.Team == Team.Cops) || AnyCopSees(robber, balance.heat.spotRange);
+
+        static PlayerAvatar Robber(ulong clientId)
+        {
+            if (clientId == PlayerHealth.NoOne) return null;
+            var avatar = PlayerAvatar.Find(clientId);
+            return avatar != null && avatar.Match.Team == Team.Robbers ? avatar : null;
+        }
+
+        static bool IsCop(PlayerHealth victim) => victim != null && victim.Avatar.Match.Team == Team.Cops;
+
+        void OnShotFired(WeaponHandler weapons, WeaponDef weapon)
+        {
+            var shooter = weapons.Avatar;
+            if (shooter != null) ServerReportCrime(shooter, Crime.FiredGun, shooter.transform.position);
+        }
+
+        void OnShot(PlayerHealth victim, ulong shooterId)
+        {
+            var shooter = Robber(shooterId);
+            if (shooter != null && IsCop(victim)) ServerReportCrime(shooter, Crime.ShotAtPolice, shooter.transform.position, witness: victim.Avatar);
+        }
+
+        void OnWentDown(PlayerHealth victim, ulong attackerId)
+        {
+            var attacker = Robber(attackerId);
+            if (attacker != null && IsCop(victim)) ServerReportCrime(attacker, Crime.DownedOfficer, attacker.transform.position, witness: victim.Avatar);
+        }
+
+        void OnRunOver(PlayerHealth victim, ulong driverId)
+        {
+            var driver = Robber(driverId);
+            if (driver != null && victim.Avatar != driver)
+                ServerReportCrime(driver, Crime.HitAndRun, driver.transform.position, witness: IsCop(victim) ? victim.Avatar : null);
         }
 
         /// <summary>

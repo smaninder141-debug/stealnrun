@@ -116,6 +116,11 @@ MonoBehaviour:
   heat:
     maxHeat: 5
     alarmHeatByTier: 020000000300000004000000
+    weaponSeenHeat: 1
+    vehicleCrimeAdd: 1
+    firedGunHeat: 2
+    shotAtPoliceHeat: 3
+    downedOfficerAdd: 1
     stepSecondsPerLevel: 12
     spotRange: 60
     spotCheckSeconds: 0.2

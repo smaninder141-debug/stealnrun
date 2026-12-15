@@ -69,6 +69,7 @@ namespace StealAndRun.Combat
 
         /// <summary>Server: a validated shot was fired (the heat system listens in milestone 6).</summary>
         public static event Action<WeaponHandler, WeaponDef> ShotFired;
+        public PlayerAvatar Avatar => avatar;
 
         void Awake()
         {

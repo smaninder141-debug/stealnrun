@@ -243,6 +243,19 @@ namespace StealAndRun
             public int maxHeat = 5;
             [Tooltip("A robbery alarm raises everyone who worked the target to at least this, by target tier (1, 2, 3).")]
             public int[] alarmHeatByTier = { 2, 3, 4 };
+            [Header("The crime table - GDD 4.3")]
+            [Tooltip("A weapon out in public, seen and phoned in: heat at least this.")]
+            public int weaponSeenHeat = 1;
+            [Tooltip("Carjacking, a hotwire that sets off the alarm, or a hit-and-run: heat goes up by this.")]
+            public int vehicleCrimeAdd = 1;
+            [Tooltip("Firing a gun where it is witnessed: heat at least this.")]
+            public int firedGunHeat = 2;
+            [Tooltip("Hitting a police officer with a shot: heat at least this.")]
+            public int shotAtPoliceHeat = 3;
+            [Tooltip("Downing a police officer: heat goes up by this.")]
+            public int downedOfficerAdd = 1;
+
+            [Header("Cooling down - GDD 4.3")]
             [Tooltip("Hunted, heat drops one level every this many seconds times the current level.")]
             public float stepSecondsPerLevel = 12f;
 
