@@ -109,6 +109,10 @@ MonoBehaviour:
     demandRecoverySeconds: 10
     heatOnePay: 0.8
     refuseAtHeat: 2
+    recoverSeconds: 2
+    recoverShare: 0.25
+    arrestPayBase: 500
+    arrestPayPerHeat: 300
   network:
     port: 7777
     maxPlayers: 8

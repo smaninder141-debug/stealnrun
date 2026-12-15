@@ -118,6 +118,7 @@ Reference pace: a competent crew should reach about 110 % of the target in 15 mi
 - **Trunks:** stand within 1.8 m of the middle of a car's back and press Interact to put the bag in, or, hands empty, to take the newest bag out. A bag thrown so that it hits the back third of a car with room lands in the trunk. Getting into a car with a bag in hand puts the bag in that car's trunk; with the trunk full you cannot get in until you drop it. Bags in a trunk are out of sight, never time out, and ride with the car; a wrecked car keeps its bags (they can still be taken out) but takes no more.
 - A dropped bag stays in the world for 90 s, then returns to its source (no payout for anyone).
 - **Cops recover** a bag by holding Interact on it for 2 s: it is removed and the department earns 25 % of its value.
+  - Only a bag lying loose (not carried, not in a trunk), within 2 m, on foot, one cop at a time per bag, and only while the match is being played. Walking out of reach stops it.
 
 ### 4.3 Heat (the wanted level)
 Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
@@ -176,7 +177,7 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
   - **See the evidence:** looking at a player who has a weapon out or a bag on their back for 1 s spots them (heat becomes at least 1).
   - **Search a trunk:** hold Interact on a stopped car's trunk for 3 s. Bags inside → the occupants get heat 3.
 - **Rules of engagement:** damaging a civilian or a clean player costs the department $500 and locks the cop's weapons for 5 s. Cops must be sure before they shoot.
-- **Arrest pay:** `$500 + $300 × heat` to the budget. Recovered bag: 25 % of its value.
+- **Arrest pay:** `$500 + $300 × heat` to the budget. Recovered bag: 25 % of its value. Paid only for a cuff during play (a robber whose downed timer runs out pays nothing). The budget starts each match at $0.
 - **Downed cops** are revived by a teammate (4 s) or respawn at the Station after 10 s. No other penalty; whoever downed them gains heat.
 - **Tools:** taser, pistol, siren (AI traffic pulls over; civilians clear the way), spike strip (2 charges, shreds tires), radio ping (mark a spot for the team), request roadblock (AI blocks one bridge or avenue for 45 s, 90 s cooldown).
 

@@ -84,6 +84,7 @@ namespace StealAndRun.UI
             {
                 string take = $"Crew Take ${match.CrewTake:N0} / ${match.TakeTarget:N0}";
                 if (team == Team.Robbers) take += $"   |   your wallet ${me.Match.Wallet:N0}";
+                else if (team == Team.Cops) take += $"   |   department budget ${match.DepartmentBudget:N0}";
                 Shadowed(new Rect(0, 96, w, 24), take, _label, new Color(1f, 0.9f, 0.4f));
             }
 
@@ -94,7 +95,7 @@ namespace StealAndRun.UI
         {
             bool lobby = phase == MatchPhase.Lobby;
             var players = MatchPlayer.All;
-            float width = 660f, row = 26f;
+            float width = 700f, row = 26f;
             float height = 70f + row * (players.Count + 1) + (lobby ? 90f : 16f);
             var area = new Rect((Screen.width - width) * 0.5f, 120f, width, height);
 
@@ -110,7 +111,7 @@ namespace StealAndRun.UI
             float x = area.x + 20f;
             string[] columns = lobby
                 ? new[] { "Player", "Team", "Asked for", "Ready" }
-                : new[] { "Player", "Team", "Arrests", "Busted", "Downs", "Fenced" };
+                : new[] { "Player", "Team", "Arrests", "Busted", "Downs", "Fenced / recovered" };
             float[] offsets = lobby ? new[] { 0f, 190f, 300f, 430f } : new[] { 0f, 190f, 300f, 380f, 460f, 540f };
             for (int i = 0; i < columns.Length; i++) GUI.Label(new Rect(x + offsets[i], y, 180, row), columns[i], _header);
             y += row;
@@ -132,7 +133,7 @@ namespace StealAndRun.UI
                     Cell(x + offsets[2], y, player.Arrests.ToString(), Color.white);
                     Cell(x + offsets[3], y, player.TimesBusted.ToString(), Color.white);
                     Cell(x + offsets[4], y, player.Downs.ToString(), Color.white);
-                    Cell(x + offsets[5], y, "$" + player.Fenced.ToString("N0"), Color.white);
+                    Cell(x + offsets[5], y, player.Team == Team.Cops ? $"{player.Recovered} bags" : "$" + player.Fenced.ToString("N0"), Color.white);
                 }
                 y += row;
             }

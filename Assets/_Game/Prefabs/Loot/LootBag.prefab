@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 6828920448390993061}
   - component: {fileID: 1449127062807440585}
   - component: {fileID: 3652186294734818521}
+  - component: {fileID: 4597231105765225550}
   m_Layer: 8
   m_Name: LootBag
   m_TagString: Untagged
@@ -194,6 +195,21 @@ MonoBehaviour:
   networkTransform: {fileID: 6828920448390993061}
   body: {fileID: 3855794276691795046}
   bodyRenderer: {fileID: 71981207920891382}
+--- !u!114 &4597231105765225550
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2585695321336838544}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 000156c61c1353c4da7fe8898548ee54, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Loot.BagRecovery
+  ShowTopMostFoldoutHeaderGroup: 1
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
+  bag: {fileID: 3652186294734818521}
 --- !u!1 &5294519134217250907
 GameObject:
   m_ObjectHideFlags: 0

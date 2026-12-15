@@ -165,6 +165,62 @@ namespace StealAndRun.Tests
         }
 
         [UnityTest]
+        public IEnumerator A_cop_holds_on_a_loose_bag_to_recover_it_and_arrests_pay_the_department()
+        {
+            yield return StartPlay();
+            var avatar = PlayerAvatar.Local;
+            var match = MatchManager.Instance;
+            var cash = Bag(LootCategory.Cash);
+            var recovery = cash.GetComponent<BagRecovery>();
+            Assert.IsNotNull(recovery);
+            Assert.AreEqual(0, match.DepartmentBudget);
+
+            avatar.Motor.Teleport(cash.transform.position + new Vector3(0f, -0.2f, -1.1f), Quaternion.identity);
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(cash, avatar.Interactor.Current, "a robber picks the bag up");
+            Assert.IsFalse(recovery.CanInteract(avatar, 0f, out _), "robbers do not recover");
+
+            avatar.Match.ServerSetTeam(Team.Cops); // one player alone is a robber; stand in for a cop
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(recovery, avatar.Interactor.Current, "a cop is offered the recovery, not the pick-up");
+            StringAssert.Contains("$300", recovery.Prompt(avatar), "a quarter of $1,200");
+
+            float start = Time.time;
+            avatar.Interactor.Hold(recovery, true);
+            yield return new WaitForSeconds(1f);
+            Assert.IsTrue(cash != null, "still there after 1 s");
+            Assert.AreEqual(0.5f, recovery.Progress, 0.15f);
+            yield return WaitUntil(() => cash == null, 3f);
+            Assert.IsTrue(cash == null, "removed");
+            Assert.AreEqual(2f, Time.time - start, 0.4f, "2 s");
+            avatar.Interactor.Hold(recovery, false);
+            Assert.AreEqual(300, match.DepartmentBudget);
+            Assert.AreEqual(1, avatar.Match.Recovered);
+            Assert.AreEqual(0, match.CrewTake, "the robbers get nothing");
+
+            // Walking away stops a recovery.
+            var jewelry = Bag(LootCategory.Jewelry);
+            var jewelryRecovery = jewelry.GetComponent<BagRecovery>();
+            avatar.Motor.Teleport(jewelry.transform.position + new Vector3(0f, -0.2f, -1.1f), Quaternion.identity);
+            yield return new WaitForSeconds(0.4f);
+            avatar.Interactor.Hold(jewelryRecovery, true);
+            yield return new WaitForSeconds(0.8f);
+            avatar.Motor.Teleport(jewelry.transform.position + new Vector3(0f, 0f, -8f), Quaternion.identity);
+            yield return new WaitForSeconds(2f);
+            avatar.Interactor.Hold(jewelryRecovery, false);
+            Assert.IsTrue(jewelry != null, "too far: not recovered");
+            Assert.AreEqual(BagRecovery.NoOne, jewelryRecovery.Cop);
+            Assert.AreEqual(300, match.DepartmentBudget);
+
+            // An arrest pays $500 at heat 0 (the arresting player stands in for a cop here).
+            avatar.Match.ServerSetTeam(Team.Robbers);
+            yield return null;
+            match.ServerPlayerOut(avatar.Health, avatar.OwnerClientId);
+            yield return null;
+            Assert.AreEqual(800, match.DepartmentBudget, "$500 + $300 x heat 0");
+        }
+
+        [UnityTest]
         public IEnumerator A_bust_costs_bail_and_30_percent_of_the_wallet_and_reaching_the_target_wins_for_the_robbers()
         {
             yield return StartPlay();

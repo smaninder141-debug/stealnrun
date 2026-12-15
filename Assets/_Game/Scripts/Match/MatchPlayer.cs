@@ -22,6 +22,7 @@ namespace StealAndRun.Match
         readonly NetworkVariable<int> _downs = new NetworkVariable<int>(0);
         readonly NetworkVariable<int> _wallet = new NetworkVariable<int>(0);
         readonly NetworkVariable<int> _fenced = new NetworkVariable<int>(0);
+        readonly NetworkVariable<int> _recovered = new NetworkVariable<int>(0);
 
         static readonly List<MatchPlayer> s_all = new List<MatchPlayer>();
         /// <summary>Everyone in the session, in the order they joined.</summary>
@@ -42,6 +43,8 @@ namespace StealAndRun.Match
         public int Wallet => _wallet.Value;
         /// <summary>Total this player has fenced in the match.</summary>
         public int Fenced => _fenced.Value;
+        /// <summary>Bags this cop has recovered in the match.</summary>
+        public int Recovered => _recovered.Value;
         public event Action<Team> TeamChanged;
 
         public override void OnNetworkSpawn()
@@ -114,6 +117,7 @@ namespace StealAndRun.Match
         public void ServerSetWallet(int amount) { if (IsServer) _wallet.Value = amount; }
         /// <summary>Server, <see cref="MatchManager"/> only.</summary>
         public void ServerAddFenced(int amount) { if (IsServer) _fenced.Value += amount; }
+        public void ServerAddRecovered() { if (IsServer) _recovered.Value++; }
 
         public void ServerResetScore()
         {
@@ -123,6 +127,7 @@ namespace StealAndRun.Match
             _downs.Value = 0;
             _wallet.Value = 0;
             _fenced.Value = 0;
+            _recovered.Value = 0;
         }
     }
 }

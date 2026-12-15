@@ -22,6 +22,8 @@ namespace StealAndRun.Net
     ///              and check that an emptied store gives nothing more
     ///   fence      as a robber: ready up, and once the host starts the match sell the cash bag at the
     ///              laundromat counter and the jewelry bag from the sports car parked in the pawn broker's bay
+    ///   recover    as a cop: ready up, and once the host starts the match hold Interact on the loose cash
+    ///              bag until it is recovered for the department
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -68,6 +70,7 @@ namespace StealAndRun.Net
                 case "loot": yield return Loot(); break;
                 case "store": yield return Store(); break;
                 case "fence": yield return FenceRun(); break;
+                case "recover": yield return Recover(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -373,6 +376,34 @@ namespace StealAndRun.Net
             _me.Interactor.Hold(pawn, false);
             yield return new WaitForSeconds(0.5f);
             Log($"sold from the trunk: trunk={sports.Trunk.Count} paid=${mine.Wallet - before:N0} wallet=${mine.Wallet:N0} take=${match.CrewTake:N0} / ${match.TakeTarget:N0}");
+        }
+
+        IEnumerator Recover()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Cops);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish} ready={mine.Ready}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            Log($"play: team={mine.Team} budget=${match.DepartmentBudget:N0}");
+
+            LootBag cash = null;
+            foreach (var b in LootBag.All) if (b.Category == LootCategory.Cash && b.Source == null) cash = b;
+            var recovery = cash.GetComponent<BagRecovery>();
+            _me.TeleportTo(cash.transform.position + new Vector3(0f, -0.2f, -1.1f), Quaternion.identity);
+            yield return new WaitForSeconds(2.5f);
+            Log($"at the cash bag: offered={ReferenceEquals(_me.Interactor.Current, recovery)} prompt=\"{recovery.Prompt(_me)}\"");
+            float start = Time.time;
+            _me.Interactor.Hold(recovery, true);
+            float deadline = Time.time + 5f;
+            while (cash != null && Time.time < deadline) yield return null;
+            _me.Interactor.Hold(recovery, false);
+            yield return new WaitForSeconds(0.5f);
+            Log($"recovered in {Time.time - start - 0.5f:0.0} s: bag gone={cash == null} budget=${match.DepartmentBudget:N0} my recovered={mine.Recovered}");
         }
 
         IEnumerator GrabBag(LootBag bag)

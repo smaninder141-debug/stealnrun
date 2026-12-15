@@ -191,8 +191,8 @@ namespace StealAndRun.Loot
             if (previous != NoOne) Released?.Invoke(this, previous);
         }
 
-        /// <summary>Server, from a fence: sold. The bag leaves the game.</summary>
-        public void ServerSell()
+        /// <summary>Server: sold at a fence or recovered by a cop. The bag leaves the game.</summary>
+        public void ServerRemove()
         {
             if (!IsServer) return;
             _carrier.Value = NoOne;
