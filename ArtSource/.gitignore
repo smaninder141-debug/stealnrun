@@ -1,0 +1,2 @@
+# Blender keeps the previous save as .blend1, .blend2, ...; only the .blend is source
+*.blend[0-9]*
