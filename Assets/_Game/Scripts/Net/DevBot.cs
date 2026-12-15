@@ -3,6 +3,7 @@ using System.Collections;
 using StealAndRun.Loot;
 using StealAndRun.Match;
 using StealAndRun.Player;
+using StealAndRun.UI;
 using StealAndRun.Vehicles;
 using UnityEngine;
 
@@ -400,6 +401,7 @@ namespace StealAndRun.Net
             _me.TeleportTo(cash.transform.position + new Vector3(0f, -0.2f, -1.1f), Quaternion.identity);
             yield return new WaitForSeconds(2.5f);
             Log($"at the cash bag: offered={ReferenceEquals(_me.Interactor.Current, recovery)} prompt=\"{recovery.Prompt(_me)}\"");
+            Log(Hud());
             float start = Time.time;
             _me.Interactor.Hold(recovery, true);
             float deadline = Time.time + 5f;
@@ -407,6 +409,7 @@ namespace StealAndRun.Net
             _me.Interactor.Hold(recovery, false);
             yield return new WaitForSeconds(0.5f);
             Log($"recovered in {Time.time - start - 0.5f:0.0} s: bag gone={cash == null} budget=${match.DepartmentBudget:N0} my recovered={mine.Recovered}");
+            Log(Hud());
         }
 
         IEnumerator HeatRun()
@@ -441,10 +444,13 @@ namespace StealAndRun.Net
                 $"last known {Vector3.Distance(heat.LastKnown, store.transform.position):0.0} m from the store, circle {heat.SearchRadius:0} m, clean in {heat.SecondsToCool:0} s");
 
             // 2. The host's cop walks up: Spotted. Then leaves: Hunted again.
+            Log(Hud());
             Log("waiting for a cop");
             deadline = Time.time + 30f;
             while (!heat.Spotted && Time.time < deadline) yield return null;
             Log($"spotted={heat.Spotted} heat={heat.Level} circle={heat.SearchRadius:0}");
+            yield return null; // the HUD draws after this frame's updates
+            Log(Hud());
             deadline = Time.time + 30f;
             while (heat.Spotted && Time.time < deadline) yield return null;
             yield return new WaitForSeconds(0.3f);
@@ -459,6 +465,7 @@ namespace StealAndRun.Net
             _me.TeleportTo(laundromat.CounterPosition + Vector3.up * 0.1f, Quaternion.LookRotation(laundromat.transform.forward));
             yield return new WaitForSeconds(2.5f);
             Log($"at the laundromat with heat {heat.Level}: will deal={laundromat.WillDealWith(_me)} offered={ReferenceEquals(_me.Interactor.Current, laundromat)}");
+            Log(Hud());
         }
 
         IEnumerator GrabBag(LootBag bag)
@@ -652,6 +659,13 @@ namespace StealAndRun.Net
         }
 
         static void Log(string message) => Debug.Log("[Bot] " + message);
+
+        /// <summary>What this client's own HUD shows right now.</summary>
+        static string Hud()
+        {
+            var hud = UnityEngine.Object.FindAnyObjectByType<GameHud>();
+            return hud == null ? "no HUD" : $"HUD clock=\"{hud.ClockText}\" take=\"{hud.TakeText}\" fill={hud.TakeFill:0.00} heat=\"{hud.HeatText}\" marks={hud.HeatMarksLit} money=\"{hud.MoneyText}\" prompt=\"{hud.PromptText}\"";
+        }
 #endif
     }
 }

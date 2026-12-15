@@ -6,15 +6,16 @@ using UnityEngine;
 namespace StealAndRun.UI
 {
     /// <summary>
-    /// Greybox match interface: the clock banner, the lobby panel (team, ready, start), the scoreboard
-    /// and the results screen (GDD §11). Local presentation only. Tab opens and closes the panel.
+    /// Greybox match interface: the phase hint under the HUD's clock, the lobby panel (team, ready, start), the
+    /// scoreboard and the results screen (GDD §11). The clock, Crew Take, heat and money are <see cref="GameHud"/>'s.
+    /// Local presentation only. Tab opens and closes the panel.
     /// </summary>
     public sealed class MatchHud : MonoBehaviour
     {
         [SerializeField] MatchManager match;
 
         bool _open, _cursorFreed;
-        GUIStyle _banner, _label, _cell, _title, _header;
+        GUIStyle _label, _cell, _title, _header;
 
         void OnDisable() => FreeCursor(false);
 
@@ -41,7 +42,6 @@ namespace StealAndRun.UI
             var me = PlayerAvatar.Local;
             if (me == null || !match.IsSpawned) return;
 
-            _banner ??= new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter };
             _label ??= new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.UpperCenter };
             _cell ??= new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleLeft };
             _header ??= new GUIStyle(_cell) { fontStyle = FontStyle.Bold };
@@ -51,53 +51,29 @@ namespace StealAndRun.UI
             var phase = match.Phase;
             var team = me.Match.Team;
 
-            // ---- banner, top centre
-            string headline, hint;
+            // ---- what to do now, under the HUD's clock and Crew Take bar
+            string hint;
             switch (phase)
             {
                 case MatchPhase.Lobby:
-                    headline = "LOBBY";
                     hint = $"Warm-up · {TeamManager.ReadyCount()}/{MatchPlayer.All.Count} ready · Tab: team, ready, start";
                     break;
                 case MatchPhase.Prep:
-                    headline = "GET READY  " + TeamMath.Clock(match.SecondsLeft);
                     hint = team == Team.Cops ? "You start at the Station. Weapons are locked until the match begins."
                         : "You start at the Safehouse. Weapons are locked until the match begins.";
                     break;
                 case MatchPhase.Play:
-                    headline = TeamMath.Clock(match.SecondsLeft);
                     hint = team == Team.Cops ? "Tase or down a robber, then hold E to cuff · Tab: scoreboard"
                         : "Rob, then sell the bags at a fence before the clock runs out · Tab: scoreboard";
                     break;
                 default:
-                    headline = match.Winner == Team.None ? "MATCH OVER" : TeamColors.Name(match.Winner).ToUpperInvariant() + " WIN";
                     hint = "Back to the lobby in " + TeamMath.Clock(match.SecondsLeft);
                     break;
             }
-            Shadowed(new Rect(0, 10, w, 40), headline, _banner, Color.white);
-            Shadowed(new Rect(0, 48, w, 24), hint, _label, Color.white);
+            float top = Screen.height / 1080f * 108f; // below the clock and the bar (GameHud scales with the screen)
+            Shadowed(new Rect(0, top, w, 24), hint, _label, Color.white);
             if (team != Team.None)
-                Shadowed(new Rect(0, 72, w, 24), "You are with the " + TeamColors.Name(team).ToUpperInvariant(), _label, TeamColors.Of(team));
-
-            // ---- Crew Take (GDD 3.3): both teams always see who is ahead
-            if (phase == MatchPhase.Play || phase == MatchPhase.Results)
-            {
-                string take = $"Crew Take ${match.CrewTake:N0} / ${match.TakeTarget:N0}";
-                if (team == Team.Robbers) take += $"   |   your wallet ${me.Match.Wallet:N0}";
-                else if (team == Team.Cops) take += $"   |   department budget ${match.DepartmentBudget:N0}";
-                Shadowed(new Rect(0, 96, w, 24), take, _label, new Color(1f, 0.9f, 0.4f));
-            }
-
-            // ---- Heat (GDD 4.3): plain text until the HUD's heat stars (M5.8)
-            var heat = me.Heat;
-            if (team == Team.Robbers && heat != null && heat.Level > 0)
-            {
-                string line = $"HEAT {heat.Level}   " + (heat.Spotted
-                    ? "SPOTTED — a cop can see you · fences won't deal"
-                    : $"hunted — stay out of sight: clean in {heat.SecondsToCool:0} s"
-                      + (heat.Level >= match.Balance.economy.refuseAtHeat ? " · fences won't deal" : ""));
-                Shadowed(new Rect(0, 120, w, 24), line, _label, heat.Spotted ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.65f, 0.3f));
-            }
+                Shadowed(new Rect(0, top + 22, w, 24), "You are with the " + TeamColors.Name(team).ToUpperInvariant(), _label, TeamColors.Of(team));
 
             if (_open || phase == MatchPhase.Results) DrawPanel(me, phase);
         }
