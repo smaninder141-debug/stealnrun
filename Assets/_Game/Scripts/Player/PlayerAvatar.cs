@@ -32,6 +32,7 @@ namespace StealAndRun.Player
         [SerializeField] CapsuleCollider hitbox;
         [SerializeField] MatchPlayer match;
         [SerializeField] PlayerCarry carry;
+        [SerializeField] PlayerInteractor interactor;
         [SerializeField] Renderer bodyRenderer;
 
         MaterialPropertyBlock _tint;
@@ -57,6 +58,7 @@ namespace StealAndRun.Player
         public MatchPlayer Match => match;
         /// <summary>Loot bag in hand.</summary>
         public PlayerCarry Carry => carry;
+        public PlayerInteractor Interactor => interactor;
         /// <summary>Height of the body right now, on every machine.</summary>
         public float BodyHeight => Crouching.Value ? balance.onFoot.crouchHeight : balance.onFoot.standHeight;
         /// <summary>Where shots leave from: the eyes on foot, head height in a seat.</summary>

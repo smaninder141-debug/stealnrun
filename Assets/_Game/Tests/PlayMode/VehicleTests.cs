@@ -30,7 +30,7 @@ namespace StealAndRun.Tests
             var avatar = PlayerAvatar.Local;
             avatar.Motor.Teleport(car.ExitPosition(0), Quaternion.identity);
             yield return new WaitForSeconds(0.2f);
-            car.RequestEnterRpc();
+            PlayerAvatar.Local.Interactor.Use(car);
             yield return WaitUntil(() => avatar.CurrentVehicle == car);
             Assert.AreSame(car, avatar.CurrentVehicle, "player should be in the car");
             yield return null;
@@ -167,7 +167,7 @@ namespace StealAndRun.Tests
             Assert.IsNull(avatar.CurrentVehicle, "wreck ejects occupants");
             Assert.IsFalse(car.Motor.EngineOn);
 
-            car.RequestEnterRpc();
+            PlayerAvatar.Local.Interactor.Use(car);
             yield return new WaitForSeconds(0.3f);
             Assert.IsNull(avatar.CurrentVehicle, "cannot get into a wreck");
         }

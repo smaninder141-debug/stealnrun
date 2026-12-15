@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using StealAndRun.Loot;
+using StealAndRun.Player;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -11,7 +12,7 @@ namespace StealAndRun.Vehicles
     /// trunk's contents replicate with them; this component only answers questions about them and is
     /// the one place the server loads and unloads.
     /// </summary>
-    public sealed class Trunk : NetworkBehaviour
+    public sealed class Trunk : NetworkBehaviour, IInteractable
     {
         [SerializeField] VehicleDef def;
         [SerializeField] Vehicle vehicle;
@@ -57,21 +58,45 @@ namespace StealAndRun.Vehicles
             return local.z < def.size.z * (balance.loot.trunkCatchFraction - 0.5f);
         }
 
-        /// <summary>The nearest trunk within <paramref name="range"/> of a position, or null.</summary>
-        public static Trunk Nearest(Vector3 position, float range, System.Func<Trunk, bool> accept)
+        /// <summary>"Trunk 2/3: Cash $1,200, Jewelry $3,500" (GDD Â§11: the vehicle HUD shows trunk contents).</summary>
+        public string ContentsLine()
         {
-            Trunk best = null;
-            float bestDistance = range;
-            foreach (var v in Vehicle.All)
-            {
-                var trunk = v.Trunk;
-                if (trunk == null || !accept(trunk)) continue;
-                float d = trunk.DistanceFrom(position);
-                if (d < bestDistance) { bestDistance = d; best = trunk; }
-            }
-            return best;
+            var bags = Bags(_scratch);
+            string line = $"Trunk {bags.Count}/{Capacity}";
+            for (int i = 0; i < bags.Count; i++)
+                line += (i == 0 ? ": " : ", ") + $"{bags[i].Category} ${bags[i].Value:N0}";
+            return line;
         }
 
+        // ------------------------------------------------------------ IInteractable
+
+        public NetworkBehaviour Behaviour => this;
+        public InteractKind Kind => InteractKind.Press;
+        public int Priority => InteractPriority.Trunk;
+
+        /// <summary>
+        /// A robber at the back of the car: hands full and room inside â†’ load; hands empty and bags
+        /// inside â†’ unload (GDD Â§4.2).
+        /// </summary>
+        public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
+        {
+            distance = DistanceFrom(who.transform.position + Vector3.up * 0.9f);
+            if (!IsSpawned || !who.Carry.CanHandle) return false;
+            bool usable = who.Carry.IsCarrying ? CanLoad : !IsEmpty;
+            return usable && distance <= balance.loot.trunkRange + rangeSlack;
+        }
+
+        public string Prompt(PlayerAvatar who) =>
+            $"E â€” {(who.Carry.IsCarrying ? "put the bag in the trunk" : "take a bag out of the trunk")} Â· {ContentsLine()}";
+
+        public void ServerInteract(PlayerAvatar who)
+        {
+            var bag = who.Carry.Bag;
+            if (bag != null) ServerLoad(bag);
+            else ServerUnload(who.OwnerClientId);
+        }
+
+        public void ServerHold(PlayerAvatar who, bool holding) { }
         // ------------------------------------------------------------ server
 
         /// <summary>Server: put a bag in, from someone's hands or from the air.</summary>
@@ -93,10 +118,15 @@ namespace StealAndRun.Vehicles
             return bag;
         }
 
-        public override void OnNetworkSpawn() => _id = NetworkObjectId;
+        public override void OnNetworkSpawn()
+        {
+            _id = NetworkObjectId;
+            Interactables.Register(this);
+        }
 
         public override void OnNetworkDespawn()
         {
+            Interactables.Unregister(this);
             // A car that leaves the world (match reset) gives its bags back to where they came from.
             if (!IsServer || NetworkManager == null || NetworkManager.ShutdownInProgress) return;
             foreach (var bag in new List<LootBag>(Bags(_scratch)))

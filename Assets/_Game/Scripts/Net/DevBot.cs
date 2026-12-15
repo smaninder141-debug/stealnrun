@@ -133,7 +133,7 @@ namespace StealAndRun.Net
             _me.TeleportTo(other.transform.position + new Vector3(1.2f, 0.1f, 0f), Quaternion.identity);
             yield return new WaitForSeconds(2.5f);
             Log($"holding on them would: {other.Health.HoldFor(_me)} (me={_me.Match.Team}, them={other.Match.Team})");
-            other.Health.RequestHoldRpc(true);
+            _me.Interactor.Hold(other.Health, true);
             deadline = Time.time + 8f;
             while (other.Health.IsDowned && Time.time < deadline) yield return null;
             yield return new WaitForSeconds(0.3f);
@@ -173,8 +173,8 @@ namespace StealAndRun.Net
             _me.TeleportTo(bag.transform.position + new Vector3(0f, 0.1f, -1.2f), Quaternion.identity);
             yield return new WaitForSeconds(2.5f);
             var carry = _me.Carry;
-            Log($"candidate={(carry.Candidate == bag)} carrying={carry.IsCarrying}");
-            carry.PickUp(bag);
+            Log($"candidate={ReferenceEquals(_me.Interactor.Current, bag)} carrying={carry.IsCarrying}");
+            _me.Interactor.Use(bag);
             float deadline = Time.time + 3f;
             while (!carry.IsCarrying && Time.time < deadline) yield return null;
             Log($"picked up: carrying={carry.IsCarrying} carrier={bag.Carrier} value={bag.Value} category={bag.Category}");
@@ -198,12 +198,12 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(2.5f);
             Log($"thrown: carrying={carry.IsCarrying} bag moved {Vector3.Distance(from, bag.transform.position):0.0} m, at {bag.transform.position}");
 
-            carry.PickUp(bag);
+            _me.Interactor.Use(bag);
             yield return new WaitForSeconds(2f);
             Log($"picked up again from far away: carrying={carry.IsCarrying}");
             _me.TeleportTo(bag.transform.position + new Vector3(0f, 0.1f, -1.0f), Quaternion.identity);
             yield return new WaitForSeconds(2.5f);
-            carry.PickUp(bag);
+            _me.Interactor.Use(bag);
             yield return new WaitForSeconds(1f);
             carry.LetGo(false);
             yield return new WaitForSeconds(1.5f);
@@ -213,14 +213,14 @@ namespace StealAndRun.Net
             Vehicle sports = null, sedan = null;
             yield return FindCar("vehicle.sports", c => sports = c);
             yield return FindCar("vehicle.sedan", c => sedan = c);
-            carry.PickUp(bag);
+            _me.Interactor.Use(bag);
             yield return new WaitForSeconds(1f);
             yield return StandBehind(sports, 0.6f);
-            Log($"at the sports car's back: trunk offered={carry.TrunkCandidate == sports.Trunk} capacity={sports.Trunk.Capacity}");
-            carry.UseTrunk(sports.Trunk);
+            Log($"at the sports car's back: trunk offered={ReferenceEquals(_me.Interactor.Current, sports.Trunk)} capacity={sports.Trunk.Capacity}");
+            _me.Interactor.Use(sports.Trunk);
             yield return new WaitForSeconds(1f);
             Log($"loaded: carrying={carry.IsCarrying} stowed in sports={bag.StowedIn == sports.NetworkObjectId} trunk={sports.Trunk.Count}/{sports.Trunk.Capacity} visible={bag.GetComponentInChildren<Renderer>().enabled}");
-            carry.UseTrunk(sports.Trunk);
+            _me.Interactor.Use(sports.Trunk);
             yield return new WaitForSeconds(1f);
             Log($"unloaded: carrying={carry.IsCarrying} same bag={carry.Bag == bag} trunk={sports.Trunk.Count}");
 
@@ -229,7 +229,7 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(2f);
             Log($"thrown at the sedan's back: in its trunk={bag.StowedIn == sedan.NetworkObjectId} trunk={sedan.Trunk.Count}/{sedan.Trunk.Capacity}");
 
-            carry.UseTrunk(sedan.Trunk);
+            _me.Interactor.Use(sedan.Trunk);
             yield return new WaitForSeconds(1f);
             Log($"taken out of the sedan: carrying={carry.IsCarrying}");
             yield return Enter(sedan);
@@ -298,7 +298,7 @@ namespace StealAndRun.Net
             }
             Log($"tased: stunned={other.Health.IsStunned} health={other.Health.Current:0} would now: {other.Health.HoldFor(_me)}");
 
-            other.Health.RequestHoldRpc(true);
+            _me.Interactor.Hold(other.Health, true);
             deadline = Time.time + 4f;
             while (!other.Health.IsBusted && Time.time < deadline) yield return null;
             yield return new WaitForSeconds(0.5f);
@@ -407,7 +407,7 @@ namespace StealAndRun.Net
             _me.TeleportTo(car.ExitPosition(seat), Quaternion.identity);
             // The server validates range against the position it has received, so let it catch up.
             yield return new WaitForSeconds(2.5f);
-            car.RequestEnterRpc();
+            _me.Interactor.Use(car);
             float deadline = Time.time + 5f;
             while (_me.CurrentVehicle != car && Time.time < deadline) yield return null;
             Log($"entered={_me.CurrentVehicle == car} seat={_me.SeatIndex}");

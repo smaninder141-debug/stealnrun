@@ -13,7 +13,7 @@ namespace StealAndRun.Loot
     /// goes home. Carried bags follow the carrier's back on every machine; loose bags are real physics
     /// on the server and are only displayed elsewhere.
     /// </summary>
-    public sealed class LootBag : NetworkBehaviour
+    public sealed class LootBag : NetworkBehaviour, IInteractable
     {
         public const ulong NoOne = ulong.MaxValue;
 
@@ -73,6 +73,7 @@ namespace StealAndRun.Loot
         public override void OnNetworkSpawn()
         {
             s_all.Add(this);
+            Interactables.Register(this);
             _category.OnValueChanged += OnLookChanged;
             _carrier.OnValueChanged += OnCarrierChanged;
             _stowedIn.OnValueChanged += OnStowedChanged;
@@ -83,6 +84,7 @@ namespace StealAndRun.Loot
         public override void OnNetworkDespawn()
         {
             s_all.Remove(this);
+            Interactables.Unregister(this);
             _category.OnValueChanged -= OnLookChanged;
             _carrier.OnValueChanged -= OnCarrierChanged;
             _stowedIn.OnValueChanged -= OnStowedChanged;
@@ -133,6 +135,26 @@ namespace StealAndRun.Loot
                     : null;
             }
         }
+
+        // ------------------------------------------------------------ IInteractable (picking up)
+
+        public NetworkBehaviour Behaviour => this;
+        public InteractKind Kind => InteractKind.Press;
+        public int Priority => InteractPriority.LootBag;
+
+        /// <summary>A robber with empty hands, within reach of a bag on the ground (GDD Â§4.2).</summary>
+        public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
+        {
+            distance = Vector3.Distance(transform.position, who.transform.position + Vector3.up * 0.6f);
+            if (!IsSpawned || !IsLoose || !who.Carry.CanHandle || who.Carry.IsCarrying) return false;
+            return distance <= balance.loot.pickupRange + rangeSlack;
+        }
+
+        public string Prompt(PlayerAvatar who) => $"E â€” pick up the {Category} bag (${Value:N0})";
+
+        public void ServerInteract(PlayerAvatar who) => ServerPickUp(who.OwnerClientId);
+
+        public void ServerHold(PlayerAvatar who, bool holding) { }
 
         // ------------------------------------------------------------ server
 
