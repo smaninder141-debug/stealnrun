@@ -40,6 +40,17 @@ namespace StealAndRun.Tests
         }
 
         [Test]
+        public void Only_a_robber_with_no_heat_looks_clean_and_only_to_cops()
+        {
+            Assert.IsTrue(TeamMath.LooksClean(Team.Cops, Team.Robbers, 0), "hurting one breaks the rules of engagement");
+            Assert.IsFalse(TeamMath.LooksClean(Team.Cops, Team.Robbers, 1), "heat 1: fair game");
+            Assert.IsFalse(TeamMath.LooksClean(Team.Cops, Team.Cops, 0), "another cop is not a clean robber");
+            Assert.IsFalse(TeamMath.LooksClean(Team.Robbers, Team.Robbers, 0), "robbers know each other");
+            Assert.IsFalse(TeamMath.LooksClean(Team.Robbers, Team.Cops, 0));
+            Assert.IsFalse(TeamMath.LooksClean(Team.None, Team.Robbers, 0));
+        }
+
+        [Test]
         public void One_player_alone_is_a_robber()
         {
             Assert.AreEqual(0, TeamMath.CopsFor(1, Table));

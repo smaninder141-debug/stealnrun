@@ -32,6 +32,8 @@ namespace StealAndRun.Net
     ///              sight and get back in (heat 1, Spotted)
     ///   search     as a cop against the host's robber (dev.host = robber): see it as a civilian while it is clean,
     ///              in robber colours once it takes a gun out, then search the trunk of the sedan it sits in
+    ///   roe        as a cop against the host's clean robber (dev.host = target): a pistol hit, then a taser dart,
+    ///              each cost the department $500 and lock my weapons for 5 s; once it has a gun out, no penalty
     ///   heat       as a robber: hold up the store until the alarm (heat 2), wait to be Spotted by the host's
     ///              cop and lost again, then try the laundromat with a bag (it refuses)
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
@@ -85,6 +87,7 @@ namespace StealAndRun.Net
                 case "crimes": yield return Crimes(); break;
                 case "hotcar": yield return HotCar(); break;
                 case "search": yield return Search(); break;
+                case "roe": yield return RulesOfEngagement(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -606,6 +609,76 @@ namespace StealAndRun.Net
             _me.Interactor.Hold(search, false);
             yield return new WaitForSeconds(0.5f);
             Log($"searched in {Time.time - start - 0.5f:0.0} s: found {search.LastFound} bag(s); robber heat {heatBefore} -> {robber.Heat.Level}, spotted={robber.Heat.Spotted}; prompt now \"{search.Prompt(_me)}\"");
+        }
+
+        IEnumerator RulesOfEngagement()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Cops);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            PlayerAvatar robber = null;
+            yield return FindOther(o => robber = o);
+            Log($"play: me={mine.Team}, the other player is {robber.Match.Team}, budget {MoneyMath.Dollars(match.DepartmentBudget)}");
+
+            var weapons = _me.Weapons;
+            var hud = FindFirstObjectByType<GameHud>();
+            _me.TeleportTo(robber.transform.position + new Vector3(8f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            yield return new WaitForSeconds(2f);
+
+            // 1. Shoot the clean robber with the pistol.
+            int budget = match.DepartmentBudget;
+            yield return ShootAt(robber, 0);
+            float lockedAt = Time.time;
+            yield return new WaitForSeconds(0.5f);
+            weapons.Equip(0);
+            yield return new WaitForSeconds(0.3f);
+            bool fired = weapons.TryFire(robber.transform.position + Vector3.up, true);
+            Log($"pistol hit on a clean robber (heat {robber.Heat.Level}, health {robber.Health.Current:0}): budget {MoneyMath.Dollars(budget)} -> {MoneyMath.Dollars(match.DepartmentBudget)}, "
+                + $"locked={weapons.IsLocked} ({weapons.LockedSecondsLeft:0.0} s left), in hand={weapons.EquippedIndex}, could fire={fired}, HUD \"{hud.HeatText}\" / \"{hud.MoneyText}\"");
+            while (weapons.IsLocked) yield return null;
+            Log($"unlocked after {Time.time - lockedAt:0.0} s");
+
+            // 2. The taser does no damage, but it is still a shot at a clean robber.
+            budget = match.DepartmentBudget;
+            yield return ShootAt(robber, 4);
+            lockedAt = Time.time;
+            yield return new WaitForSeconds(0.5f);
+            Log($"taser dart on a clean robber (stunned={robber.Health.IsStunned}, heat {robber.Heat.Level}): budget {MoneyMath.Dollars(budget)} -> {MoneyMath.Dollars(match.DepartmentBudget)}, locked={weapons.IsLocked}");
+            while (weapons.IsLocked) yield return null;
+            Log($"unlocked after {Time.time - lockedAt:0.0} s");
+
+            // 3. Now it has a gun out and heat: shooting it is fair.
+            float deadline = Time.time + 12f;
+            while (robber.Heat.Level == 0 && Time.time < deadline) yield return null;
+            budget = match.DepartmentBudget;
+            yield return ShootAt(robber, 0);
+            yield return new WaitForSeconds(0.5f);
+            weapons.Equip(-1);
+            Log($"pistol hit on the robber at heat {robber.Heat.Level} (health {robber.Health.Current:0}): budget {MoneyMath.Dollars(budget)} -> {MoneyMath.Dollars(match.DepartmentBudget)}, locked={weapons.IsLocked}");
+        }
+
+        /// <summary>Draw weapon <paramref name="index"/> and fire at <paramref name="target"/> until a hit is confirmed.</summary>
+        IEnumerator ShootAt(PlayerAvatar target, int index)
+        {
+            var weapons = _me.Weapons;
+            weapons.Equip(index);
+            yield return new WaitForSeconds(0.3f);
+            int before = weapons.HitsConfirmed;
+            float deadline = Time.time + 4f;
+            while (weapons.HitsConfirmed == before && !weapons.IsLocked && Time.time < deadline)
+            {
+                weapons.TryFire(target.transform.position + Vector3.up * 1.0f, true);
+                yield return null;
+            }
+            deadline = Time.time + 1f;
+            while (weapons.HitsConfirmed == before && Time.time < deadline) yield return null;
+            Log($"{weapons.Catalog.weapons[index].displayName}: hits confirmed {weapons.HitsConfirmed - before}");
         }
 
         IEnumerator MoveCar(Vehicle car, Vector3 position, Quaternion rotation)

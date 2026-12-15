@@ -66,6 +66,8 @@ namespace StealAndRun.Player
         public static event Action<PlayerHealth, ulong> Shot;
         /// <summary>Server: (driver client id) ran into this player hard enough to hurt or knock them down.</summary>
         public static event Action<PlayerHealth, ulong> RunOver;
+        /// <summary>Server: (attacker client id) stunned this player without hurting them (the taser).</summary>
+        public static event Action<PlayerHealth, ulong> Stunned;
         public PlayerAvatar Avatar => avatar;
 
         double ServerNow => NetworkManager.ServerTime.Time;
@@ -221,10 +223,11 @@ namespace StealAndRun.Player
         }
 
         /// <summary>Server: knocked out of action for a while without damage (taser, GDD §8.1).</summary>
-        public void ServerStun(float seconds)
+        public void ServerStun(float seconds, ulong attackerClientId = NoOne)
         {
             if (!IsServer || seconds <= 0f || _downed.Value || _busted.Value || avatar.CurrentVehicle != null) return;
             _stunnedUntil.Value = System.Math.Max(_stunnedUntil.Value, ServerNow + seconds);
+            if (attackerClientId != NoOne) Stunned?.Invoke(this, attackerClientId);
         }
 
         /// <summary>Server: whole again, at the spawn point the match gives this player.</summary>

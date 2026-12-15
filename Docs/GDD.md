@@ -191,6 +191,10 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
   - "Looking at" means the same line of sight as being Spotted (a cop who is up, within 60 m, nothing solid between); which way the cop faces does not matter. The second must be unbroken. Exposed this way, or by a search, the robber is also Spotted.
   - A trunk search needs a cop on foot at the back of the car, the car going slower than **5 km/h**, and the match being played; one cop at a time per car. It takes nothing out; the cop learns how many bags are inside. Bags in an empty car give nobody heat.
 - **Rules of engagement:** damaging a civilian or a clean player costs the department $500 and locks the cop's weapons for 5 s. Cops must be sure before they shoot.
+  - A clean player is a robber at heat 0. A cop's bullet, taser dart or car counts. The taser does no damage, but it still counts as a shot at someone. Hitting another cop does not count.
+  - One fine per lock: all the pellets of one shotgun blast, or a second hit while the weapons are already locked, cost $500 once.
+  - Locked weapons are put away and none can be drawn, the taser included. The cop's HUD shows "WEAPONS LOCKED" with the seconds left.
+  - Only while the match is being played. The fine may take the budget below $0; the HUD shows a debt as "-$500".
 - **Arrest pay:** `$500 + $300 × heat` to the budget. Recovered bag: 25 % of its value. Paid only for a cuff during play (a robber whose downed timer runs out pays nothing). The budget starts each match at $0.
 - **Downed cops** are revived by a teammate (4 s) or respawn at the Station after 10 s. No other penalty; whoever downed them gains heat.
 - **Tools:** taser, pistol, siren (AI traffic pulls over; civilians clear the way), spike strip (2 charges, shreds tires), radio ping (mark a spot for the team), request roadblock (AI blocks one bridge or avenue for 45 s, 90 s cooldown).

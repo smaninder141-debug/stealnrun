@@ -64,6 +64,16 @@ namespace StealAndRun.Tests
         }
 
         [Test]
+        public void A_budget_in_debt_reads_minus_dollars()
+        {
+            Assert.AreEqual("$0", MoneyMath.Dollars(0));
+            Assert.AreEqual("$500", MoneyMath.Dollars(500));
+            Assert.AreEqual("$1,200", MoneyMath.Dollars(1200));
+            Assert.AreEqual("-$500", MoneyMath.Dollars(-500));
+            Assert.AreEqual("-$1,000", MoneyMath.Dollars(-1000));
+        }
+
+        [Test]
         public void Demand_drops_8_points_a_sale_to_60_percent_and_recovers_2_points_every_10_s()
         {
             float d = 1f;

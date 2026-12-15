@@ -175,6 +175,12 @@ namespace StealAndRun
             public float robberRespawnSeconds = 15f;
             [Tooltip("A downed cop who is not revived is back at the Station after this long.")]
             public float copDownedSeconds = 10f;
+
+            [Header("Rules of engagement - GDD 5")]
+            [Tooltip("Taken from the department budget when a cop hurts a clean player. The budget may go below $0.")]
+            public int roeFine = 500;
+            [Tooltip("How long that cop cannot use any weapon.")]
+            public float roeWeaponLockSeconds = 5f;
         }
 
         [Serializable]

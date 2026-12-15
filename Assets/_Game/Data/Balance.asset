@@ -89,6 +89,8 @@ MonoBehaviour:
     cuffRange: 2.2
     robberRespawnSeconds: 15
     copDownedSeconds: 10
+    roeFine: 500
+    roeWeaponLockSeconds: 5
   loot:
     pickupRange: 2
     groundSeconds: 90

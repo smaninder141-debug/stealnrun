@@ -27,6 +27,9 @@ namespace StealAndRun.Match
 
         // ------------------------------------------------------------ department budget
 
+        /// <summary>A sum for the HUD: "$1,200", or "-$500" for a budget in debt.</summary>
+        public static string Dollars(int amount) => amount < 0 ? $"-${-(long)amount:N0}" : $"${amount:N0}";
+
         /// <summary>Arrest pay to the department: base plus per-heat amount times the robber's heat (GDD §5).</summary>
         public static int ArrestPay(int heat, int basePay, int perHeat) => basePay + Mathf.Max(0, heat) * perHeat;
 

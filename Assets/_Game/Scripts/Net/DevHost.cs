@@ -15,6 +15,8 @@ namespace StealAndRun.Net
     ///   cop     take the cops, then just stand at the Station
     ///   robber  take the robbers; once a cop comes close, stay clean for a while, then take a gun out; then put a
     ///           bag in the sedan's trunk, get in, and wait to be searched (the bot's "search" mode)
+    ///   target  take the robbers and stand still, clean, while the cop's weapons are locked twice for hurting
+    ///           this robber; then take a gun out, so the cop may shoot (the bot's "roe" mode)
     /// </summary>
     public sealed class DevHost : MonoBehaviour
     {
@@ -39,7 +41,7 @@ namespace StealAndRun.Net
             while (PlayerAvatar.Local == null || MatchManager.Instance == null) yield return null;
             var me = PlayerAvatar.Local;
             var match = MatchManager.Instance;
-            bool robber = Mode == "robber";
+            bool robber = Mode == "robber" || Mode == "target";
             me.Match.RequestTeamRpc(robber ? Team.Robbers : Team.Cops);
             yield return new WaitForSeconds(0.5f);
             me.Match.RequestReadyRpc(true);
@@ -51,7 +53,33 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(1f);
             match.ServerSkipPhase();
             Debug.Log($"[Host] started the match and skipped Prep: phase={match.Phase} me={me.Match.Team}");
-            if (robber) yield return RobberSide(me);
+            if (Mode == "robber") yield return RobberSide(me);
+            else if (Mode == "target") yield return TargetSide(me);
+        }
+
+        static IEnumerator TargetSide(PlayerAvatar me)
+        {
+            PlayerAvatar cop = null;
+            while (cop == null)
+            {
+                foreach (var avatar in PlayerAvatar.All) if (avatar != me) cop = avatar;
+                yield return null;
+            }
+            var match = MatchManager.Instance;
+            for (int lockNumber = 1; lockNumber <= 2; lockNumber++)
+            {
+                while (!cop.Weapons.IsLocked) yield return null;
+                Debug.Log($"[Host] the cop's weapons are locked ({lockNumber}): my heat={me.Heat.Level} health={me.Health.Current:0}, budget {MoneyMath.Dollars(match.DepartmentBudget)}");
+                while (cop.Weapons.IsLocked) yield return null;
+            }
+
+            me.Weapons.Equip(0);
+            float start = Time.time;
+            while (me.Heat.Level == 0 && Time.time - start < 6f) yield return null;
+            Debug.Log($"[Host] gun out in front of the cop: heat {me.Heat.Level} after {Time.time - start:0.0} s");
+            yield return new WaitForSeconds(8f);
+            me.Weapons.Equip(-1);
+            Debug.Log($"[Host] done: heat={me.Heat.Level} health={me.Health.Current:0}, budget {MoneyMath.Dollars(match.DepartmentBudget)}, cop locked={cop.Weapons.IsLocked}");
         }
 
         static IEnumerator RobberSide(PlayerAvatar me)
