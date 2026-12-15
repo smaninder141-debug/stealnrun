@@ -77,6 +77,16 @@ namespace StealAndRun.Player
                     : $"Hold E — {(cuff ? "cuff" : "revive")} {held.Avatar.PlayerName.Value}";
                 GUI.Label(new Rect(0, h * 0.62f, w, 30), text, _small);
             }
+            else if (avatar.Carry.Candidate != null)
+            {
+                var bag = avatar.Carry.Candidate;
+                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — pick up the {bag.Category} bag (${bag.Value:N0})", _small);
+            }
+            else if (avatar.Carry.IsCarrying)
+            {
+                var bag = avatar.Carry.Bag;
+                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"Carrying {bag.Category} ${bag.Value:N0} · G drop · aim + G throw", _small);
+            }
             else if (vehicleControl.Candidate != null)
                 GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — get in {vehicleControl.Candidate.Def.displayName}", _small);
 

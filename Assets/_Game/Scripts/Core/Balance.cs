@@ -138,6 +138,19 @@ namespace StealAndRun
         }
 
         [Serializable]
+        public sealed class Loot
+        {
+            [Header("Loot bags - GDD 4.2")]
+            public float pickupRange = 2f;
+            [Tooltip("A dropped bag goes back to where it came from after this long. Nobody is paid.")]
+            public float groundSeconds = 90f;
+            [Tooltip("Speed (m/s) of a thrown bag along the ground.")]
+            public float throwSpeed = 8f;
+            [Tooltip("Upward speed (m/s) given to a thrown bag.")]
+            public float throwLift = 3.5f;
+        }
+
+        [Serializable]
         public sealed class MatchRules
         {
             [Header("Flow - GDD 3.1")]
@@ -176,6 +189,7 @@ namespace StealAndRun
         public Vehicles vehicles = new Vehicles();
         public Combat combat = new Combat();
         public MatchRules match = new MatchRules();
+        public Loot loot = new Loot();
         public Network network = new Network();
     }
 }

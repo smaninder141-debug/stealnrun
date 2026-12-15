@@ -14,9 +14,9 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 ## Current status
 
 **Milestone:** M4 — built, gate not passed yet. (M3 is built too; its feel check was skipped by the user on 2026-12-15, who asked to start M4. M1 and M2 gates passed on 2026-12-15.)
-**Next task:** M5.1 (loot bags)
+**Next task:** M5.2 (trunks)
 **Needs the user:** one full match with a second player, then start it again. Open `Assets/_Game/Scenes/Dev/Sandbox`, press Play, run `Builds/DevClient/StealAndRun.exe -port 7792 -screen-fullscreen 0` for player 2. In either window press Tab for the lobby panel: pick a team, Ready, and the host presses Start. Cops: key 5 is the taser; tase or shoot a robber down, then hold E to cuff. Tab during play is the scoreboard. Say whether the flow is clear and whether tase → cuff feels fair. The M3 question is still open too: do the guns, the aim camera and time-to-down feel fair?
-**Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 27 EditMode + 25 PlayMode passing on 2026-12-15. Bot-client check on 2026-12-15 (`-bot match`): the client asked for cops and got it; Prep put it at the Station with weapons locked; in Play it tased the host (stunned, no damage), cuffed and busted it (15 s), and the host came back at the Safehouse; Results showed the cops winning and the arrest; back in the lobby everyone was un-readied. In a second match the host took the cop seat, and tased and cuffed the client the same way. A third client that tried to join during play was refused.
+**Automated checks:** `Steal and Run → Tests → Run EditMode / Run PlayMode` (results in `Temp/test-results.txt`). 27 EditMode + 30 PlayMode passing on 2026-12-15. M5.1 bot check (`-bot loot`, client as robber): picked up the cash bag, rifle refused and pistol allowed while carrying, bag rode on its back, a throw carried it 6.7 m, a pick-up from out of reach was refused, a drop left it 0.7 m away; the host saw the same positions. Bot-client check on 2026-12-15 (`-bot match`): the client asked for cops and got it; Prep put it at the Station with weapons locked; in Play it tased the host (stunned, no damage), cuffed and busted it (15 s), and the host came back at the Safehouse; Results showed the cops winning and the arrest; back in the lobby everyone was un-readied. In a second match the host took the cop seat, and tased and cuffed the client the same way. A third client that tried to join during play was refused.
 **Known gaps in M4:** the robbers cannot win until the Crew Take exists (M5.5), so every match ends with the cops winning on time. Bail, wallet loss and dropped bags on a bust also arrive in M5. Awards on the results screen need systems from later milestones. The lobby is a panel over the Sandbox (a warm-up where you can already move and shoot) until the real menu in M12.2; host options (match length, target, AI density) come then too.
 **Last playtest notes:** —
 
@@ -76,7 +76,7 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 **Gate:** a full match of "tag with guns and cars" runs start to finish and restarts without errors.
 
 ### M5 · Steal → Run → Sell
-- [ ] **M5.1** `LootBag`: carry, drop, throw, speed penalty, weapon restriction, despawn rule.
+- [x] **M5.1** `LootBag`: carry, drop, throw, speed penalty, weapon restriction, despawn rule.
 - [ ] **M5.2** `Trunk`: load, unload, capacity per `VehicleDef`.
 - [ ] **M5.3** `IInteractable` path (TECH §6.3) used by everything above; refactor earlier interactions onto it.
 - [ ] **M5.4** First target: **convenience store** with a clerk stand-in and an alarm.

@@ -106,6 +106,7 @@ namespace StealAndRun.Vehicles
             ulong clientId = rpc.Receive.SenderClientId;
             var avatar = PlayerAvatar.Find(clientId);
             if (avatar == null || avatar.CurrentVehicle != null || !avatar.Health.CanAct) return;
+            if (avatar.Carry.IsCarrying) return; // the trunk comes in the next task: drop it or load it
             if (health != null && health.IsDead) return;
 
             Vector3 closest = GetComponent<Collider>().ClosestPoint(avatar.transform.position);

@@ -111,6 +111,9 @@ Reference pace: a competent crew should reach about 110 % of the target in 15 mi
 - Loot is a **physical, networked duffel bag** with a category (Cash, Jewelry, Electronics, Valuables) and a value.
 - **On foot:** you carry one bag. Speed ×0.75, no sprint, pistols only. Throw it (short arc) into a trunk, over a fence, to a friend.
 - **In cars:** bags go in the trunk (section 7). Open-bed pickups show their bags to everyone.
+- Pick up with Interact within 2 m. G drops it at your feet; aim + G throws it (about 7 m on flat ground). A thrown bag never passes through walls.
+- Going down or being busted drops the bag. Cops cannot carry bags; they recover them (below).
+- Until trunks exist (milestone M5.2) you cannot get into a car while carrying a bag.
 - A dropped bag stays in the world for 90 s, then returns to its source (no payout for anyone).
 - **Cops recover** a bag by holding Interact on it for 2 s: it is removed and the department earns 25 % of its value.
 

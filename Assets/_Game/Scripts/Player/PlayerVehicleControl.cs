@@ -25,7 +25,8 @@ namespace StealAndRun.Player
             if (vehicle == null)
             {
                 // Reviving or cuffing someone comes before getting into a car.
-                bool free = avatar.Health.CanAct && avatar.Health.HoldCandidate == null;
+                bool free = avatar.Health.CanAct && avatar.Health.HoldCandidate == null && avatar.Carry.Candidate == null
+                            && !avatar.Carry.IsCarrying;
                 Candidate = free ? FindCandidate() : null;
                 if (Candidate != null && input.InteractPressed) Candidate.RequestEnterRpc();
                 return;

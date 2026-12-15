@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using StealAndRun.Loot;
 using StealAndRun.Match;
 using StealAndRun.Player;
 using StealAndRun.Vehicles;
@@ -39,6 +40,7 @@ namespace StealAndRun.Net
             {
                 case "fight": yield return Fight(); break;
                 case "match": yield return PlayMatch(); break;
+                case "loot": yield return Loot(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -135,6 +137,57 @@ namespace StealAndRun.Net
                 }
                 yield return null;
             }
+        }
+
+        IEnumerator Loot()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(1f);
+            Log($"team={mine.Team} bags in the world={LootBag.All.Count}");
+
+            LootBag bag = null;
+            foreach (var b in LootBag.All) if (b.Category == LootCategory.Cash) bag = b;
+            _me.TeleportTo(bag.transform.position + new Vector3(0f, 0.1f, -1.2f), Quaternion.identity);
+            yield return new WaitForSeconds(2.5f);
+            var carry = _me.Carry;
+            Log($"candidate={(carry.Candidate == bag)} carrying={carry.IsCarrying}");
+            carry.PickUp(bag);
+            float deadline = Time.time + 3f;
+            while (!carry.IsCarrying && Time.time < deadline) yield return null;
+            Log($"picked up: carrying={carry.IsCarrying} carrier={bag.Carrier} value={bag.Value} category={bag.Category}");
+
+            var weapons = _me.Weapons;
+            weapons.Equip(3);
+            yield return new WaitForSeconds(0.3f);
+            Log($"rifle with a bag allowed={weapons.EquippedIndex == 3}");
+            weapons.Equip(0);
+            yield return new WaitForSeconds(0.3f);
+            Log($"pistol with a bag allowed={weapons.EquippedIndex == 0}");
+            weapons.Equip(-1);
+
+            // Walk a few metres so the host can watch the bag follow.
+            Vector3 start = _me.transform.position;
+            yield return new WaitForSeconds(3f);
+            Log($"bag follows the carrier: distance={Vector3.Distance(bag.transform.position, _me.transform.position):0.0} m");
+
+            Vector3 from = _me.transform.position;
+            carry.LetGo(true);
+            yield return new WaitForSeconds(2.5f);
+            Log($"thrown: carrying={carry.IsCarrying} bag moved {Vector3.Distance(from, bag.transform.position):0.0} m, at {bag.transform.position}");
+
+            carry.PickUp(bag);
+            yield return new WaitForSeconds(2f);
+            Log($"picked up again from far away: carrying={carry.IsCarrying}");
+            _me.TeleportTo(bag.transform.position + new Vector3(0f, 0.1f, -1.0f), Quaternion.identity);
+            yield return new WaitForSeconds(2.5f);
+            carry.PickUp(bag);
+            yield return new WaitForSeconds(1f);
+            carry.LetGo(false);
+            yield return new WaitForSeconds(1.5f);
+            Log($"dropped: carrying={carry.IsCarrying}, bag {Vector3.Distance(_me.transform.position, bag.transform.position):0.0} m from me");
+            yield return new WaitForSeconds(15f);
         }
 
         IEnumerator PlayMatch()

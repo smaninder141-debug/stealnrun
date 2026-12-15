@@ -210,6 +210,7 @@ namespace StealAndRun.Player
         public void ServerBust(float seconds)
         {
             if (!IsServer) return;
+            avatar.Carry.ServerDrop(Vector3.zero); // GDD §4.5: bags dropped
             _downed.Value = false;
             _helper.Value = NoOne;
             _stunnedUntil.Value = 0;

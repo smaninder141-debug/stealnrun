@@ -27,6 +27,7 @@ namespace StealAndRun.EditorTools
         const string PlayerPrefabPath = Root + "/Prefabs/Player/Player.prefab";
         const string NetworkPrefabPath = Root + "/Prefabs/Network/NetworkManager.prefab";
         const string MatchPrefabPath = Root + "/Prefabs/Network/Match.prefab";
+        const string BagPrefabPath = Root + "/Prefabs/Loot/LootBag.prefab";
         const string SandboxPath = Root + "/Scenes/Dev/Sandbox.unity";
         const string BootPath = Root + "/Scenes/Boot.unity";
         internal const string DefaultPrefabListPath = "Assets/DefaultNetworkPrefabs.asset";
@@ -40,6 +41,7 @@ namespace StealAndRun.EditorTools
             VehicleSetup.BuildPrefabs();
             BuildPlayerPrefab();
             BuildMatchPrefab();
+            BuildLootBagPrefab();
             BuildNetworkPrefab();
             BuildSandboxScene();
             BuildBootScene();
@@ -64,6 +66,8 @@ namespace StealAndRun.EditorTools
                 Physics.IgnoreLayerCollision(Layers.Trigger, i,
                     !(i == Layers.Player || i == Layers.Vehicle || i == Layers.AI || i == Layers.Loot));
 
+            // Loot bags never block people; they still land on the ground, walls and cars.
+            Physics.IgnoreLayerCollision(Layers.Loot, Layers.Player, true);
             // Hitboxes exist for bullet raycasts only; they never touch anything.
             for (int i = 0; i < 32; i++) Physics.IgnoreLayerCollision(Layers.Hitbox, i, true);
         }
@@ -155,6 +159,7 @@ namespace StealAndRun.EditorTools
             var health = root.AddComponent<PlayerHealth>();
             var weapons = root.AddComponent<StealAndRun.Combat.WeaponHandler>();
             var matchPlayer = root.AddComponent<MatchPlayer>();
+            var carry = root.AddComponent<PlayerCarry>();
 
             // Greybox gun in the right hand; sized and tinted per weapon at run time.
             var gun = Primitive(PrimitiveType.Cube, "Gun", visual, Mat("Grey_Gun", new Color(0.7f, 0.7f, 0.72f), 0.4f), false);
@@ -197,6 +202,11 @@ namespace StealAndRun.EditorTools
             Set(avatar, "weapons", weapons);
             Set(avatar, "hitbox", hitbox);
             Set(avatar, "match", matchPlayer);
+            Set(avatar, "carry", carry);
+            Set(carry, "balance", balance);
+            Set(carry, "avatar", avatar);
+            Set(carry, "motor", motor);
+            Set(carry, "input", input);
             Set(avatar, "bodyRenderer", body.GetComponent<Renderer>());
             Set(matchPlayer, "avatar", avatar);
             Set(health, "balance", balance);
@@ -225,6 +235,46 @@ namespace StealAndRun.EditorTools
             EnsureFolder(Path.GetDirectoryName(PlayerPrefabPath));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        /// <summary>A duffel bag (GDD §4.2): a box with physics, owned by the server.</summary>
+        [MenuItem("Steal and Run/Setup/Loot Bag Prefab", priority = 43)]
+        public static GameObject BuildLootBagPrefab()
+        {
+            var root = new GameObject("LootBag") { layer = Layers.Loot };
+            var visual = Primitive(PrimitiveType.Cube, "Bag", root.transform, Mat("Grey_Bag", Color.white), false);
+            visual.transform.localScale = new Vector3(0.5f, 0.32f, 0.7f);
+            visual.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+            visual.layer = Layers.Loot;
+
+            var box = root.AddComponent<BoxCollider>();
+            box.size = new Vector3(0.5f, 0.32f, 0.7f);
+            box.center = new Vector3(0f, 0.16f, 0f);
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 8f;
+            rb.linearDamping = 0.2f;
+            rb.angularDamping = 1.5f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+
+            root.AddComponent<NetworkObject>();
+            var nt = root.AddComponent<NetworkTransform>();
+            nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+            nt.Interpolate = true;
+            var nrb = root.AddComponent<NetworkRigidbody>();
+            var bag = root.AddComponent<StealAndRun.Loot.LootBag>();
+            Set(bag, "balance", CreateBalance());
+            Set(bag, "networkBody", nrb);
+            Set(bag, "networkTransform", nt);
+            Set(bag, "body", rb);
+            Set(bag, "bodyRenderer", visual.GetComponent<Renderer>());
+
+            EnsureFolder(Path.GetDirectoryName(BagPrefabPath));
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, BagPrefabPath);
+            Object.DestroyImmediate(root);
+            RegisterNetworkPrefab(prefab);
             return prefab;
         }
 
@@ -412,6 +462,9 @@ namespace StealAndRun.EditorTools
             // Parked cars beside the spawn ring
             VehicleSetup.AddSandboxVehicles();
 
+            // Practice loot: four bags between the Safehouse and the middle of the block.
+            AddSandboxLoot(world);
+
             // Dev bootstrap
             var dev = new GameObject("DevAutoHost");
             Set(dev.AddComponent<DevAutoHost>(), "networkPrefab", networkPrefab);
@@ -481,6 +534,36 @@ namespace StealAndRun.EditorTools
         }
 
         // ------------------------------------------------------------------ helpers
+
+        static void AddSandboxLoot(Transform world)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BagPrefabPath);
+            if (prefab == null) prefab = BuildLootBagPrefab();
+            var root = new GameObject("LootSpawner");
+            var spawner = root.AddComponent<StealAndRun.Loot.LootSpawner>();
+            (StealAndRun.Loot.LootCategory category, int value)[] bags =
+            {
+                (StealAndRun.Loot.LootCategory.Cash, 1200),
+                (StealAndRun.Loot.LootCategory.Jewelry, 3500),
+                (StealAndRun.Loot.LootCategory.Electronics, 800),
+                (StealAndRun.Loot.LootCategory.Valuables, 2200),
+            };
+            var so = new SerializedObject(spawner);
+            so.FindProperty("bagPrefab").objectReferenceValue = prefab;
+            var entries = so.FindProperty("entries");
+            entries.arraySize = bags.Length;
+            for (int i = 0; i < bags.Length; i++)
+            {
+                var point = new GameObject("Loot_" + bags[i].category).transform;
+                point.SetParent(root.transform, false);
+                point.position = new Vector3(-28f + i * 2.5f, 0.3f, -12f);
+                var entry = entries.GetArrayElementAtIndex(i);
+                entry.FindPropertyRelative("point").objectReferenceValue = point;
+                entry.FindPropertyRelative("category").enumValueIndex = (int)bags[i].category;
+                entry.FindPropertyRelative("value").intValue = bags[i].value;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
 
         /// <summary>A row of spawn points on a coloured pad, all facing the same way.</summary>
         static Transform[] TeamBase(string name, Transform spawnRoot, Transform world, Vector3 centre, float yaw, int count, Material pad)

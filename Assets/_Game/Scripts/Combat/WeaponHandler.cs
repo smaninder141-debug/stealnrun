@@ -166,6 +166,8 @@ namespace StealAndRun.Combat
             if (def != null && (health.IsDowned || health.IsBusted)) { Equip(-1); def = null; }
             // A team change can take a weapon away (the taser belongs to cops).
             if (def != null && !Owns(EquippedIndex)) { Equip(-1); def = null; }
+            // Carrying a bag: pistols only (GDD §4.2).
+            if (def != null && !def.usableWithBag && avatar.Carry.IsCarrying) { Equip(-1); def = null; }
 
             if (input.enabled && canAct && !driving)
             {
@@ -197,6 +199,7 @@ namespace StealAndRun.Combat
             {
                 var def = catalog.Get(index);
                 if (def == null || !Owns(index) || !health.CanAct) return;
+                if (!def.usableWithBag && avatar.Carry.IsCarrying) return;
                 if (avatar.CurrentVehicle != null && (avatar.SeatIndex == 0 || !def.usableFromVehicle)) return;
             }
             byte value = index < 0 ? Holstered : (byte)index;
@@ -251,6 +254,7 @@ namespace StealAndRun.Combat
             if (!IsOwner || index < 0 || !health.CanAct || avatar.SeatIndex == 0) return false;
             if (!MatchManager.CombatAllowedNow) return false;
             var def = catalog.weapons[index];
+            if (!def.usableWithBag && avatar.Carry.IsCarrying) return false;
             if (avatar.CurrentVehicle != null && !def.usableFromVehicle) return false;
 
             double now = Time.timeAsDouble;
@@ -398,6 +402,7 @@ namespace StealAndRun.Combat
             if (def == null || !Owns(weapon) || pellets == null || pellets.Length == 0 || pellets.Length > def.pellets) return false;
             if (!health.CanAct || avatar.SeatIndex == 0) return false;
             if (!MatchManager.CombatAllowedNow) return false;
+            if (!def.usableWithBag && avatar.Carry.IsCarrying) return false;
             if (avatar.CurrentVehicle != null && !def.usableFromVehicle) return false;
 
             ServerFinishReload();

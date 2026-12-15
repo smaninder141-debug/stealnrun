@@ -1,4 +1,5 @@
 using System;
+using StealAndRun.Loot;
 using StealAndRun.Player;
 using StealAndRun.Vehicles;
 using Unity.Netcode;
@@ -143,6 +144,7 @@ namespace StealAndRun.Match
         void ServerResetWorld()
         {
             if (VehicleSpawner.Instance != null) VehicleSpawner.Instance.ServerRespawnAll();
+            if (LootSpawner.Instance != null) LootSpawner.Instance.ServerRespawnAll();
             foreach (var player in MatchPlayer.All)
             {
                 player.Avatar.Health.ServerRespawn();

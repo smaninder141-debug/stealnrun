@@ -130,7 +130,7 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - A game-view screenshot in play mode: `ScreenCapture.CaptureScreenshot("Temp/game.png")`, then read the file.
 - A headless second player: `Steal and Run → Build → Dev Client (Sandbox)`, then run `Builds/DevClient/StealAndRun.exe -batchmode -nographics -logFile <path>` while the editor is hosting the Sandbox.
 
-- The dev client takes `-bot [drive|fight|match|passenger|runover|idle]` (a scripted second player, see `DevBot.cs`; its log lines start with `[Bot]`) and `-port N`.
+- The dev client takes `-bot [drive|fight|loot|match|passenger|runover|idle]` (a scripted second player, see `DevBot.cs`; its log lines start with `[Bot]`) and `-port N`.
 - If the editor keeps UDP 7777 bound after a failed session (`netstat -ano -p UDP | grep 7777` shows Unity.exe while not playing), hosting fails with "Server failed to bind". Restart the editor, or set `PlayerPrefs` key `dev.port` in the editor and pass the same `-port` to the client. **`dev.port` is currently 7792 on this machine (7777 and 7791 are stuck until the editor restarts); delete the key after the next editor restart.**
 - A player build cannot start while play mode is still closing: check `EditorApplication.isPlayingOrWillChangePlaymode` first. Confirm a build is fresh by the timestamp of `Temp/build-result.txt`.
 - A client that teleports must wait for the server to receive its new position before a range-checked request (entering a car) will pass.
@@ -150,8 +150,28 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - **`TeamMath` is the pure part** (split table, wishes, start rule, phase order); `TeamManager` applies it to the players; `MatchManager` owns phase, clock and winner and is the only thing that calls a bust (`ServerPlayerOut`). `PlayerHealth` reports "cuffed" or "nobody came" to it and never decides the consequence itself.
 - **Holding Interact on a player is one request** (`PlayerHealth.RequestHoldRpc`); the server works out from the two teams whether it is a revive or a cuffing (`HoldFor`), and the same function drives the prompt on the client.
 - `MatchManager.ServerSkipPhase()` ends the current phase now (tests, bot checks).
+- **Loot bags are server-owned physics objects** (`LootBag`, server-authoritative `NetworkTransform` + `NetworkRigidbody`). While carried they are kinematic and every machine places them on the carrier's back in `LateUpdate`. Teleporting one must move its `Rigidbody` as well, or interpolation puts it straight back.
+- `LootSpawner` places the Sandbox practice bags and resets them with the match; robbery targets take over in M5.4.
 - A host that enters two phases in one frame shows clients only the last one: never rely on a client seeing every phase.
 - A server RPC called on the host runs at once, inside the call.
+
+## 8b. Two people, two computers
+
+The GitHub repository is the meeting point: <https://github.com/smaninder141-debug/stealnrun>. Each person works in their own Claude session on their own machine.
+
+**Setting up a machine (once)**
+1. Install Git, Unity Hub and **Unity 6000.4.8f1** (exactly this version) with Windows Build Support.
+2. Clone: `git clone https://github.com/smaninder141-debug/stealnrun.git` and open the folder in Unity Hub. The first open rebuilds `Library/` and takes several minutes. Packages, including the Unity AI assistant that provides the MCP bridge, come from `Packages/manifest.json`.
+3. Claude Code: open the clone as the project folder and connect the Unity MCP (`unity-mcp`, the relay at `%USERPROFILE%/.unity/relay/relay_win.exe --mcp`, which the Unity AI assistant installs). `CLAUDE.md` and the docs come with the repository; Claude's memory does not, so everything that matters goes in these documents.
+4. Push access: the repository owner adds the second person under GitHub → Settings → Collaborators.
+
+**Working side by side**
+- **`main` always works.** Each roadmap task is done on its own branch (`m5-2-trunk`), then merged into `main` when its tests pass. Pull `main` before starting anything.
+- **Split by roadmap task, never inside one.** Before starting, claim the task: write your name next to it in `ROADMAP.md` and push that one-line change. Whoever pushes the claim first has it.
+- **`Current status` in `ROADMAP.md` is the hand-over note** between people and sessions. Update it at the end of every task.
+- **Generated files** (`.unity`, `.prefab`, most `.asset`) are rebuilt by `Steal and Run → Setup → Run All`. On a merge conflict in one of them, take either side, run Run All, and commit the result. Never hand-merge them.
+- **Tuned numbers** live in `Data/Balance.asset` and the `Data/*/` defs; only one person tunes at a time, and the GDD table changes in the same commit.
+- **Playtesting together across the internet** needs the online milestone (M12, Relay join codes). Until then, two machines can only play together on the same network: both open `Scenes/Boot` and press Play (the Sandbox would host by itself); one presses Host, the other types the host's local IP address and presses Join. Both must use the same port (7777 unless a `dev.port` override is set) and the host must allow Unity through the Windows firewall.
 
 ## 9. Performance targets
 

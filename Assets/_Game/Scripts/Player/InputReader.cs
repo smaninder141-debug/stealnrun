@@ -17,7 +17,7 @@ namespace StealAndRun.Player
         InputAction _attack, _aim, _reload, _vehicleAttack, _vehicleReload;
         readonly InputAction[] _slots = new InputAction[5], _vehicleSlots = new InputAction[5];
         InputAction _next, _previous, _holster, _vehicleNext, _vehiclePrevious, _vehicleHolster;
-        InputAction _scoreboard, _vehicleScoreboard;
+        InputAction _scoreboard, _vehicleScoreboard, _drop;
 
         public bool InVehicle { get; private set; }
 
@@ -29,6 +29,8 @@ namespace StealAndRun.Player
         public bool InteractPressed => _interact.WasPressedThisFrame();
         public bool InteractHeld => !InVehicle && _interact.IsPressed();
         public bool AimHeld => !InVehicle && _aim.IsPressed();
+        /// <summary>Drop the carried bag; with Aim held it is thrown.</summary>
+        public bool DropPressed => !InVehicle && _drop.WasPressedThisFrame();
 
         // ---- vehicle ----
         /// <summary>x = steer (-1 left .. 1 right), y = throttle (-1 reverse/brake .. 1 forward).</summary>
@@ -95,6 +97,7 @@ namespace StealAndRun.Player
             _vehicleNext = _vehicle.FindAction("Next", true);
             _vehiclePrevious = _vehicle.FindAction("Previous", true);
             _vehicleHolster = _vehicle.FindAction("Holster", true);
+            _drop = _onFoot.FindAction("ThrowBag", true);
             _scoreboard = _onFoot.FindAction("Scoreboard", true);
             _vehicleScoreboard = _vehicle.FindAction("Scoreboard", true);
             for (int i = 0; i < _slots.Length; i++)
