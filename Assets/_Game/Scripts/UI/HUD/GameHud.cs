@@ -194,8 +194,11 @@ namespace StealAndRun.UI
             if (cop)
             {
                 SetMarksVisible(false);
-                _heatState.text = "";
-                _money.text = $"DEPARTMENT  ${match.DepartmentBudget:N0}";
+                var weapons = me.Weapons;
+                bool locked = weapons != null && weapons.IsLocked;
+                _heatState.text = locked ? $"WEAPONS LOCKED {Mathf.CeilToInt(weapons.LockedSecondsLeft)} s · hit a clean target" : "";
+                _heatState.color = HeatRed;
+                _money.text = $"DEPARTMENT  {MoneyMath.Dollars(match.DepartmentBudget)}";
                 _money.color = TeamColors.Of(Team.Cops);
                 return;
             }

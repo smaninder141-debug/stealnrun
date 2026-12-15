@@ -8,6 +8,13 @@ namespace StealAndRun.Match
     public static class TeamMath
     {
         /// <summary>
+        /// GDD §5: to a cop, a robber with no heat passes for a civilian. Cops see no team colour on them, and
+        /// hurting one breaks the rules of engagement.
+        /// </summary>
+        public static bool LooksClean(Team viewer, Team team, int heat) =>
+            viewer == Team.Cops && team == Team.Robbers && heat <= 0;
+
+        /// <summary>
         /// How many of <paramref name="players"/> are cops. <paramref name="copsByPlayerCount"/> is the
         /// GDD table, indexed by the number of players; counts past its end use the last entry.
         /// </summary>

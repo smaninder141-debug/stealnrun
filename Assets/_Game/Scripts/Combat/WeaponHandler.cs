@@ -33,6 +33,8 @@ namespace StealAndRun.Combat
         readonly NetworkVariable<byte> _equipped = new NetworkVariable<byte>(
             Holstered, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<uint> _ownedMask = new NetworkVariable<uint>(0);
+        /// <summary>Server time until which no weapon can be used (GDD §5: rules of engagement).</summary>
+        readonly NetworkVariable<double> _lockedUntil = new NetworkVariable<double>(0);
 
         // Owner's prediction.
         int[] _ammo;
@@ -55,6 +57,9 @@ namespace StealAndRun.Combat
         public int Ammo => EquippedIndex >= 0 ? _ammo[EquippedIndex] : 0;
         public bool IsReloading => _reloadingWeapon >= 0;
         public bool IsAiming { get; private set; }
+        /// <summary>Weapons locked after breaking the rules of engagement: holstered, and none can be drawn.</summary>
+        public bool IsLocked => IsSpawned && NetworkManager.ServerTime.Time < _lockedUntil.Value;
+        public float LockedSecondsLeft => IsLocked ? (float)(_lockedUntil.Value - NetworkManager.ServerTime.Time) : 0f;
         /// <summary>Spread of the next shot in degrees, for the crosshair.</summary>
         public float CurrentSpread => Equipped == null ? 0f : IsAiming ? Equipped.aimSpread : Equipped.hipSpread;
         /// <summary>Owner: Time.time of the last confirmed hit, and whether it was a headshot / a down.</summary>
@@ -104,6 +109,13 @@ namespace StealAndRun.Combat
         /// Server: what this player carries. Each team gets its free gear (pistol; taser for cops).
         /// Until the gun shop exists (milestone 9) the development switch hands out the paid guns too.
         /// </summary>
+        /// <summary>Server: no weapon for <paramref name="seconds"/> (GDD §5: rules of engagement).</summary>
+        public void ServerLock(float seconds)
+        {
+            if (!IsServer || seconds <= 0f) return;
+            _lockedUntil.Value = System.Math.Max(_lockedUntil.Value, NetworkManager.ServerTime.Time + seconds);
+        }
+
         void ServerGiveLoadout(Team team)
         {
             uint mask = 0;
@@ -169,6 +181,8 @@ namespace StealAndRun.Combat
             if (def != null && !Owns(EquippedIndex)) { Equip(-1); def = null; }
             // Carrying a bag: pistols only (GDD §4.2).
             if (def != null && !def.usableWithBag && avatar.Carry.IsCarrying) { Equip(-1); def = null; }
+            // Rules of engagement broken: weapons away until the lock ends (GDD §5).
+            if (def != null && IsLocked) { Equip(-1); def = null; }
 
             if (input.enabled && canAct && !driving)
             {
@@ -199,7 +213,7 @@ namespace StealAndRun.Combat
             if (index >= 0)
             {
                 var def = catalog.Get(index);
-                if (def == null || !Owns(index) || !health.CanAct) return;
+                if (def == null || !Owns(index) || !health.CanAct || IsLocked) return;
                 if (!def.usableWithBag && avatar.Carry.IsCarrying) return;
                 if (avatar.CurrentVehicle != null && (avatar.SeatIndex == 0 || !def.usableFromVehicle)) return;
             }
@@ -252,7 +266,7 @@ namespace StealAndRun.Combat
         public bool TryFire(Vector3 aimPoint, bool aiming)
         {
             int index = EquippedIndex;
-            if (!IsOwner || index < 0 || !health.CanAct || avatar.SeatIndex == 0) return false;
+            if (!IsOwner || index < 0 || !health.CanAct || avatar.SeatIndex == 0 || IsLocked) return false;
             if (!MatchManager.CombatAllowedNow) return false;
             var def = catalog.weapons[index];
             if (!def.usableWithBag && avatar.Carry.IsCarrying) return false;
@@ -385,7 +399,7 @@ namespace StealAndRun.Combat
                 if (reach > 0f && Physics.Raycast(origin, toTarget.normalized, reach, CoverMask, QueryTriggerInteraction.Ignore)) continue;
 
                 bool downed = target.TakeHit(def.DamageAt(distance), OwnerClientId, pellets[i].HitSpacePoint, out bool critical);
-                if (def.stunSeconds > 0f && target is PlayerHealth struck) struck.ServerStun(def.stunSeconds);
+                if (def.stunSeconds > 0f && target is PlayerHealth struck) struck.ServerStun(def.stunSeconds, OwnerClientId);
                 anyHit = true;
                 anyCritical |= critical;
                 anyDowned |= downed;
@@ -401,7 +415,7 @@ namespace StealAndRun.Combat
             var c = balance.combat;
             def = catalog.Get(weapon);
             if (def == null || !Owns(weapon) || pellets == null || pellets.Length == 0 || pellets.Length > def.pellets) return false;
-            if (!health.CanAct || avatar.SeatIndex == 0) return false;
+            if (!health.CanAct || avatar.SeatIndex == 0 || IsLocked) return false;
             if (!MatchManager.CombatAllowedNow) return false;
             if (!def.usableWithBag && avatar.Carry.IsCarrying) return false;
             if (avatar.CurrentVehicle != null && !def.usableFromVehicle) return false;

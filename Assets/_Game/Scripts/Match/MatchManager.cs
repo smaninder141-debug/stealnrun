@@ -67,6 +67,8 @@ namespace StealAndRun.Match
             if (!IsServer) return;
             MatchPlayer.RosterChanged += OnRosterChanged;
             PlayerHealth.WentDown += OnWentDown;
+            PlayerHealth.Damaged += OnDamaged;
+            PlayerHealth.Stunned += OnHarmed;
             _rosterDirty = true;
         }
 
@@ -75,6 +77,8 @@ namespace StealAndRun.Match
             _phase.OnValueChanged -= OnPhaseChanged;
             MatchPlayer.RosterChanged -= OnRosterChanged;
             PlayerHealth.WentDown -= OnWentDown;
+            PlayerHealth.Damaged -= OnDamaged;
+            PlayerHealth.Stunned -= OnHarmed;
             if (Instance == this) Instance = null;
         }
 
@@ -263,6 +267,30 @@ namespace StealAndRun.Match
             victim.ServerBust(balance.match.robberRespawnSeconds);
             Debug.Log($"[Match] {player.Avatar.PlayerName.Value} busted" + (cop != null ? $" by {cop.Avatar.PlayerName.Value}" : " (time ran out)"));
             Busted?.Invoke(player, cop);
+        }
+
+        // ------------------------------------------------------------ rules of engagement (GDD §5)
+
+        void OnDamaged(PlayerHealth victim, ulong attackerClientId, float damage) => OnHarmed(victim, attackerClientId);
+
+        /// <summary>
+        /// Server: a cop who hurts someone who looks clean - a bullet, a taser dart or a car - costs the department
+        /// the fine and has their weapons locked. One fine per lock: the pellets of one shotgun blast, or a second
+        /// hit while locked, are not fined again.
+        /// </summary>
+        void OnHarmed(PlayerHealth victim, ulong attackerClientId)
+        {
+            if (Phase != MatchPhase.Play || attackerClientId == PlayerHealth.NoOne) return;
+            var cop = PlayerAvatar.Find(attackerClientId);
+            if (cop == null || cop == victim.Avatar || cop.Weapons == null || cop.Weapons.IsLocked) return;
+            var target = victim.Avatar.Match;
+            if (!TeamMath.LooksClean(cop.Match.Team, target.Team, HeatSystem.LevelOf(victim.Avatar))) return;
+
+            var rules = balance.match;
+            _budget.Value -= rules.roeFine;
+            cop.Weapons.ServerLock(rules.roeWeaponLockSeconds);
+            Debug.Log($"[Match] rules of engagement: {cop.PlayerName.Value} hurt {victim.Avatar.PlayerName.Value}, who was clean: "
+                + $"-${rules.roeFine:N0} (budget {MoneyMath.Dollars(DepartmentBudget)}), weapons locked {rules.roeWeaponLockSeconds:0} s");
         }
 
         void OnWentDown(PlayerHealth victim, ulong attackerClientId)

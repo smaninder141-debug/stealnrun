@@ -35,7 +35,7 @@ namespace StealAndRun.Match
         /// civilian to the cops (GDD §5: clean robbers are invisible); everyone else wears their team colour.
         /// </summary>
         public static Color SeenBy(Team viewer, Team team, int heat) =>
-            viewer == Team.Cops && team == Team.Robbers && heat <= 0 ? Civilian : Of(team);
+            TeamMath.LooksClean(viewer, team, heat) ? Civilian : Of(team);
         public static string Name(Team team) => team == Team.Cops ? "Cops" : team == Team.Robbers ? "Robbers" : "—";
     }
 }
