@@ -143,13 +143,17 @@ namespace StealAndRun.Net
         {
             if (_network.IsServer)
             {
-                // Called before the id is removed from the list.
-                int remaining = Mathf.Max(0, _network.ConnectedClientsIds.Count - (clientId == _network.LocalClientId ? 0 : 1));
+                // Called before the id is removed from the list - and also for someone who was refused
+                // and never got onto it.
+                int remaining = 0;
+                foreach (ulong id in _network.ConnectedClientsIds)
+                    if (id != clientId || clientId == _network.LocalClientId) remaining++;
                 SetStatus($"Hosting on port {Port} — {remaining} player(s)");
                 return;
             }
             string reason = _network.DisconnectReason;
             SetStatus(string.IsNullOrEmpty(reason) ? "Disconnected" : $"Disconnected: {reason}");
+            Debug.Log("[Net] " + Status);
         }
 
         void OnTransportFailure() => SetStatus("Connection lost");
