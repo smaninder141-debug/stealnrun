@@ -1,6 +1,7 @@
 using StealAndRun.Loot;
 using StealAndRun.Match;
 using StealAndRun.Player;
+using StealAndRun.Vehicles;
 using UnityEngine;
 
 namespace StealAndRun.UI
@@ -8,7 +9,8 @@ namespace StealAndRun.UI
     /// <summary>
     /// What the cops know (GDD §4.3, §5), drawn over the world until the map exists (M11.5): a live marker over
     /// every Spotted robber, a search circle around where each Hunted robber was last known to be (shrinking as
-    /// their heat cools), and every tripped robbery alarm. Markers off the screen stick to its edge. Cops only;
+    /// their heat cools), every tripped robbery alarm, and every hot car (live while a cop sees it, otherwise where
+    /// one last did). Markers off the screen stick to its edge. Cops only;
     /// clean robbers (heat 0) never show. Local presentation only.
     /// </summary>
     public sealed class CopMarkers : MonoBehaviour
@@ -17,6 +19,7 @@ namespace StealAndRun.UI
         static readonly Color SpottedColour = new Color(1f, 0.25f, 0.2f);
         static readonly Color HuntedColour = new Color(1f, 0.6f, 0.15f);
         static readonly Color AlarmColour = new Color(1f, 0.9f, 0.2f);
+        static readonly Color HotCarColour = new Color(1f, 0.4f, 0.85f);
 
         GUIStyle _style;
 
@@ -34,6 +37,15 @@ namespace StealAndRun.UI
                 bool flash = Mathf.Repeat(Time.time, 0.8f) < 0.5f;
                 Marker(camera, target.transform.position + Vector3.up * 4f,
                     $"ALARM\n{target.Def.displayName} · tier {target.Def.tier}", flash ? AlarmColour : Color.white, me);
+            }
+
+            foreach (var car in Vehicle.All)
+            {
+                if (!car.Hot) continue;
+                bool seen = car.HotInSight;
+                var colour = seen ? HotCarColour : Color.Lerp(HotCarColour, Color.gray, 0.45f);
+                Marker(camera, car.HotLastSeen + Vector3.up * (car.Def.size.y + 1.2f),
+                    seen ? $"HOT · {car.Def.displayName}" : $"HOT · {car.Def.displayName}\nlast seen here", colour, me);
             }
 
             foreach (var robber in PlayerAvatar.All)

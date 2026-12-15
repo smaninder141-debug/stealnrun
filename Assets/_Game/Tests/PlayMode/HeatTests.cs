@@ -3,6 +3,7 @@ using NUnit.Framework;
 using StealAndRun.Heat;
 using StealAndRun.Match;
 using StealAndRun.Player;
+using StealAndRun.Vehicles;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -61,6 +62,40 @@ namespace StealAndRun.Tests
             yield return null;
             Assert.AreEqual(3, avatar.Heat.Level, "tier 2 alarm: at least 3");
             Assert.IsTrue(avatar.Heat.Hunted);
+        }
+
+        [UnityTest]
+        public IEnumerator A_hot_car_stays_hot_where_it_was_last_seen_and_getting_in_with_no_cop_around_gives_no_heat()
+        {
+            yield return WaitUntil(() => Vehicle.All.Count >= 4);
+            yield return StartPlay();
+            var avatar = PlayerAvatar.Local;
+            var heat = HeatSystem.Instance;
+            Vehicle car = null;
+            foreach (var v in Vehicle.All) if (v.Def.id == "vehicle.sedan") car = v;
+            Assert.IsFalse(car.Hot, "cars start cold");
+
+            heat.ServerMakeHot(car);
+            yield return null;
+            Assert.IsTrue(car.Hot);
+            Assert.IsFalse(car.HotInSight, "no cop sees it");
+            Assert.Less(Vector3.Distance(car.HotLastSeen, car.transform.position), 0.5f, "last seen where it is");
+
+            avatar.Motor.Teleport(car.ExitPosition(0), Quaternion.identity);
+            yield return new WaitForSeconds(0.5f);
+            avatar.Interactor.Use(car);
+            yield return WaitUntil(() => avatar.CurrentVehicle == car);
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreEqual(0, avatar.Heat.Level, "no cop sees the hot car: still clean");
+            Assert.IsFalse(avatar.Heat.Spotted);
+
+            var match = MatchManager.Instance;
+            match.ServerSkipPhase(); // results
+            yield return null;
+            match.ServerSkipPhase(); // lobby
+            yield return WaitUntil(() => match.Phase == MatchPhase.Lobby);
+            yield return null;
+            foreach (var v in Vehicle.All) Assert.IsFalse(v.Hot, "a new match: no hot cars");
         }
     }
 }

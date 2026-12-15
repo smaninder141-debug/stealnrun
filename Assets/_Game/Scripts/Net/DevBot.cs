@@ -27,6 +27,9 @@ namespace StealAndRun.Net
     ///              bag until it is recovered for the department
     ///   crimes     as a robber against the host's cop: fire out of sight (no heat), fire in sight (2), shoot
     ///              the cop (3), down him (4), then drive the sedan into him once he is back up (5)
+    ///   hotcar     as a robber against the host's cop: get Spotted in the sedan (it turns hot), drive off and
+    ///              cool down to heat 0, get out and back in out of sight (nothing), then park it in the cop's
+    ///              sight and get back in (heat 1, Spotted)
     ///   heat       as a robber: hold up the store until the alarm (heat 2), wait to be Spotted by the host's
     ///              cop and lost again, then try the laundromat with a bag (it refuses)
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
@@ -78,6 +81,7 @@ namespace StealAndRun.Net
                 case "recover": yield return Recover(); break;
                 case "heat": yield return HeatRun(); break;
                 case "crimes": yield return Crimes(); break;
+                case "hotcar": yield return HotCar(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -491,6 +495,86 @@ namespace StealAndRun.Net
             control.DriveOverride = Vector2.zero;
             Log($"ran into the cop at {speed:0} km/h: cop health={cop.Health.Current:0} downed={cop.Health.IsDowned} stunned={cop.Health.IsStunned}; heat {heatBefore} -> {heat.Level}");
             Log(Hud());
+        }
+
+        IEnumerator HotCar()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            PlayerAvatar cop = null;
+            yield return FindOther(o => cop = o);
+            var heat = _me.Heat;
+            var weapons = _me.Weapons;
+            Vehicle car = null;
+            yield return FindCar("vehicle.sedan", c => car = c);
+            yield return Enter(car);
+            if (!car.IsOwner) yield break;
+
+            // 1. Park 10 m from the cop, get out, fire a shot it sees, get back in: Spotted in the car.
+            var near = cop.transform.position + new Vector3(10f, 0.4f, 0f);
+            var faceAway = Quaternion.Euler(0f, 0f, 0f);
+            yield return MoveCar(car, near, faceAway);
+            yield return GetOut(car);
+            weapons.Equip(0);
+            yield return new WaitForSeconds(0.3f);
+            yield return FireIntoTheSky(1);
+            weapons.Equip(-1);
+            Log($"fired in the cop's sight: heat={heat.Level} spotted={heat.Spotted}; car hot={car.Hot}");
+            yield return Enter(car);
+            yield return new WaitForSeconds(1f);
+            Log($"back in the sedan, Spotted={heat.Spotted}: car hot={car.Hot} in sight={car.HotInSight}");
+
+            // 2. Drive off out of sight and cool down to 0.
+            var far = cop.transform.position + (new Vector3(-90f, 0f, -50f) - cop.transform.position).normalized * 110f;
+            far.y = near.y;
+            yield return MoveCar(car, far, faceAway);
+            float deadline = Time.time + 70f;
+            while (heat.Level > 0 && Time.time < deadline) yield return null;
+            yield return new WaitForSeconds(0.5f);
+            Log($"cooled: heat={heat.Level}; car hot={car.Hot} in sight={car.HotInSight}, last seen {Vector3.Distance(car.HotLastSeen, near):0.0} m from where it was parked by the cop, {Vector3.Distance(car.transform.position, cop.transform.position):0} m from the cop");
+
+            // 3. Out of the cops' sight, getting back in gives nothing.
+            yield return GetOut(car);
+            yield return Enter(car);
+            yield return new WaitForSeconds(0.5f);
+            Log($"out of sight, got back in: heat={heat.Level} spotted={heat.Spotted}");
+
+            // 4. In the cop's sight, clean, getting back in spots you.
+            yield return MoveCar(car, near, faceAway);
+            yield return GetOut(car);
+            yield return new WaitForSeconds(1f);
+            Log($"parked by the cop and got out: heat={heat.Level} car in sight={car.HotInSight}");
+            yield return Enter(car);
+            yield return new WaitForSeconds(0.5f);
+            Log($"got back into the hot car in the cop's sight: heat={heat.Level} spotted={heat.Spotted}");
+            yield return null;
+            Log(Hud());
+        }
+
+        IEnumerator MoveCar(Vehicle car, Vector3 position, Quaternion rotation)
+        {
+            var body = car.GetComponent<Rigidbody>();
+            car.GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(position, rotation, car.transform.localScale);
+            body.position = position;
+            body.rotation = rotation;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            yield return new WaitForSeconds(2f);
+        }
+
+        IEnumerator GetOut(Vehicle car)
+        {
+            car.RequestExitRpc(Vector3.zero, Vector3.zero);
+            float deadline = Time.time + 3f;
+            while (_me.CurrentVehicle != null && Time.time < deadline) yield return null;
+            yield return new WaitForSeconds(1.5f); // let the server catch up with where we stand
         }
 
         IEnumerator FireIntoTheSky(int shots)

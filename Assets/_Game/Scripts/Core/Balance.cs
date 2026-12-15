@@ -254,6 +254,8 @@ namespace StealAndRun
             public int shotAtPoliceHeat = 3;
             [Tooltip("Downing a police officer: heat goes up by this.")]
             public int downedOfficerAdd = 1;
+            [Tooltip("Getting into a hot car while a cop sees it: heat at least this, and Spotted.")]
+            public int hotVehicleHeat = 1;
 
             [Header("Cooling down - GDD 4.3")]
             [Tooltip("Hunted, heat drops one level every this many seconds times the current level.")]

@@ -24,6 +24,13 @@ namespace StealAndRun.Vehicles
 
         NetworkList<ulong> _seats;
         float _flipHeld;
+        Collider _body;
+
+        // Hot (GDD §4.3): written by HeatSystem only.
+        readonly NetworkVariable<bool> _hot = new NetworkVariable<bool>(false);
+        readonly NetworkVariable<bool> _hotInSight = new NetworkVariable<bool>(false);
+        readonly NetworkVariable<Vector3> _hotLastSeen = new NetworkVariable<Vector3>(Vector3.zero);
+        Vector3 _serverSeenAt;
 
         static readonly List<Vehicle> s_all = new List<Vehicle>();
         public static IReadOnlyList<Vehicle> All => s_all;
@@ -37,6 +44,28 @@ namespace StealAndRun.Vehicles
         public ulong Occupant(int seat) => _seats[seat];
         public bool HasDriver => _seats.Count > 0 && _seats[0] != EmptySeat;
         public event Action SeatsChanged;
+        /// <summary>Server: (car, who) someone just got in.</summary>
+        public static event Action<Vehicle, PlayerAvatar> Entered;
+
+        /// <summary>The middle of the car's body.</summary>
+        public Vector3 Centre => (_body != null ? _body : _body = GetComponent<Collider>()).bounds.center;
+        /// <summary>A robber was Spotted in this car (GDD §4.3). Stays hot until a respray or the next match.</summary>
+        public bool Hot => IsSpawned && _hot.Value;
+        /// <summary>A hot car a cop can see right now.</summary>
+        public bool HotInSight => Hot && _hotInSight.Value;
+        /// <summary>Where the cops last saw this hot car (where it is now, while they see it).</summary>
+        public Vector3 HotLastSeen => HotInSight ? transform.position : _hotLastSeen.Value;
+
+        /// <summary>Server, HeatSystem only: hot or not, and whether a cop sees it (where they last did when not).</summary>
+        internal void ServerWriteHot(bool hot, bool inSight)
+        {
+            if (!IsServer) return;
+            if (inSight) _serverSeenAt = transform.position;
+            else if (hot && !_hot.Value) _hotLastSeen.Value = transform.position; // made hot where nobody sees the car itself
+            else if (hot && _hotInSight.Value) _hotLastSeen.Value = _serverSeenAt; // lost sight of it just now
+            if (_hot.Value != hot) _hot.Value = hot;
+            if (_hotInSight.Value != inSight) _hotInSight.Value = inSight;
+        }
 
         void Awake()
         {
@@ -146,6 +175,7 @@ namespace StealAndRun.Vehicles
             ulong clientId = who.OwnerClientId;
             _seats[seat] = clientId;
             if (seat == 0 && OwnerClientId != clientId) NetworkObject.ChangeOwnership(clientId);
+            Entered?.Invoke(this, who);
         }
 
         public void ServerHold(PlayerAvatar who, bool holding) { }
