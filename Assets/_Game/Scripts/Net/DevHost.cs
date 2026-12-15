@@ -15,6 +15,8 @@ namespace StealAndRun.Net
     ///   cop     take the cops, then just stand at the Station
     ///   robber  take the robbers; once a cop comes close, stay clean for a while, then take a gun out; then put a
     ///           bag in the sedan's trunk, get in, and wait to be searched (the bot's "search" mode)
+    ///   guard   take the cops; once the robber has heat, stand 8 m from the Safehouse wardrobe for 8 s, then go
+    ///           back to the Station (the bot's "clothes" mode)
     ///   target  take the robbers and stand still, clean, while the cop's weapons are locked twice for hurting
     ///           this robber; then take a gun out, so the cop may shoot (the bot's "roe" mode)
     /// </summary>
@@ -55,6 +57,29 @@ namespace StealAndRun.Net
             Debug.Log($"[Host] started the match and skipped Prep: phase={match.Phase} me={me.Match.Team}");
             if (Mode == "robber") yield return RobberSide(me);
             else if (Mode == "target") yield return TargetSide(me);
+            else if (Mode == "guard") yield return GuardSide(me);
+        }
+
+        static IEnumerator GuardSide(PlayerAvatar me)
+        {
+            PlayerAvatar robber = null;
+            while (robber == null)
+            {
+                foreach (var avatar in PlayerAvatar.All) if (avatar != me) robber = avatar;
+                yield return null;
+            }
+            var wardrobe = FindAnyObjectByType<StealAndRun.Heat.Wardrobe>();
+            while (robber.Heat.Level == 0) yield return null;
+            Vector3 station = me.transform.position;
+            Quaternion facing = me.transform.rotation;
+            me.TeleportTo(wardrobe.Front + new Vector3(8f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            Debug.Log($"[Host] the robber has heat {robber.Heat.Level}: guarding the Safehouse wardrobe for 8 s");
+            yield return new WaitForSeconds(8f);
+            me.TeleportTo(station, facing);
+            Debug.Log($"[Host] back at the Station: the robber's heat={robber.Heat.Level} spotted={robber.Heat.Spotted}");
+            float start = Time.time;
+            while (robber.Heat.Level > 0 && Time.time - start < 40f) yield return null;
+            Debug.Log($"[Host] the robber's heat is {robber.Heat.Level} {Time.time - start:0.0} s after I left, spotted={robber.Heat.Spotted}");
         }
 
         static IEnumerator TargetSide(PlayerAvatar me)

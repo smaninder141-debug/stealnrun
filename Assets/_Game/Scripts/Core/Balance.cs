@@ -263,6 +263,12 @@ namespace StealAndRun
             [Tooltip("Getting into a hot car while a cop sees it: heat at least this, and Spotted.")]
             public int hotVehicleHeat = 1;
 
+            [Header("Changing clothes at the Safehouse - GDD 4.3, 8.3")]
+            [Tooltip("Hold Interact this long at the wardrobe to clear all heat.")]
+            public float changeClothesSeconds = 3f;
+            [Tooltip("How close to the wardrobe's front a robber must stand (m).")]
+            public float wardrobeRange = 1.8f;
+
             [Header("Exposing clean robbers - GDD 5")]
             [Tooltip("A cop who sees a clean robber with a weapon out or a bag on their back for this long spots them.")]
             public float evidenceSeconds = 1f;

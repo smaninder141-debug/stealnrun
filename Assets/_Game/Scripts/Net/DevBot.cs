@@ -34,6 +34,8 @@ namespace StealAndRun.Net
     ///              in robber colours once it takes a gun out, then search the trunk of the sedan it sits in
     ///   roe        as a cop against the host's clean robber (dev.host = target): a pistol hit, then a taser dart,
     ///              each cost the department $500 and lock my weapons for 5 s; once it has a gun out, no penalty
+    ///   clothes    as a robber against the host's cop (dev.host = guard): get heat, try the Safehouse wardrobe
+    ///              while the cop watches it (refused), then again once the cop has gone (heat cleared in 3 s)
     ///   heat       as a robber: hold up the store until the alarm (heat 2), wait to be Spotted by the host's
     ///              cop and lost again, then try the laundromat with a bag (it refuses)
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
@@ -88,6 +90,7 @@ namespace StealAndRun.Net
                 case "hotcar": yield return HotCar(); break;
                 case "search": yield return Search(); break;
                 case "roe": yield return RulesOfEngagement(); break;
+                case "clothes": yield return ChangeClothes(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -661,6 +664,59 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(0.5f);
             weapons.Equip(-1);
             Log($"pistol hit on the robber at heat {robber.Heat.Level} (health {robber.Health.Current:0}): budget {MoneyMath.Dollars(budget)} -> {MoneyMath.Dollars(match.DepartmentBudget)}, locked={weapons.IsLocked}");
+        }
+
+        IEnumerator ChangeClothes()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            PlayerAvatar cop = null;
+            yield return FindOther(o => cop = o);
+            var heat = _me.Heat;
+            var wardrobe = FindFirstObjectByType<StealAndRun.Heat.Wardrobe>();
+            Log($"play: me={mine.Team}, the other player is {cop.Match.Team}; wardrobe found={wardrobe != null}");
+
+            // 1. Get some heat in front of the cop.
+            _me.TeleportTo(cop.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            yield return new WaitForSeconds(2.5f);
+            _me.Weapons.Equip(0);
+            yield return new WaitForSeconds(0.3f);
+            yield return FireIntoTheSky(1);
+            _me.Weapons.Equip(-1);
+            Log($"fired in front of the cop: heat={heat.Level} spotted={heat.Spotted}");
+
+            // 2. To the wardrobe, where the cop is waiting: no change while Spotted.
+            yield return new WaitForSeconds(1.5f);
+            var faceIt = Quaternion.LookRotation(wardrobe.transform.position - wardrobe.Front);
+            _me.TeleportTo(wardrobe.Front + Vector3.up * 0.1f, faceIt);
+            yield return new WaitForSeconds(1.5f);
+            int before = heat.Level;
+            Log($"at the wardrobe with the cop {Vector3.Distance(_me.transform.position, cop.transform.position):0} m away: spotted={heat.Spotted} offered={ReferenceEquals(_me.Interactor.Current, wardrobe)}");
+            _me.Interactor.Hold(wardrobe, true);
+            yield return new WaitForSeconds(1.5f);
+            Log($"held E anyway: changing={wardrobe.User == _me.OwnerClientId} heat {before} -> {heat.Level}");
+            _me.Interactor.Hold(wardrobe, false);
+
+            // 3. The cop leaves: change clothes.
+            float deadline = Time.time + 20f;
+            while ((heat.Spotted || !ReferenceEquals(_me.Interactor.Current, wardrobe)) && Time.time < deadline) yield return null;
+            before = heat.Level;
+            Log($"the cop is gone: spotted={heat.Spotted} heat={heat.Level}, prompt \"{wardrobe.Prompt(_me)}\"");
+            float start = Time.time;
+            _me.Interactor.Hold(wardrobe, true);
+            yield return new WaitForSeconds(1.5f);
+            string halfway = wardrobe.Prompt(_me);
+            deadline = Time.time + 6f;
+            while (heat.Level > 0 && Time.time < deadline) yield return null;
+            _me.Interactor.Hold(wardrobe, false);
+            Log($"changed clothes: heat {before} -> {heat.Level} after {Time.time - start:0.0} s (halfway: \"{halfway}\"), spotted={heat.Spotted}, looks clean to cops={TeamMath.LooksClean(Team.Cops, mine.Team, heat.Level)}");
         }
 
         /// <summary>Draw weapon <paramref name="index"/> and fire at <paramref name="target"/> until a hit is confirmed.</summary>

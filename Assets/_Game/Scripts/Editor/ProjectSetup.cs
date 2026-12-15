@@ -44,6 +44,7 @@ namespace StealAndRun.EditorTools
             BuildLootBagPrefab();
             TargetSetup.BuildAll();
             FenceSetup.BuildPrefabs();
+            SafehouseSetup.BuildPrefabs();
             BuildNetworkPrefab();
             BuildSandboxScene();
             BuildBootScene();
@@ -486,6 +487,9 @@ namespace StealAndRun.EditorTools
 
             // Fences: pawn broker, laundromat, dock container (GDD §4.4).
             FenceSetup.AddSandboxFences(world);
+
+            // The Safehouse wardrobe: change clothes to clear heat (GDD §8.3).
+            SafehouseSetup.AddSandboxSafehouse(world);
 
             // Dev bootstrap
             var dev = new GameObject("DevAutoHost");
