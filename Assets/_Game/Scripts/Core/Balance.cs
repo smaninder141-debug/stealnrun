@@ -186,6 +186,8 @@ namespace StealAndRun
             public float disconnectTimeoutSeconds = 10f;
             [Tooltip("Transport packet queue size. Kept large on purpose: see TECH, 'crashed client on the same network'.")]
             public int packetQueueSize = 4096;
+            [Tooltip("Extra angle (degrees) the server allows on aiming at a clerk, because it sees the player turn a moment late.")]
+            public float aimAngleSlack = 10f;
             [Tooltip("Extra reach (m) the server allows on Interact, because it sees the player a moment late.")]
             public float interactRangeSlack = 1.5f;
         }

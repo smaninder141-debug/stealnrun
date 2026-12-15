@@ -27,7 +27,7 @@ namespace StealAndRun.EditorTools
         const string PlayerPrefabPath = Root + "/Prefabs/Player/Player.prefab";
         const string NetworkPrefabPath = Root + "/Prefabs/Network/NetworkManager.prefab";
         const string MatchPrefabPath = Root + "/Prefabs/Network/Match.prefab";
-        const string BagPrefabPath = Root + "/Prefabs/Loot/LootBag.prefab";
+        internal const string BagPrefabPath = Root + "/Prefabs/Loot/LootBag.prefab";
         const string SandboxPath = Root + "/Scenes/Dev/Sandbox.unity";
         const string BootPath = Root + "/Scenes/Boot.unity";
         internal const string DefaultPrefabListPath = "Assets/DefaultNetworkPrefabs.asset";
@@ -42,6 +42,7 @@ namespace StealAndRun.EditorTools
             BuildPlayerPrefab();
             BuildMatchPrefab();
             BuildLootBagPrefab();
+            TargetSetup.BuildAll();
             BuildNetworkPrefab();
             BuildSandboxScene();
             BuildBootScene();
@@ -467,6 +468,9 @@ namespace StealAndRun.EditorTools
 
             // Practice loot: four bags between the Safehouse and the middle of the block.
             AddSandboxLoot(world);
+
+            // Robbery targets: one convenience store (GDD §4.1).
+            TargetSetup.AddSandboxTargets(world);
 
             // Dev bootstrap
             var dev = new GameObject("DevAutoHost");

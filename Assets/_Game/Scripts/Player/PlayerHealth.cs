@@ -294,8 +294,8 @@ namespace StealAndRun.Player
         {
             bool cuff = HoldFor(who) == HoldKind.Cuff;
             return BeingHeld != HoldKind.None
-                ? $"{(BeingCuffed ? "Cuffing" : "Reviving")}â€¦ {HoldProgress * 100f:0}%"
-                : $"Hold E â€” {(cuff ? "cuff" : "revive")} {avatar.PlayerName.Value}";
+                ? $"{(BeingCuffed ? "Cuffing" : "Reviving")}… {HoldProgress * 100f:0}%"
+                : $"Hold E — {(cuff ? "cuff" : "revive")} {avatar.PlayerName.Value}";
         }
 
         public void ServerInteract(PlayerAvatar who) { }

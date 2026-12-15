@@ -30,6 +30,7 @@ namespace StealAndRun.Loot
         readonly NetworkVariable<ulong> _stowedIn = new NetworkVariable<ulong>(NoOne);
         readonly NetworkVariable<double> _stowedAt = new NetworkVariable<double>(0);
 
+        RobberyTarget _source; // server: the target this bag was taken from, or null for a practice bag
         Vector3 _home;
         Quaternion _homeRotation;
         double _lyingSince;
@@ -90,10 +91,17 @@ namespace StealAndRun.Loot
             _stowedIn.OnValueChanged -= OnStowedChanged;
         }
 
-        /// <summary>Server: set what the bag holds and where it returns to.</summary>
-        public void ServerInit(LootCategory category, int value)
+        /// <summary>The target this bag was taken from (server only), or null.</summary>
+        public RobberyTarget Source => _source;
+
+        /// <summary>
+        /// Server: set what the bag holds and where it returns to. A bag from a target "returns to its
+        /// source" (GDD §4.2) by disappearing: the money is the target's again.
+        /// </summary>
+        public void ServerInit(LootCategory category, int value, RobberyTarget source = null)
         {
             if (!IsServer) return;
+            _source = source;
             _category.Value = category;
             _value.Value = value;
             _home = transform.position;
@@ -142,7 +150,7 @@ namespace StealAndRun.Loot
         public InteractKind Kind => InteractKind.Press;
         public int Priority => InteractPriority.LootBag;
 
-        /// <summary>A robber with empty hands, within reach of a bag on the ground (GDD Â§4.2).</summary>
+        /// <summary>A robber with empty hands, within reach of a bag on the ground (GDD §4.2).</summary>
         public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
         {
             distance = Vector3.Distance(transform.position, who.transform.position + Vector3.up * 0.6f);
@@ -150,7 +158,7 @@ namespace StealAndRun.Loot
             return distance <= balance.loot.pickupRange + rangeSlack;
         }
 
-        public string Prompt(PlayerAvatar who) => $"E â€” pick up the {Category} bag (${Value:N0})";
+        public string Prompt(PlayerAvatar who) => $"E — pick up the {Category} bag (${Value:N0})";
 
         public void ServerInteract(PlayerAvatar who) => ServerPickUp(who.OwnerClientId);
 
@@ -189,6 +197,12 @@ namespace StealAndRun.Loot
             if (!IsServer) return;
             _carrier.Value = NoOne;
             _stowedIn.Value = NoOne;
+            if (_source != null)
+            {
+                ReturnedHome?.Invoke(this);
+                NetworkObject.Despawn(true);
+                return;
+            }
             _lyingSince = NetworkManager.ServerTime.Time;
             _thrownAt = double.NegativeInfinity;
             MoveTo(_home, _homeRotation);
@@ -256,7 +270,7 @@ namespace StealAndRun.Loot
             }
             bool lost = transform.position.y < -20f;
             bool expired = NetworkManager.ServerTime.Time - _lyingSince >= (GroundSecondsOverride ?? balance.loot.groundSeconds)
-                           && (transform.position - _home).sqrMagnitude > 0.25f;
+                           && (_source != null || (transform.position - _home).sqrMagnitude > 0.25f); // a practice bag at home stays
             if (lost || expired) ServerReturnHome();
         }
 

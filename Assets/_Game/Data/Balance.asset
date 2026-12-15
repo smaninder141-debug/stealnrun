@@ -101,4 +101,5 @@ MonoBehaviour:
     maxPlayers: 8
     disconnectTimeoutSeconds: 10
     packetQueueSize: 4096
+    aimAngleSlack: 10
     interactRangeSlack: 1.5
