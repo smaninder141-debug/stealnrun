@@ -110,6 +110,7 @@ GameObject:
   - component: {fileID: 558678147067714149}
   - component: {fileID: 5823474851429499990}
   - component: {fileID: 54511870306253144}
+  - component: {fileID: 4044637481779742077}
   m_Layer: 7
   m_Name: Vehicle_Van
   m_TagString: Untagged
@@ -369,6 +370,23 @@ MonoBehaviour:
   balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
   vehicle: {fileID: 558678147067714149}
   trunk: {fileID: 5823474851429499990}
+--- !u!114 &4044637481779742077
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2186206118720199756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 273fa976f86373041a0ca66f76d7038a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.AI.TrafficCar
+  ShowTopMostFoldoutHeaderGroup: 1
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
+  vehicle: {fileID: 558678147067714149}
+  motor: {fileID: 2392534907499698927}
+  health: {fileID: 2510943652220728667}
 --- !u!1 &2713460222343880793
 GameObject:
   m_ObjectHideFlags: 0

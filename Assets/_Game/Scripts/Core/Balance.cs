@@ -198,6 +198,8 @@ namespace StealAndRun
             public float interactRangeSlack = 1.5f;
             [Tooltip("How often a second the server sends each AI's position (TECH 2: AI transforms at 10 Hz).")]
             public float aiSendRate = 10f;
+            [Tooltip("The same for a traffic car in far mode, which no player is near enough to watch.")]
+            public float aiFarSendRate = 2f;
         }
 
         [Serializable]
@@ -282,6 +284,52 @@ namespace StealAndRun
         }
 
         [Serializable]
+        public sealed class Traffic
+        {
+            [Header("Traffic - GDD 9.1")]
+            [Tooltip("AI cars on the lane network at once.")]
+            public int carCount = 25;
+            [Tooltip("How fast traffic drives on an open road (km/h). Each car keeps its own pace within the variation either side.")]
+            public float cruiseKmh = 50f;
+            public float cruiseVariation = 0.1f;
+            [Tooltip("Sideways grip traffic allows itself in a bend (m/s²): it slows for corners to stay under this.")]
+            public float cornerAccel = 3.5f;
+            [Tooltip("How hard traffic plans to brake for lights and queues (m/s²).")]
+            public float comfortBrake = 4f;
+            [Tooltip("Gap traffic leaves to whatever is ahead when it stops (m, bumper to bumper).")]
+            public float followGap = 2.5f;
+
+            [Header("Lights - GDD 9.1")]
+            [Tooltip("Green on the main road at a junction (s).")]
+            public float mainGreenSeconds = 14f;
+            [Tooltip("Green for each side road (s).")]
+            public float sideGreenSeconds = 8f;
+            public float amberSeconds = 3f;
+            [Tooltip("Every light red between phases, so the junction empties (s).")]
+            public float allRedSeconds = 1.5f;
+            [Tooltip("A car turning across or into other traffic waits while a car with right of way will reach the junction within this time (s).")]
+            public float yieldSeconds = 3f;
+
+            [Header("Sirens - GDD 5")]
+            [Tooltip("Traffic pulls over for a siren closing in within this range (m).")]
+            public float sirenRange = 40f;
+            [Tooltip("How far right of its lane a car pulls over (m).")]
+            public float pullOverOffset = 1.6f;
+            [Tooltip("Once the siren has gone by, a pulled-over car waits this long before driving on (s).")]
+            public float pullOverHoldSeconds = 2f;
+
+            [Header("Simulation - TECH 2")]
+            [Tooltip("How often a car near players looks at the road ahead (s).")]
+            public float senseInterval = 0.1f;
+            [Tooltip("New cars, and stuck cars put back on the road, appear at least this far from every player (m).")]
+            public float replaceMinDistance = 60f;
+            [Tooltip("A car that cannot move though it wants to, or is knocked off the road, this long is put back on the road out of sight (s).")]
+            public float stuckSeconds = 10f;
+            [Tooltip("A car on its side or roof this long is put back on the road the same way (s).")]
+            public float flippedSeconds = 3f;
+        }
+
+        [Serializable]
         public sealed class HeatRules
         {
             [Header("Heat - GDD 4.3")]
@@ -343,6 +391,7 @@ namespace StealAndRun
         public Economy economy = new Economy();
         public HeatRules heat = new HeatRules();
         public Civilians civilians = new Civilians();
+        public Traffic traffic = new Traffic();
         public Network network = new Network();
     }
 }

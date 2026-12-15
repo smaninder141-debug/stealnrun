@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using StealAndRun.AI;
 using StealAndRun.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -25,6 +26,7 @@ namespace StealAndRun.Vehicles
         NetworkList<ulong> _seats;
         float _flipHeld;
         Collider _body;
+        TrafficCar _traffic;
 
         // Hot (GDD §4.3): written by HeatSystem only.
         readonly NetworkVariable<bool> _hot = new NetworkVariable<bool>(false);
@@ -76,6 +78,7 @@ namespace StealAndRun.Vehicles
         {
             s_all.Add(this);
             Interactables.Register(this);
+            _traffic = GetComponent<TrafficCar>();
             if (IsServer)
             {
                 for (int i = 0; i < def.seats; i++) _seats.Add(EmptySeat);
@@ -84,7 +87,8 @@ namespace StealAndRun.Vehicles
             _seats.OnListChanged += OnSeatListChanged;
             PlayerAvatar.Spawned += OnAvatarSpawned;
             motor.Simulate = IsOwner;
-            // A parked car carves the NavMesh so pedestrians walk round it; only the server runs pedestrians.
+            // Pedestrians step round a car and, once it has stood still a moment (parked, or traffic queued over a
+            // crossing), path round it: the obstacle carves only while stationary. Only the server runs pedestrians.
             var obstacle = GetComponent<UnityEngine.AI.NavMeshObstacle>();
             if (obstacle != null) obstacle.enabled = IsServer;
             ApplySeats();
@@ -158,6 +162,7 @@ namespace StealAndRun.Vehicles
             distance = float.MaxValue;
             if (!IsSpawned || who.CurrentVehicle != null || !who.Health.CanAct) return false;
             if (health != null && health.IsDead) return false;
+            if (_traffic != null && _traffic.Driving) return false; // an AI is at the wheel (carjacking: roadmap M7.4)
             if (who.Carry.IsCarrying && (Trunk == null || !Trunk.CanLoad)) return false;
             if (FirstFreeSeat() < 0) return false;
             Vector3 from = who.transform.position + Vector3.up * 0.9f;

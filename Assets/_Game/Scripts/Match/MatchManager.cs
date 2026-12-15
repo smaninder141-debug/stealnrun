@@ -207,6 +207,7 @@ namespace StealAndRun.Match
         void ServerResetWorld()
         {
             if (VehicleSpawner.Instance != null) VehicleSpawner.Instance.ServerRespawnAll();
+            if (StealAndRun.AI.TrafficSpawner.Instance != null) StealAndRun.AI.TrafficSpawner.Instance.ServerRespawnAll();
             if (LootSpawner.Instance != null) LootSpawner.Instance.ServerRespawnAll();
             RobberyTarget.ServerRearmAll();
             Fence.ServerResetAll();

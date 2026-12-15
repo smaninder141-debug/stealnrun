@@ -37,8 +37,11 @@ namespace StealAndRun.EditorTools
             new Row { name = "PoliceSUV", police = true, color = new Color(0.12f, 0.16f, 0.35f), size = new Vector3(2.05f, 1.8f, 4.9f), mass = 2100, top = 160, accel = 3, handling = 3, durability = 1600, seats = 5, trunk = 4, chop = 0 },
         };
 
-        // Prefabs built so far (roadmap M2.1). The rest get prefabs when the city needs them.
+        // Parked in the Sandbox since roadmap M2.1.
         static readonly string[] PrefabNames = { "Sedan", "Sports", "Van", "Cruiser" };
+        /// <summary>The everyday cars AI traffic drives (roadmap M7.2).</summary>
+        public static readonly string[] TrafficNames = { "Compact", "Sedan", "SUV", "Pickup", "Van", "Muscle" };
+        static readonly string[] BuiltNames = { "Sedan", "Sports", "Van", "Cruiser", "Compact", "SUV", "Pickup", "Muscle" };
 
         public static string DefPath(string name) => $"{DefDir}/{name}.asset";
         public static string PrefabPath(string name) => $"{PrefabDir}/Vehicle_{name}.prefab";
@@ -94,7 +97,7 @@ namespace StealAndRun.EditorTools
             var smokeMat = ProjectSetup.Mat("Grey_Smoke", new Color(0.25f, 0.25f, 0.25f));
             var lightBar = ProjectSetup.Mat("Grey_LightBar", new Color(0.2f, 0.4f, 1f), 0.6f);
 
-            foreach (string name in PrefabNames)
+            foreach (string name in BuiltNames)
             {
                 var def = AssetDatabase.LoadAssetAtPath<VehicleDef>(DefPath(name));
                 var paint = ProjectSetup.Mat("Vehicle_" + name, def.bodyColor, 0.5f);
@@ -147,9 +150,10 @@ namespace StealAndRun.EditorTools
                     wheel.transform.localScale = new Vector3(0.7f, 0.13f, 0.7f);
                 }
 
+                GameObject bar = null;
                 if (def.police)
                 {
-                    var bar = ProjectSetup.Primitive(PrimitiveType.Cube, "LightBar", visual, lightBar, false);
+                    bar = ProjectSetup.Primitive(PrimitiveType.Cube, "LightBar", visual, lightBar, false);
                     bar.transform.localPosition = new Vector3(0f, size.y + 0.08f, -size.z * 0.05f);
                     bar.transform.localScale = new Vector3(size.x * 0.6f, 0.16f, 0.3f);
                 }
@@ -193,6 +197,23 @@ namespace StealAndRun.EditorTools
                 ProjectSetup.Set(search, "balance", balance);
                 ProjectSetup.Set(search, "vehicle", vehicle);
                 ProjectSetup.Set(search, "trunk", trunk);
+
+                if (def.police)
+                {
+                    // The siren (GDD §5): AI traffic pulls over for it.
+                    var siren = root.AddComponent<Siren>();
+                    ProjectSetup.Set(siren, "vehicle", vehicle);
+                    ProjectSetup.Set(siren, "lightBar", bar.GetComponent<Renderer>());
+                }
+                else
+                {
+                    // Any everyday car can have an AI driver (GDD §9.1).
+                    var traffic = root.AddComponent<StealAndRun.AI.TrafficCar>();
+                    ProjectSetup.Set(traffic, "balance", balance);
+                    ProjectSetup.Set(traffic, "vehicle", vehicle);
+                    ProjectSetup.Set(traffic, "motor", motor);
+                    ProjectSetup.Set(traffic, "health", health);
+                }
 
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath(name));
                 Object.DestroyImmediate(root);

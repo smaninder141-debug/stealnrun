@@ -219,6 +219,7 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
 | Interact / enter vehicle | E (tap or hold) | Y |
 | Weapon slot / next / holster | 1–5 (same key again holsters), scroll, H | D-pad left / right, down |
 | Throw / drop bag | G | RB |
+| Siren (cop at the wheel) | Q | D-pad up |
 | Map · Scoreboard | M · Tab | Back · hold Back |
 | Voice / ping | V / middle mouse | LB |
 
@@ -323,6 +324,12 @@ Team spawn points. Safehouse: change clothes (clear heat), free pistol and crowb
   - **Dodge:** a car going faster than **15 km/h** whose path passes within **2.5 m** of them in the next **2 s** makes them step **3.5 m** aside, square to its path, at a run; **1.2 s** later they carry on.
   - **Harm:** they have **100** health. Bullets hurt them as they hurt players; a car hits them at the same speeds (section 6.3: knocked about from 8 km/h, down at 60 km/h). At 0 they lie on the ground for **20 s**, then are back on their feet as a new passer-by somewhere at least **60 m** from every player (or as far from them as the sidewalks go).
   - Running one over is a hit-and-run (section 4.3). Any harm a cop does to one breaks the rules of engagement (section 5).
+- **Traffic** keeps to the right at about **50 km/h** (each driver up to **10 %** faster or slower). It slows for bends (at most **3.5 m/s²** sideways) and brakes at **4 m/s²** for what is ahead: it stays **2.5 m** behind the car in front and stops short of anyone in its lane or about to step into it.
+  - **Lights:** each junction gives its roads green in turn: **14 s** for the main road, **8 s** for the side road, each followed by **3 s** amber and **1.5 s** all red. On amber a driver stops if they can at that braking, and otherwise goes. They stop about 1 m short of the line.
+  - **Giving way:** going straight on beats turning right, which beats turning left (traffic keeps right, so the left turn crosses the oncoming lane). A driver gives way to any car already in the junction on a path that crosses or joins theirs, and to a car with right of way that will reach the junction within **3 s**. Nobody drives into a junction they cannot leave.
+  - **Sirens:** a police car with its siren on within **40 m** that is coming closer (or is close behind) makes traffic pull **1.6 m** to the right and stop. Traffic drives on **2 s** after the siren is gone or off.
+  - Beyond **120 m** from every player, traffic slides along its lanes without physics, still keeping to lights and queues. A wrecked traffic car is cleared once no player is within **60 m**, and another car takes its place at least **60 m** from every player (or as far as the roads allow). A car stuck or off the road for **10 s** is put back on a lane the same way.
+  - Nobody can get into a car while an AI is driving it, except by carjacking (section 7).
 - **Witnesses:** a civilian who sees a crime within 25 m stops, takes out a phone, and reports after 4 s. The report raises heat and puts a marker on the cop map. Scaring them off, breaking line of sight, or being gone before the call ends prevents it. This is the core stealth interaction.
 - Clerks and residents are special civilians tied to targets (section 4.1).
 

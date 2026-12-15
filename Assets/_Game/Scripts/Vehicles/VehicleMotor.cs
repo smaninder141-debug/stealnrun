@@ -143,7 +143,7 @@ namespace StealAndRun.Vehicles
                 if (Handbrake && !front)
                     longitudinal = Mathf.Clamp(-wheelSpeed * cornerMass / dt, -limit, limit);
                 else if (braking)
-                    longitudinal = -Mathf.Sign(forwardSpeed) * def.brake * cornerMass;
+                    longitudinal = -Mathf.Sign(forwardSpeed) * def.brake * cornerMass * Mathf.Abs(throttle);
                 else if (Mathf.Abs(throttle) > 0.05f)
                 {
                     float top = throttle > 0f ? topSpeed : topSpeed * balance.vehicles.reverseSpeedFactor;

@@ -151,6 +151,25 @@ MonoBehaviour:
     replaceMinDistance: 60
     farRange: 120
     senseInterval: 0.25
+  traffic:
+    carCount: 25
+    cruiseKmh: 50
+    cruiseVariation: 0.1
+    cornerAccel: 3.5
+    comfortBrake: 4
+    followGap: 2.5
+    mainGreenSeconds: 14
+    sideGreenSeconds: 8
+    amberSeconds: 3
+    allRedSeconds: 1.5
+    yieldSeconds: 3
+    sirenRange: 40
+    pullOverOffset: 1.6
+    pullOverHoldSeconds: 2
+    senseInterval: 0.1
+    replaceMinDistance: 60
+    stuckSeconds: 10
+    flippedSeconds: 3
   network:
     port: 7777
     maxPlayers: 8
@@ -159,3 +178,4 @@ MonoBehaviour:
     aimAngleSlack: 10
     interactRangeSlack: 1.5
     aiSendRate: 10
+    aiFarSendRate: 2

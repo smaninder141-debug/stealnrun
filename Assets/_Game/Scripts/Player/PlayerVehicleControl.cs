@@ -23,6 +23,7 @@ namespace StealAndRun.Player
             {
                 Vector2 drive = DriveOverride ?? input.Drive;
                 vehicle.Drive(drive.y, drive.x, input.HandbrakeHeld, input.FlipHeld);
+                if (input.SirenPressed && vehicle.TryGetComponent(out StealAndRun.Vehicles.Siren siren)) siren.RequestToggleRpc();
             }
             if (input.ExitPressed)
             {
