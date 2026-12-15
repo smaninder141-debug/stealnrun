@@ -100,6 +100,7 @@ namespace StealAndRun.Loot
             _aimers.RemoveAll(a => a == null || !a.IsSpawned || !CanInteract(a, slack, out _));
             bool heldUp = _aimers.Count > 0;
             if (_heldUp.Value != heldUp) _heldUp.Value = heldUp;
+            foreach (var aimer in _aimers) ServerAddRobber(aimer);
             if (heldUp) ServerWork(Time.deltaTime);
         }
 

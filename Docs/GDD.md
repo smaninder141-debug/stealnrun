@@ -134,7 +134,11 @@ Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
 
 **Being seen:**
 - **Spotted** — a cop (player or AI) has line of sight. You are live on the cops' map with a marker over your head.
+  - Line of sight: a cop who is not downed or busted, within **60 m**, with nothing solid between their eyes and yours. The cars the two of you sit in do not block it. Only a robber with heat can be Spotted.
 - **Hunted** — nobody sees you. Cops see only your last known position as a shrinking search circle.
+  - The circle is **50 m** across the last known position (where a cop last saw you, or where your latest crime was reported) when the trail goes cold, and shrinks to nothing as your heat cools to 0.
+- A robbery alarm gives its heat to every robber who worked the target in that robbery, when it trips, and to anyone who joins in while it rings.
+- Heat is 0 at the start of every match.
 - Heat drops one level for every `12 s × current level` spent Hunted (from 5 to 0 takes 180 s). Being Spotted resets the current step.
 - A **vehicle** you were Spotted in becomes *hot*: getting back in it while any cop sees the car re-spots you. Switch cars or respray.
 

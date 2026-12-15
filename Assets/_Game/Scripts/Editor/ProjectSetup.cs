@@ -163,6 +163,7 @@ namespace StealAndRun.EditorTools
             var matchPlayer = root.AddComponent<MatchPlayer>();
             var carry = root.AddComponent<PlayerCarry>();
             var interactor = root.AddComponent<PlayerInteractor>();
+            var heat = root.AddComponent<StealAndRun.Heat.PlayerHeat>();
 
             // Greybox gun in the right hand; sized and tinted per weapon at run time.
             var gun = Primitive(PrimitiveType.Cube, "Gun", visual, Mat("Grey_Gun", new Color(0.7f, 0.7f, 0.72f), 0.4f), false);
@@ -213,6 +214,8 @@ namespace StealAndRun.EditorTools
             Set(interactor, "balance", balance);
             Set(interactor, "avatar", avatar);
             Set(interactor, "input", input);
+            Set(avatar, "heat", heat);
+            Set(heat, "balance", balance);
             Set(avatar, "bodyRenderer", body.GetComponent<Renderer>());
             Set(matchPlayer, "avatar", avatar);
             Set(health, "balance", balance);
@@ -294,8 +297,11 @@ namespace StealAndRun.EditorTools
             root.AddComponent<NetworkObject>();
             var match = root.AddComponent<MatchManager>();
             var hud = root.AddComponent<StealAndRun.UI.MatchHud>();
+            var heatSystem = root.AddComponent<StealAndRun.Heat.HeatSystem>();
+            root.AddComponent<StealAndRun.UI.CopMarkers>();
             Set(match, "balance", CreateBalance());
             Set(hud, "match", match);
+            Set(heatSystem, "balance", CreateBalance());
 
             EnsureFolder(Path.GetDirectoryName(MatchPrefabPath));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, MatchPrefabPath);

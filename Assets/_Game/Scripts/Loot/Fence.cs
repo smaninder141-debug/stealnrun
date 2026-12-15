@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StealAndRun.Heat;
 using StealAndRun.Match;
 using StealAndRun.Player;
 using StealAndRun.Vehicles;
@@ -14,8 +15,8 @@ namespace StealAndRun.Loot
     /// its favourite categories, less the more it has just bought (demand). The pay goes through
     /// <see cref="MatchManager.ServerFenced"/>, which owns wallets and the Crew Take.
     ///
-    /// One seller at a time per counter. The heat rules (no deals while Spotted or at heat 2+, 80 % at
-    /// heat 1) are in <see cref="MoneyMath"/> already and apply once heat exists (M5.7).
+    /// One seller at a time per counter. No deals while the seller is Spotted or at heat 2+; at heat 1 it
+    /// pays 80 % (<see cref="MoneyMath"/>).
     /// </summary>
     public sealed class Fence : NetworkBehaviour, IInteractable
     {
@@ -66,11 +67,11 @@ namespace StealAndRun.Loot
 
         public bool IsFavourite(LootCategory category) => Array.IndexOf(favourites, category) >= 0;
 
-        /// <summary>What this fence would pay for that bag right now.</summary>
-        public int PriceFor(LootBag bag)
+        /// <summary>What this fence would pay <paramref name="who"/> for that bag right now.</summary>
+        public int PriceFor(LootBag bag, PlayerAvatar who)
         {
             var e = balance.economy;
-            const int heat = 0; // until heat exists (M5.7)
+            int heat = HeatSystem.LevelOf(who);
             return MoneyMath.Payout(bag.Value, IsFavourite(bag.Category), e.favouriteBonus, Demand, heat, e.heatOnePay);
         }
 
@@ -129,15 +130,20 @@ namespace StealAndRun.Loot
             if (who.CurrentVehicle != null || !who.Health.CanAct || who.Match.Team == Team.Cops) return false;
             if (distance > balance.economy.counterRange + rangeSlack) return false;
             if (_seller.Value != NoOne && _seller.Value != who.OwnerClientId) return false; // someone else is at the counter
+            if (!WillDealWith(who)) return false;
             return NextBag(who) != null;
         }
+
+        /// <summary>Not while a cop can see you, and not at heat 2+ (GDD §4.4).</summary>
+        public bool WillDealWith(PlayerAvatar who) =>
+            !HeatSystem.IsSpotted(who) && MoneyMath.FenceWillDeal(HeatSystem.LevelOf(who), balance.economy.refuseAtHeat);
 
         public string Prompt(PlayerAvatar who)
         {
             var bag = NextBag(who);
             if (bag == null) return "";
             string what = bag.IsCarried ? $"the {bag.Category} bag" : $"a {bag.Category} bag from the trunk";
-            string price = $"${PriceFor(bag):N0}" + (IsFavourite(bag.Category) ? $" (+{balance.economy.favouriteBonus * 100f:0}% here)" : "");
+            string price = $"${PriceFor(bag, who):N0}" + (IsFavourite(bag.Category) ? $" (+{balance.economy.favouriteBonus * 100f:0}% here)" : "");
             if (_seller.Value == who.OwnerClientId)
                 return $"Selling {what} to the {displayName}… {SellProgress * 100f:0}% · {price}";
             string demand = Demand < 0.995f ? $" · demand {Demand * 100f:0}%" : "";
@@ -181,7 +187,7 @@ namespace StealAndRun.Loot
         {
             if (bag == null) return;
             var e = balance.economy;
-            int payout = PriceFor(bag);
+            int payout = PriceFor(bag, who);
             var category = bag.Category;
             int value = bag.Value;
             if (MatchManager.Instance != null) MatchManager.Instance.ServerFenced(who.Match, payout);

@@ -88,6 +88,17 @@ namespace StealAndRun.UI
                 Shadowed(new Rect(0, 96, w, 24), take, _label, new Color(1f, 0.9f, 0.4f));
             }
 
+            // ---- Heat (GDD 4.3): plain text until the HUD's heat stars (M5.8)
+            var heat = me.Heat;
+            if (team == Team.Robbers && heat != null && heat.Level > 0)
+            {
+                string line = $"HEAT {heat.Level}   " + (heat.Spotted
+                    ? "SPOTTED — a cop can see you · fences won't deal"
+                    : $"hunted — stay out of sight: clean in {heat.SecondsToCool:0} s"
+                      + (heat.Level >= match.Balance.economy.refuseAtHeat ? " · fences won't deal" : ""));
+                Shadowed(new Rect(0, 120, w, 24), line, _label, heat.Spotted ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.65f, 0.3f));
+            }
+
             if (_open || phase == MatchPhase.Results) DrawPanel(me, phase);
         }
 
@@ -97,7 +108,7 @@ namespace StealAndRun.UI
             var players = MatchPlayer.All;
             float width = 700f, row = 26f;
             float height = 70f + row * (players.Count + 1) + (lobby ? 90f : 16f);
-            var area = new Rect((Screen.width - width) * 0.5f, 120f, width, height);
+            var area = new Rect((Screen.width - width) * 0.5f, 150f, width, height);
 
             var saved = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.75f);

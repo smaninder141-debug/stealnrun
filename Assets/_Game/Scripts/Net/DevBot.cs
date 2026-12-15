@@ -24,6 +24,8 @@ namespace StealAndRun.Net
     ///              laundromat counter and the jewelry bag from the sports car parked in the pawn broker's bay
     ///   recover    as a cop: ready up, and once the host starts the match hold Interact on the loose cash
     ///              bag until it is recovered for the department
+    ///   heat       as a robber: hold up the store until the alarm (heat 2), wait to be Spotted by the host's
+    ///              cop and lost again, then try the laundromat with a bag (it refuses)
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -71,6 +73,7 @@ namespace StealAndRun.Net
                 case "store": yield return Store(); break;
                 case "fence": yield return FenceRun(); break;
                 case "recover": yield return Recover(); break;
+                case "heat": yield return HeatRun(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -404,6 +407,58 @@ namespace StealAndRun.Net
             _me.Interactor.Hold(recovery, false);
             yield return new WaitForSeconds(0.5f);
             Log($"recovered in {Time.time - start - 0.5f:0.0} s: bag gone={cash == null} budget=${match.DepartmentBudget:N0} my recovered={mine.Recovered}");
+        }
+
+        IEnumerator HeatRun()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish} ready={mine.Ready}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            var heat = _me.Heat;
+            var store = RobberyTarget.All[0] as ConvenienceStore;
+            Log($"play: team={mine.Team} heat={heat.Level}");
+
+            // 1. Hold up the store until the clerk trips the alarm.
+            var spot = store.transform.TransformPoint(new Vector3(0f, 0.1f, -1.5f));
+            var look = store.ClerkChest - spot; look.y = 0f;
+            _me.TeleportTo(spot, Quaternion.LookRotation(look));
+            yield return new WaitForSeconds(2f);
+            _me.Weapons.Equip(0);
+            yield return new WaitForSeconds(0.5f);
+            _me.Interactor.Hold(store, true);
+            float deadline = Time.time + 15f;
+            while (!store.AlarmOn && Time.time < deadline) yield return null;
+            _me.Interactor.Hold(store, false);
+            _me.Weapons.Equip(-1);
+            yield return new WaitForSeconds(0.5f);
+            Log($"alarm={store.AlarmOn}: heat={heat.Level} spotted={heat.Spotted} hunted={heat.Hunted} " +
+                $"last known {Vector3.Distance(heat.LastKnown, store.transform.position):0.0} m from the store, circle {heat.SearchRadius:0} m, clean in {heat.SecondsToCool:0} s");
+
+            // 2. The host's cop walks up: Spotted. Then leaves: Hunted again.
+            Log("waiting for a cop");
+            deadline = Time.time + 30f;
+            while (!heat.Spotted && Time.time < deadline) yield return null;
+            Log($"spotted={heat.Spotted} heat={heat.Level} circle={heat.SearchRadius:0}");
+            deadline = Time.time + 30f;
+            while (heat.Spotted && Time.time < deadline) yield return null;
+            yield return new WaitForSeconds(0.3f);
+            Log($"lost: spotted={heat.Spotted} hunted={heat.Hunted} heat={heat.Level} last known {Vector3.Distance(heat.LastKnown, _me.transform.position):0.0} m from me, circle {heat.SearchRadius:0} m, clean in {heat.SecondsToCool:0} s");
+
+            // 3. Too hot for a fence.
+            LootBag cash = null;
+            foreach (var b in LootBag.All) if (b.Category == LootCategory.Cash && b.Source == null) cash = b;
+            yield return GrabBag(cash);
+            Fence laundromat = null;
+            foreach (var f in Fence.All) if (f.DisplayName == "Laundromat") laundromat = f;
+            _me.TeleportTo(laundromat.CounterPosition + Vector3.up * 0.1f, Quaternion.LookRotation(laundromat.transform.forward));
+            yield return new WaitForSeconds(2.5f);
+            Log($"at the laundromat with heat {heat.Level}: will deal={laundromat.WillDealWith(_me)} offered={ReferenceEquals(_me.Interactor.Current, laundromat)}");
         }
 
         IEnumerator GrabBag(LootBag bag)
