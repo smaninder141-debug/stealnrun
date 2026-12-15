@@ -133,6 +133,7 @@ Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
 | Downing an officer | +1 (max 5) |
 
 - **Witnessed** means a cop (player or AI) has line of sight to the robber when it happens, or the victim is the officer. Civilian witnesses phoning it in come with the civilians (section 9.1).
+- **Hit-and-run** is a car hitting a player or a civilian hard enough to hurt them.
 - **Shooting at police** is a shot that hits an officer; a miss is just firing a gun. Downing that officer adds its +1 on top, so shooting a cop down from heat 0 gives heat 4.
 - Carjacking and hotwiring arrive with them (M7.4); a weapon seen by a witness arrives with the civilians and identity rules (M6.3, M7).
 
@@ -317,6 +318,11 @@ Team spawn points. Safehouse: change clothes (clear heat), free pistol and crowb
 ### 9.1 Civilians
 - About **40 pedestrians** on sidewalks and in parks, **25 traffic cars** on a lane network obeying lights.
 - Reactions: gunfire or a visible weapon → panic and flee. Car coming → dodge.
+- **Pedestrians** walk the sidewalks and crossings at the players' walk pace (2.2 m/s) and run at their run pace (5 m/s). They wear the civilian colour, which is also how a clean robber looks to a cop (section 5).
+  - **Panic:** a shot fired within **40 m**, or a drawn weapon they can see within **20 m**, makes them run **25 m** away from it, again and again, for **8 s**. Then they calm down and walk on from the nearest sidewalk point. Any hit panics them too.
+  - **Dodge:** a car going faster than **15 km/h** whose path passes within **2.5 m** of them in the next **2 s** makes them step **3.5 m** aside, square to its path, at a run; **1.2 s** later they carry on.
+  - **Harm:** they have **100** health. Bullets hurt them as they hurt players; a car hits them at the same speeds (section 6.3: knocked about from 8 km/h, down at 60 km/h). At 0 they lie on the ground for **20 s**, then are back on their feet as a new passer-by somewhere at least **60 m** from every player (or as far from them as the sidewalks go).
+  - Running one over is a hit-and-run (section 4.3). Any harm a cop does to one breaks the rules of engagement (section 5).
 - **Witnesses:** a civilian who sees a crime within 25 m stops, takes out a phone, and reports after 4 s. The report raises heat and puts a marker on the cop map. Scaring them off, breaking line of sight, or being gone before the call ends prevents it. This is the core stealth interaction.
 - Clerks and residents are special civilians tied to targets (section 4.1).
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using StealAndRun.AI;
 using StealAndRun.Loot;
 using StealAndRun.Match;
 using StealAndRun.Player;
@@ -38,6 +39,10 @@ namespace StealAndRun.Net
     ///              while the cop watches it (refused), then again once the cop has gone (heat cleared in 3 s)
     ///   heat       as a robber: hold up the store until the alarm (heat 2), wait to be Spotted by the host's
     ///              cop and lost again, then try the laundromat with a bag (it refuses)
+    ///   peds       as a cop against the host's clean robber (dev.host = civilian): count the pedestrians and their
+    ///              pose updates, see the robber with no name tag until it takes a gun out, panic a pedestrian
+    ///              with a drawn gun, shoot one (fined), drive at one (it steps aside), run one down at 80 km/h
+    ///              (fined again), and see it come back elsewhere
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -91,6 +96,7 @@ namespace StealAndRun.Net
                 case "search": yield return Search(); break;
                 case "roe": yield return RulesOfEngagement(); break;
                 case "clothes": yield return ChangeClothes(); break;
+                case "peds": yield return Pedestrians(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -630,7 +636,7 @@ namespace StealAndRun.Net
             Log($"play: me={mine.Team}, the other player is {robber.Match.Team}, budget {MoneyMath.Dollars(match.DepartmentBudget)}");
 
             var weapons = _me.Weapons;
-            var hud = FindFirstObjectByType<GameHud>();
+            var hud = FindAnyObjectByType<GameHud>();
             _me.TeleportTo(robber.transform.position + new Vector3(8f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
             yield return new WaitForSeconds(2f);
 
@@ -680,7 +686,7 @@ namespace StealAndRun.Net
             PlayerAvatar cop = null;
             yield return FindOther(o => cop = o);
             var heat = _me.Heat;
-            var wardrobe = FindFirstObjectByType<StealAndRun.Heat.Wardrobe>();
+            var wardrobe = FindAnyObjectByType<StealAndRun.Heat.Wardrobe>();
             Log($"play: me={mine.Team}, the other player is {cop.Match.Team}; wardrobe found={wardrobe != null}");
 
             // 1. Get some heat in front of the cop.
@@ -717,6 +723,197 @@ namespace StealAndRun.Net
             while (heat.Level > 0 && Time.time < deadline) yield return null;
             _me.Interactor.Hold(wardrobe, false);
             Log($"changed clothes: heat {before} -> {heat.Level} after {Time.time - start:0.0} s (halfway: \"{halfway}\"), spotted={heat.Spotted}, looks clean to cops={TeamMath.LooksClean(Team.Cops, mine.Team, heat.Level)}");
+        }
+
+        IEnumerator Pedestrians()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Cops);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            PlayerAvatar robber = null;
+            yield return FindOther(o => robber = o);
+            var weapons = _me.Weapons;
+            var peds = Pedestrian.All;
+
+            // 1. What this client sees: every pedestrian, a pose about 10 times a second, smoothed in between.
+            int posesBefore = 0, civilian = 0;
+            foreach (var p in peds) { posesBefore += p.PosesReceived; if (p.BodyColour == TeamColors.Civilian) civilian++; }
+            var watched = NearestPedestrian(_me.transform.position, 0f);
+            Vector3 last = watched.transform.position;
+            float t0 = Time.time, path = 0f, maxStep = 0f;
+            int frames = 0, still = 0;
+            while (Time.time - t0 < 3f)
+            {
+                yield return null;
+                float step = Flat(last, watched.transform.position);
+                last = watched.transform.position;
+                path += step;
+                maxStep = Mathf.Max(maxStep, step);
+                frames++;
+                if (step < 0.0005f) still++;
+            }
+            int posesAfter = 0;
+            foreach (var p in peds) posesAfter += p.PosesReceived;
+            Log($"I see {peds.Count} pedestrians, {civilian} in civilian colours; {(posesAfter - posesBefore) / (peds.Count * (Time.time - t0)):0.0} poses a second each; "
+                + $"the nearest ({watched.Mood}) moved {path:0.0} m in 3 s, at most {maxStep:0.000} m in a frame, still in {still} of {frames} frames");
+
+            // 2. A clean robber looks like one of them: no name tag. With a gun out it is a robber again.
+            _me.TeleportTo(robber.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            yield return new WaitForSeconds(2f);
+            Log($"the robber 6 m away, clean: heat {robber.Heat.Level}, name tag shown={robber.NameTagShown}, civilian colours={robber.BodyColour == TeamColors.Civilian}");
+            float deadline = Time.time + 15f;
+            while (robber.Heat.Level == 0 && Time.time < deadline) yield return null;
+            yield return null;
+            Log($"the robber took a gun out: heat {robber.Heat.Level}, name tag shown={robber.NameTagShown}, civilian colours={robber.BodyColour == TeamColors.Civilian}");
+            yield return new WaitForSeconds(3f);
+
+            // 3. A drawn gun 5 m from a pedestrian: they panic and run (as seen here).
+            var near = NearestPedestrian(_me.transform.position, 0f);
+            Vector3 side = Vector3.Cross(Vector3.up, Flatten(near.transform.forward)).normalized;
+            _me.TeleportTo(near.transform.position + side * 5f + Vector3.up * 0.1f, Quaternion.LookRotation(-side));
+            yield return new WaitForSeconds(1f);
+            weapons.Equip(0);
+            float drawn = Time.time;
+            deadline = Time.time + 2f;
+            while (!near.IsPanicked && Time.time < deadline) yield return null;
+            float panickedAfter = Time.time - drawn, d0 = Flat(near.transform.position, _me.transform.position);
+            yield return new WaitForSeconds(1.5f);
+            Log($"gun out {d0:0.0} m from a pedestrian: panicked={near.IsPanicked} after {panickedAfter:0.00} s, 1.5 s later {Flat(near.transform.position, _me.transform.position):0.0} m away");
+            weapons.Equip(-1);
+
+            // 4. Shooting a civilian is never allowed.
+            var shot = NearestPedestrian(_me.transform.position, 15f);
+            side = Vector3.Cross(Vector3.up, Flatten(shot.transform.forward)).normalized;
+            _me.TeleportTo(shot.transform.position + side * 6f + Vector3.up * 0.1f, Quaternion.LookRotation(-side));
+            yield return new WaitForSeconds(2f);
+            int budget = match.DepartmentBudget;
+            yield return ShootAtPedestrian(shot);
+            yield return new WaitForSeconds(0.5f);
+            Log($"pistol hit on a pedestrian (health {shot.Health:0}, {shot.Mood}): budget {MoneyMath.Dollars(budget)} -> {MoneyMath.Dollars(match.DepartmentBudget)}, locked={weapons.IsLocked} ({weapons.LockedSecondsLeft:0.0} s)");
+            weapons.Equip(-1);
+            while (weapons.IsLocked) yield return null;
+
+            // 5. Cars: one coming makes a pedestrian step aside; 80 km/h from 10 m is too fast to dodge.
+            Vehicle car = null;
+            yield return FindCar("vehicle.sedan", c => car = c);
+            yield return Enter(car);
+            if (_me.CurrentVehicle != car) yield break;
+            var control = _me.GetComponent<PlayerVehicleControl>();
+            float carY = car.transform.position.y;
+
+            var walker = MidSidewalkPedestrian(_me.transform.position);
+            Vector3 along = Flatten(walker.transform.forward).normalized;
+            Vector3 start = walker.transform.position - along * 22f;
+            yield return MoveCar(car, new Vector3(start.x, carY, start.z), Quaternion.LookRotation(along));
+            float health = walker.Health;
+            bool dodged = false;
+            control.DriveOverride = new Vector2(0f, 1f);
+            deadline = Time.time + 6f;
+            float topKmh = 0f, closest = float.MaxValue;
+            while (Time.time < deadline && Vector3.Dot(walker.transform.position - car.transform.position, car.transform.forward) > -4f)
+            {
+                dodged |= walker.IsDodging;
+                topKmh = Mathf.Max(topKmh, car.Motor.SpeedKmh);
+                closest = Mathf.Min(closest, Flat(walker.transform.position, car.Centre));
+                yield return null;
+            }
+            control.DriveOverride = new Vector2(0f, -1f);
+            yield return new WaitForSeconds(1.5f);
+            control.DriveOverride = Vector2.zero;
+            Log($"drove at a pedestrian at up to {topKmh:0} km/h: stepped aside={dodged}, closest {closest:0.0} m from the car's middle, health {health:0} -> {walker.Health:0}, {walker.Mood}");
+
+            var victim = MidSidewalkPedestrian(_me.transform.position);
+            along = Flatten(victim.transform.forward).normalized;
+            start = victim.transform.position - along * 6f;
+            yield return MoveCar(car, new Vector3(start.x, carY, start.z), Quaternion.LookRotation(along));
+            budget = match.DepartmentBudget;
+            int life = victim.Life;
+            control.DriveOverride = new Vector2(0f, 1f);
+            car.Motor.Body.linearVelocity = Flatten(victim.transform.position - car.transform.position).normalized * 22.5f;
+            deadline = Time.time + 2f;
+            while (!victim.IsDown && Time.time < deadline) yield return null;
+            float kmh = car.Motor.SpeedKmh;
+            control.DriveOverride = new Vector2(0f, -1f);
+            yield return new WaitForSeconds(0.5f);
+            Log($"ran a pedestrian down at {kmh:0} km/h: down={victim.IsDown} (health {victim.Health:0}, lying={Mathf.Abs(Mathf.DeltaAngle(victim.transform.Find("Visual").localEulerAngles.x, 90f)) < 1f}), "
+                + $"budget {MoneyMath.Dollars(budget)} -> {MoneyMath.Dollars(match.DepartmentBudget)}, locked={weapons.IsLocked}");
+            yield return new WaitForSeconds(1.5f);
+            control.DriveOverride = Vector2.zero;
+            yield return GetOut(car);
+
+            // 6. Some time later they are back on their feet, somewhere no player is.
+            Vector3 downAt = victim.transform.position;
+            deadline = Time.time + 30f;
+            while (victim.Life == life && Time.time < deadline) yield return null;
+            yield return null;
+            float nearestPlayer = float.MaxValue;
+            foreach (var p in PlayerAvatar.All) nearestPlayer = Mathf.Min(nearestPlayer, Flat(p.transform.position, victim.transform.position));
+            Log($"the pedestrian is back: life {life} -> {victim.Life}, {victim.Mood}, health {victim.Health:0}, {Flat(downAt, victim.transform.position):0} m from where they fell, {nearestPlayer:0} m from the nearest player");
+        }
+
+        static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+        static Vector3 Flatten(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        /// <summary>The nearest pedestrian walking calmly at least <paramref name="minDistance"/> away.</summary>
+        static Pedestrian NearestPedestrian(Vector3 from, float minDistance)
+        {
+            Pedestrian best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var p in Pedestrian.All)
+            {
+                float d = Flat(from, p.transform.position);
+                if (p.Mood != PedestrianMood.Walking || d < minDistance || d >= bestDistance) continue;
+                best = p;
+                bestDistance = d;
+            }
+            return best;
+        }
+
+        /// <summary>A calm pedestrian well along a straight stretch of sidewalk, walking along it: room to drive at them.</summary>
+        static Pedestrian MidSidewalkPedestrian(Vector3 from)
+        {
+            var graph = SidewalkGraph.Instance;
+            Pedestrian best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var p in Pedestrian.All)
+            {
+                if (p.Mood != PedestrianMood.Walking) continue;
+                Vector3 f = Flatten(p.transform.forward).normalized;
+                if (Mathf.Max(Mathf.Abs(f.x), Mathf.Abs(f.z)) < 0.97f) continue;
+                float toNode = float.MaxValue;
+                for (int i = 0; i < graph.Count; i++) toNode = Mathf.Min(toNode, Flat(graph.Point(i), p.transform.position));
+                if (toNode < 22f) continue;
+                bool alone = true;
+                foreach (var q in Pedestrian.All)
+                    if (q != p && Flat(q.transform.position, p.transform.position) < 8f) alone = false;
+                if (!alone) continue;
+                float d = Flat(from, p.transform.position);
+                if (d < bestDistance) { best = p; bestDistance = d; }
+            }
+            return best ?? NearestPedestrian(from, 0f);
+        }
+
+        IEnumerator ShootAtPedestrian(Pedestrian target)
+        {
+            var weapons = _me.Weapons;
+            weapons.Equip(0);
+            yield return new WaitForSeconds(0.3f);
+            int before = weapons.HitsConfirmed;
+            float deadline = Time.time + 4f;
+            while (weapons.HitsConfirmed == before && !weapons.IsLocked && Time.time < deadline)
+            {
+                weapons.TryFire(target.transform.position + Vector3.up * 1.2f, true);
+                yield return null;
+            }
+            deadline = Time.time + 1f;
+            while (weapons.HitsConfirmed == before && Time.time < deadline) yield return null;
+            Log($"Pistol at a pedestrian: hits confirmed {weapons.HitsConfirmed - before}");
         }
 
         /// <summary>Draw weapon <paramref name="index"/> and fire at <paramref name="target"/> until a hit is confirmed.</summary>

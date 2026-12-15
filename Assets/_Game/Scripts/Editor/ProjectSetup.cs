@@ -45,6 +45,7 @@ namespace StealAndRun.EditorTools
             TargetSetup.BuildAll();
             FenceSetup.BuildPrefabs();
             SafehouseSetup.BuildPrefabs();
+            AISetup.BuildPedestrianPrefab();
             BuildNetworkPrefab();
             BuildSandboxScene();
             BuildBootScene();
@@ -490,6 +491,9 @@ namespace StealAndRun.EditorTools
 
             // The Safehouse wardrobe: change clothes to clear heat (GDD §8.3).
             SafehouseSetup.AddSandboxSafehouse(world);
+
+            // Pedestrians on sidewalks along the road loop (GDD §9.1).
+            AISetup.AddSandboxPedestrians(world);
 
             // Dev bootstrap
             var dev = new GameObject("DevAutoHost");

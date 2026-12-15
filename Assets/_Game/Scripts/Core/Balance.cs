@@ -196,6 +196,8 @@ namespace StealAndRun
             public float aimAngleSlack = 10f;
             [Tooltip("Extra reach (m) the server allows on Interact, because it sees the player a moment late.")]
             public float interactRangeSlack = 1.5f;
+            [Tooltip("How often a second the server sends each AI's position (TECH 2: AI transforms at 10 Hz).")]
+            public float aiSendRate = 10f;
         }
 
         [Serializable]
@@ -239,6 +241,44 @@ namespace StealAndRun
             public int arrestPayBase = 500;
             [Tooltip("...plus this times the robber's heat.")]
             public int arrestPayPerHeat = 300;
+        }
+
+        [Serializable]
+        public sealed class Civilians
+        {
+            [Header("Pedestrians - GDD 9.1")]
+            [Tooltip("Pedestrians in the world at once. They walk at the players' walk speed and flee at their run speed.")]
+            public int pedestrianCount = 40;
+            public float health = 100f;
+
+            [Header("Panic - GDD 9.1")]
+            [Tooltip("A shot anywhere within this range panics a pedestrian (m).")]
+            public float hearGunfireRange = 40f;
+            [Tooltip("A drawn weapon a pedestrian can see within this range panics them (m).")]
+            public float seeWeaponRange = 20f;
+            public float panicSeconds = 8f;
+            [Tooltip("How far a panicked pedestrian runs before choosing a new spot further from the danger (m).")]
+            public float fleeDistance = 25f;
+
+            [Header("Dodging cars - GDD 9.1")]
+            public float dodgeMinKmh = 15f;
+            [Tooltip("A car whose path passes this close (m) within the look-ahead makes a pedestrian step aside.")]
+            public float dodgeRadius = 2.5f;
+            public float dodgeLookAheadSeconds = 2f;
+            public float dodgeStep = 3.5f;
+            public float dodgeSeconds = 1.2f;
+
+            [Header("Down")]
+            [Tooltip("A pedestrian at 0 health lies down this long, then walks on elsewhere, out of every player's way.")]
+            public float downSeconds = 20f;
+            [Tooltip("Where they come back: at least this far from every player (m).")]
+            public float replaceMinDistance = 60f;
+
+            [Header("Simulation - TECH 2")]
+            [Tooltip("Beyond this distance from every player a pedestrian moves in the cheap far mode (m).")]
+            public float farRange = 120f;
+            [Tooltip("How often a pedestrian near players looks for weapons and cars (s).")]
+            public float senseInterval = 0.25f;
         }
 
         [Serializable]
@@ -302,6 +342,7 @@ namespace StealAndRun
         public Loot loot = new Loot();
         public Economy economy = new Economy();
         public HeatRules heat = new HeatRules();
+        public Civilians civilians = new Civilians();
         public Network network = new Network();
     }
 }

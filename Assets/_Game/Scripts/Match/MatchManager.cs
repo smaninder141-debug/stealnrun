@@ -1,4 +1,5 @@
 using System;
+using StealAndRun.AI;
 using StealAndRun.Heat;
 using StealAndRun.Loot;
 using StealAndRun.Player;
@@ -69,6 +70,7 @@ namespace StealAndRun.Match
             PlayerHealth.WentDown += OnWentDown;
             PlayerHealth.Damaged += OnDamaged;
             PlayerHealth.Stunned += OnHarmed;
+            Pedestrian.Hurt += OnCivilianHurt;
             _rosterDirty = true;
         }
 
@@ -79,6 +81,7 @@ namespace StealAndRun.Match
             PlayerHealth.WentDown -= OnWentDown;
             PlayerHealth.Damaged -= OnDamaged;
             PlayerHealth.Stunned -= OnHarmed;
+            Pedestrian.Hurt -= OnCivilianHurt;
             if (Instance == this) Instance = null;
         }
 
@@ -285,11 +288,24 @@ namespace StealAndRun.Match
             if (cop == null || cop == victim.Avatar || cop.Weapons == null || cop.Weapons.IsLocked) return;
             var target = victim.Avatar.Match;
             if (!TeamMath.LooksClean(cop.Match.Team, target.Team, HeatSystem.LevelOf(victim.Avatar))) return;
+            FineCop(cop, $"{victim.Avatar.PlayerName.Value}, who was clean");
+        }
 
+        /// <summary>Server: any cop who hurts a civilian, by bullet, dart or car, breaks the rules of engagement.</summary>
+        void OnCivilianHurt(Pedestrian civilian, ulong attackerClientId)
+        {
+            if (Phase != MatchPhase.Play || attackerClientId == PlayerHealth.NoOne) return;
+            var cop = PlayerAvatar.Find(attackerClientId);
+            if (cop == null || cop.Match.Team != Team.Cops || cop.Weapons == null || cop.Weapons.IsLocked) return;
+            FineCop(cop, "a civilian");
+        }
+
+        void FineCop(PlayerAvatar cop, string whom)
+        {
             var rules = balance.match;
             _budget.Value -= rules.roeFine;
             cop.Weapons.ServerLock(rules.roeWeaponLockSeconds);
-            Debug.Log($"[Match] rules of engagement: {cop.PlayerName.Value} hurt {victim.Avatar.PlayerName.Value}, who was clean: "
+            Debug.Log($"[Match] rules of engagement: {cop.PlayerName.Value} hurt {whom}: "
                 + $"-${rules.roeFine:N0} (budget {MoneyMath.Dollars(DepartmentBudget)}), weapons locked {rules.roeWeaponLockSeconds:0} s");
         }
 

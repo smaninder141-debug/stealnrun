@@ -116,6 +116,14 @@ namespace StealAndRun.EditorTools
                 box.size = new Vector3(size.x, bodyHeight, size.z);
                 box.sharedMaterial = physicsMaterial;
 
+                // Pedestrians walk round a parked car (the server turns this on: Vehicle.OnNetworkSpawn).
+                var obstacle = root.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+                obstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+                obstacle.center = box.center;
+                obstacle.size = box.size;
+                obstacle.carving = true;
+                obstacle.carveOnlyStationary = true;
+
                 var visual = new GameObject("Visual").transform;
                 visual.SetParent(root.transform, false);
 

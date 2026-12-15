@@ -1,0 +1,145 @@
+using StealAndRun.AI;
+using Unity.Netcode;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace StealAndRun.EditorTools
+{
+    /// <summary>
+    /// The living city's people (GDD §9.1): the pedestrian prefab, built to look exactly like a player's body, and
+    /// for the Sandbox the sidewalks along the road loop, the graph pedestrians walk and the spawner.
+    /// </summary>
+    public static class AISetup
+    {
+        const string PrefabDir = ProjectSetup.Root + "/Prefabs/AI";
+        const string PedestrianPath = PrefabDir + "/Pedestrian.prefab";
+        const string BalancePath = ProjectSetup.Root + "/Data/Balance.asset";
+
+        // The Sandbox road loop is 120 m square and 10 m wide (ProjectSetup): a 3 m sidewalk on each side of it.
+        const float InnerRing = 53.5f, OuterRing = 66.5f, SidewalkWidth = 3f, RoadEdgeInner = 55f;
+
+        [MenuItem("Steal and Run/Setup/Pedestrian Prefab", priority = 47)]
+        public static GameObject BuildPedestrianPrefab()
+        {
+            var balance = AssetDatabase.LoadAssetAtPath<Balance>(BalancePath);
+            var f = balance.onFoot;
+            ProjectSetup.EnsureFolder(PrefabDir);
+
+            var root = new GameObject("Pedestrian") { layer = Layers.AI };
+            var agent = root.AddComponent<NavMeshAgent>();
+            agent.radius = f.radius;
+            agent.height = f.standHeight;
+            agent.speed = f.walkSpeed;
+            agent.acceleration = 12f;
+            agent.angularSpeed = 540f;
+            agent.stoppingDistance = 0.2f;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
+            agent.enabled = false; // the server turns it on near players
+
+            var capsule = root.AddComponent<CapsuleCollider>();
+            capsule.radius = f.radius;
+            capsule.height = f.standHeight;
+            capsule.center = new Vector3(0f, f.standHeight * 0.5f, 0f);
+            var rb = root.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.useGravity = false;
+
+            // Exactly the player's greybox body (ProjectSetup.BuildPlayerPrefab), in the civilian colour at run time.
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root.transform, false);
+            var body = ProjectSetup.Primitive(PrimitiveType.Capsule, "Body", visual, ProjectSetup.Mat("Grey_Player", new Color(0.95f, 0.55f, 0.15f)), false);
+            body.transform.localPosition = new Vector3(0f, f.standHeight * 0.5f, 0f);
+            body.transform.localScale = new Vector3(f.radius * 2f, f.standHeight * 0.5f, f.radius * 2f);
+            var nose = ProjectSetup.Primitive(PrimitiveType.Cube, "Facing", visual, ProjectSetup.Mat("Grey_Dark", new Color(0.12f, 0.12f, 0.14f)), false);
+            nose.transform.localPosition = new Vector3(0f, f.standHeight * 0.85f, f.radius);
+            nose.transform.localScale = new Vector3(0.3f, 0.12f, 0.25f);
+
+            var hitboxObject = new GameObject("Hitbox") { layer = Layers.Hitbox };
+            hitboxObject.transform.SetParent(root.transform, false);
+            var hitbox = hitboxObject.AddComponent<CapsuleCollider>();
+            hitbox.isTrigger = true;
+            hitbox.radius = f.radius;
+            hitbox.height = f.standHeight;
+            hitbox.center = new Vector3(0f, f.standHeight * 0.5f, 0f);
+
+            root.AddComponent<NetworkObject>();
+            var pedestrian = root.AddComponent<Pedestrian>();
+            ProjectSetup.Set(pedestrian, "balance", balance);
+            ProjectSetup.Set(pedestrian, "agent", agent);
+            ProjectSetup.Set(pedestrian, "body", capsule);
+            ProjectSetup.Set(pedestrian, "visual", visual);
+            ProjectSetup.Set(pedestrian, "bodyRenderer", body.GetComponent<Renderer>());
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PedestrianPath);
+            Object.DestroyImmediate(root);
+            ProjectSetup.RegisterNetworkPrefab(prefab);
+            AssetDatabase.SaveAssets();
+            return prefab;
+        }
+
+        /// <summary>Sidewalks either side of the Sandbox road loop, a crossing in the middle of each side, and the walkers.</summary>
+        public static void AddSandboxPedestrians(Transform world)
+        {
+            var prefab = BuildPedestrianPrefab();
+            var balance = AssetDatabase.LoadAssetAtPath<Balance>(BalancePath);
+            var paving = ProjectSetup.Mat("Grey_Sidewalk", new Color(0.62f, 0.62f, 0.6f));
+            var zebra = ProjectSetup.Mat("Grey_Crossing", new Color(0.92f, 0.92f, 0.9f));
+
+            var walks = new GameObject("Sidewalks").transform;
+            walks.SetParent(world, false);
+            foreach (float d in new[] { InnerRing, OuterRing })
+            {
+                ProjectSetup.Deco($"Sidewalk_N_{d}", walks, new Vector3(0f, 0.015f, d), new Vector3(2f * d + SidewalkWidth, 0.02f, SidewalkWidth), paving);
+                ProjectSetup.Deco($"Sidewalk_S_{d}", walks, new Vector3(0f, 0.015f, -d), new Vector3(2f * d + SidewalkWidth, 0.02f, SidewalkWidth), paving);
+                ProjectSetup.Deco($"Sidewalk_E_{d}", walks, new Vector3(d, 0.015f, 0f), new Vector3(SidewalkWidth, 0.02f, 2f * d - SidewalkWidth), paving);
+                ProjectSetup.Deco($"Sidewalk_W_{d}", walks, new Vector3(-d, 0.015f, 0f), new Vector3(SidewalkWidth, 0.02f, 2f * d - SidewalkWidth), paving);
+            }
+            // Zebra crossings: bars along the traffic, stepped over one by one.
+            float across = OuterRing - InnerRing - SidewalkWidth; // 10 m of road
+            for (int side = 0; side < 4; side++)
+            {
+                var rot = Quaternion.Euler(0f, side * 90f, 0f);
+                for (int k = 0; k < 8; k++)
+                {
+                    float z = RoadEdgeInner + 0.6f + k * (across - 1.2f) / 7f;
+                    var bar = ProjectSetup.Deco($"Crossing_{side}_{k}", walks, rot * new Vector3(0f, 0.03f, z), new Vector3(SidewalkWidth, 0.02f, 0.6f), zebra);
+                    bar.transform.rotation = rot;
+                }
+            }
+
+            // The graph: each ring in order N, NE, E, SE, S, SW, W, NW; crossings join the middles of the sides.
+            var nodes = new Vector3[16];
+            var ring = new[] { new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0), new Vector2(1, -1), new Vector2(0, -1), new Vector2(-1, -1), new Vector2(-1, 0), new Vector2(-1, 1) };
+            for (int i = 0; i < 8; i++)
+            {
+                nodes[i] = new Vector3(ring[i].x * InnerRing, 0f, ring[i].y * InnerRing);
+                nodes[8 + i] = new Vector3(ring[i].x * OuterRing, 0f, ring[i].y * OuterRing);
+            }
+            var links = new System.Collections.Generic.List<Vector2Int>();
+            for (int i = 0; i < 8; i++)
+            {
+                links.Add(new Vector2Int(i, (i + 1) % 8));
+                links.Add(new Vector2Int(8 + i, 8 + (i + 1) % 8));
+            }
+            for (int i = 0; i < 8; i += 2) links.Add(new Vector2Int(i, 8 + i));
+
+            var graphObject = new GameObject("SidewalkGraph");
+            var graph = graphObject.AddComponent<SidewalkGraph>();
+            var so = new SerializedObject(graph);
+            var nodeArray = so.FindProperty("nodes");
+            nodeArray.arraySize = nodes.Length;
+            for (int i = 0; i < nodes.Length; i++) nodeArray.GetArrayElementAtIndex(i).vector3Value = nodes[i];
+            var linkArray = so.FindProperty("links");
+            linkArray.arraySize = links.Count;
+            for (int i = 0; i < links.Count; i++) linkArray.GetArrayElementAtIndex(i).vector2IntValue = links[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var spawnerObject = new GameObject("PedestrianSpawner");
+            var spawner = spawnerObject.AddComponent<PedestrianSpawner>();
+            ProjectSetup.Set(spawner, "balance", balance);
+            ProjectSetup.Set(spawner, "prefab", prefab.GetComponent<Pedestrian>());
+            ProjectSetup.Set(spawner, "graph", graph);
+        }
+    }
+}
