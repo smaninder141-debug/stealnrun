@@ -24,6 +24,7 @@ namespace StealAndRun.Match
         readonly NetworkVariable<int> _matchNumber = new NetworkVariable<int>(0);
         readonly NetworkVariable<int> _crewTake = new NetworkVariable<int>(0);
         readonly NetworkVariable<int> _takeTarget = new NetworkVariable<int>(0);
+        readonly NetworkVariable<int> _budget = new NetworkVariable<int>(0);
 
         bool _rosterDirty;
 
@@ -39,8 +40,12 @@ namespace StealAndRun.Match
         public int CrewTake => _crewTake.Value;
         /// <summary>The Crew Take that wins it for the robbers; set when the match starts.</summary>
         public int TakeTarget => _takeTarget.Value;
+        /// <summary>The cops' shared money from arrests and recovered loot (GDD §3.4, §5).</summary>
+        public int DepartmentBudget => _budget.Value;
         /// <summary>Fences deal only while the match is being played.</summary>
-        public static bool FencesOpenNow => Instance == null || Instance.Phase == MatchPhase.Play;
+        public static bool FencesOpenNow => PlayingNow;
+        /// <summary>A match is being played (or there is no match object: plain test scenes). Money counts only now.</summary>
+        public static bool PlayingNow => Instance == null || Instance.Phase == MatchPhase.Play;
         /// <summary>How many matches have started in this session.</summary>
         public int MatchNumber => _matchNumber.Value;
         public float SecondsLeft => Phase == MatchPhase.Lobby || !IsSpawned ? 0f
@@ -134,6 +139,7 @@ namespace StealAndRun.Match
                     TeamManager.AssignTeams(MatchPlayer.All, m.copsByPlayerCount);
                     foreach (var player in MatchPlayer.All) player.ServerResetScore();
                     _crewTake.Value = 0;
+                    _budget.Value = 0;
                     _takeTarget.Value = MoneyMath.TakeTarget(CountRobbers(), balance.economy.takeTargetPerRobber);
                     ServerResetWorld();
                     break;
@@ -173,6 +179,19 @@ namespace StealAndRun.Match
                 _winner.Value = Team.Robbers;
                 ServerEnter(MatchPhase.Results);
             }
+        }
+
+        /// <summary>
+        /// Server, from a bag: <paramref name="cop"/> recovered a bag worth <paramref name="value"/>. The department
+        /// earns its share (GDD §4.2, §5).
+        /// </summary>
+        public void ServerRecovered(MatchPlayer cop, int value)
+        {
+            if (!IsServer || Phase != MatchPhase.Play || cop == null) return;
+            int pay = MoneyMath.RecoverPay(value, balance.economy.recoverShare);
+            _budget.Value += pay;
+            cop.ServerAddRecovered();
+            Debug.Log($"[Match] {cop.Avatar.PlayerName.Value} recovered a ${value:N0} bag: +${pay:N0}, budget ${DepartmentBudget:N0}");
         }
 
         /// <summary>Cars back where they were parked, every player whole and at their spawn point.</summary>
@@ -230,11 +249,15 @@ namespace StealAndRun.Match
             }
             player.ServerAddBusted();
             if (cop != null) cop.ServerAddArrest();
-            // Bail off the Crew Take and 30 % of the wallet (GDD §3.3, §4.5). Heat arrives in M5.7; until then
-            // every robber is at heat 0, which pays the minimum bail.
+            // Bail off the Crew Take, 30 % of the wallet, and arrest pay to the department (GDD §3.3, §4.5, §5).
+            // Heat arrives in M5.7; until then every robber is at heat 0: minimum bail, base arrest pay.
             const int heat = 0;
             var e = balance.economy;
-            if (Phase == MatchPhase.Play) _crewTake.Value = MoneyMath.TakeAfterBail(CrewTake, MoneyMath.Bail(heat, e.bailPerHeat));
+            if (Phase == MatchPhase.Play)
+            {
+                _crewTake.Value = MoneyMath.TakeAfterBail(CrewTake, MoneyMath.Bail(heat, e.bailPerHeat));
+                if (cop != null) _budget.Value += MoneyMath.ArrestPay(heat, e.arrestPayBase, e.arrestPayPerHeat);
+            }
             player.ServerSetWallet(MoneyMath.WalletAfterBust(player.Wallet, e.bustWalletLoss));
             victim.ServerBust(balance.match.robberRespawnSeconds);
             Debug.Log($"[Match] {player.Avatar.PlayerName.Value} busted" + (cop != null ? $" by {cop.Avatar.PlayerName.Value}" : " (time ran out)"));

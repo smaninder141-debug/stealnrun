@@ -25,6 +25,14 @@ namespace StealAndRun.Match
         public static int WalletAfterBust(int wallet, float lossShare) =>
             Mathf.Max(0, wallet - Mathf.RoundToInt(wallet * lossShare));
 
+        // ------------------------------------------------------------ department budget
+
+        /// <summary>Arrest pay to the department: base plus per-heat amount times the robber's heat (GDD §5).</summary>
+        public static int ArrestPay(int heat, int basePay, int perHeat) => basePay + Mathf.Max(0, heat) * perHeat;
+
+        /// <summary>What the department earns for a recovered bag: a share of its value, in whole dollars.</summary>
+        public static int RecoverPay(int value, float share) => Mathf.RoundToInt(value * share);
+
         // ------------------------------------------------------------ fences
 
         /// <summary>A fence deals only below the refusal heat.</summary>

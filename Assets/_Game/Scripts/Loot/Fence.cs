@@ -188,7 +188,7 @@ namespace StealAndRun.Loot
 
             _demand.Value = MoneyMath.DemandAfterSale(Demand, e.demandDropPerSale, e.demandFloor);
             _demandSince.Value = NetworkManager.ServerTime.Time;
-            bag.ServerSell();
+            bag.ServerRemove();
             Debug.Log($"[Fence] {displayName}: {who.PlayerName.Value} sold {category} ${value:N0} for ${payout:N0}; demand now {_demand.Value:P0}");
             Sold?.Invoke(this, who, category, value, payout);
         }

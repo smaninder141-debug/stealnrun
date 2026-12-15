@@ -53,6 +53,17 @@ namespace StealAndRun.Tests
         }
 
         [Test]
+        public void The_department_earns_500_plus_300_per_heat_an_arrest_and_a_quarter_of_a_recovered_bag()
+        {
+            Assert.AreEqual(500, MoneyMath.ArrestPay(0, 500, 300), "a clean robber");
+            Assert.AreEqual(1400, MoneyMath.ArrestPay(3, 500, 300));
+            Assert.AreEqual(2000, MoneyMath.ArrestPay(5, 500, 300));
+            Assert.AreEqual(300, MoneyMath.RecoverPay(1200, 0.25f));
+            Assert.AreEqual(375, MoneyMath.RecoverPay(1500, 0.25f));
+            Assert.AreEqual(1500, MoneyMath.RecoverPay(6000, 0.25f));
+        }
+
+        [Test]
         public void Demand_drops_8_points_a_sale_to_60_percent_and_recovers_2_points_every_10_s()
         {
             float d = 1f;

@@ -69,6 +69,7 @@ namespace StealAndRun.Player
             _scripted = holding;
             if (holding) _holding = target;
             else if (_holding == target) _holding = null;
+            if (target.Behaviour == null || !target.Behaviour.IsSpawned) return; // gone (sold, recovered): nothing to tell
             RequestHoldRpc(target.Behaviour, holding);
         }
 

@@ -223,6 +223,16 @@ namespace StealAndRun
             public float heatOnePay = 0.8f;
             [Tooltip("Fences refuse robbers at this heat or more.")]
             public int refuseAtHeat = 2;
+
+            [Header("Department budget - GDD 4.2, 5")]
+            [Tooltip("Seconds a cop holds Interact on a loose bag to recover it.")]
+            public float recoverSeconds = 2f;
+            [Tooltip("Share of a recovered bag's value paid to the department.")]
+            public float recoverShare = 0.25f;
+            [Tooltip("Arrest pay: this...")]
+            public int arrestPayBase = 500;
+            [Tooltip("...plus this times the robber's heat.")]
+            public int arrestPayPerHeat = 300;
         }
 
         public OnFoot onFoot = new OnFoot();

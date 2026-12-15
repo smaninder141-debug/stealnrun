@@ -275,6 +275,9 @@ namespace StealAndRun.EditorTools
             Set(bag, "networkTransform", nt);
             Set(bag, "body", rb);
             Set(bag, "bodyRenderer", visual.GetComponent<Renderer>());
+            var recovery = root.AddComponent<StealAndRun.Loot.BagRecovery>();
+            Set(recovery, "balance", CreateBalance());
+            Set(recovery, "bag", bag);
 
             EnsureFolder(Path.GetDirectoryName(BagPrefabPath));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, BagPrefabPath);
