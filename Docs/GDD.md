@@ -145,6 +145,9 @@ Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
 - Heat is 0 at the start of every match.
 - Heat drops one level for every `12 s × current level` spent Hunted (from 5 to 0 takes 180 s). Being Spotted resets the current step.
 - A **vehicle** you were Spotted in becomes *hot*: getting back in it while any cop sees the car re-spots you. Switch cars or respray.
+  - A car turns hot when a robber with heat is Spotted while sitting in it (any seat). It stays hot until it is resprayed (section 8.2) or the next match starts.
+  - Getting into a hot car (any seat) while a cop has line of sight to it (60 m, nothing solid between) makes you Spotted and raises your heat to at least **1**.
+  - Cops see a hot car as a tag over it while one of them can see it, and otherwise at the spot where a cop last saw it.
 
 **Faster ways down:** respray at a garage (section 8.2), or change clothes at the Safehouse (clears all heat; not while Spotted).
 

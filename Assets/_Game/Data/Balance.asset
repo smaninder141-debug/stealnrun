@@ -121,6 +121,7 @@ MonoBehaviour:
     firedGunHeat: 2
     shotAtPoliceHeat: 3
     downedOfficerAdd: 1
+    hotVehicleHeat: 1
     stepSecondsPerLevel: 12
     spotRange: 60
     spotCheckSeconds: 0.2

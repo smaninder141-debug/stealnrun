@@ -12,13 +12,15 @@ namespace StealAndRun.Heat
     /// The only thing that changes heat (TECH §4). Server: crimes are reported here, and count only when a cop
     /// witnesses them (civilian witnesses arrive in M7) or an alarm reports them; every robber with heat is
     /// checked against every cop for a clear line of sight (Spotted) and, when nobody sees them (Hunted), cools
-    /// down one level every 12 s × level. A bust or a new match clears it. Lives on the match object.
+    /// down one level every 12 s × level. A bust or a new match clears it. A car a robber is Spotted in turns hot,
+    /// and getting into a hot car in a cop's sight spots you again. Lives on the match object.
     /// </summary>
     public sealed class HeatSystem : NetworkBehaviour
     {
         [SerializeField] Balance balance;
 
         static readonly RaycastHit[] s_hits = new RaycastHit[16];
+        float _nextHotCheck;
 
         public static HeatSystem Instance { get; private set; }
 
@@ -39,6 +41,7 @@ namespace StealAndRun.Heat
             PlayerHealth.Shot += OnShot;
             PlayerHealth.WentDown += OnWentDown;
             PlayerHealth.RunOver += OnRunOver;
+            Vehicle.Entered += OnEntered;
         }
 
         public override void OnNetworkDespawn()
@@ -51,6 +54,7 @@ namespace StealAndRun.Heat
             PlayerHealth.Shot -= OnShot;
             PlayerHealth.WentDown -= OnWentDown;
             PlayerHealth.RunOver -= OnRunOver;
+            Vehicle.Entered -= OnEntered;
         }
 
         // ------------------------------------------------------------ crimes
@@ -144,6 +148,38 @@ namespace StealAndRun.Heat
         {
             if (phase != MatchPhase.Prep && phase != MatchPhase.Lobby) return;
             foreach (var avatar in PlayerAvatar.All) ServerClear(avatar);
+            foreach (var car in Vehicle.All) car.ServerWriteHot(false, false);
+        }
+
+        // ------------------------------------------------------------ hot cars
+
+        /// <summary>Server: <paramref name="car"/> is hot from now on (a robber was Spotted in it).</summary>
+        public void ServerMakeHot(Vehicle car)
+        {
+            if (!IsServer || car == null || car.Hot) return;
+            car.ServerWriteHot(true, AnyCopSees(car, balance.heat.spotRange));
+            Debug.Log($"[Heat] {car.Def.displayName} is hot");
+        }
+
+        /// <summary>Getting back into a hot car while a cop sees it spots you again (heat at least 1).</summary>
+        void OnEntered(Vehicle car, PlayerAvatar who)
+        {
+            if (!car.Hot || who.Match.Team != Team.Robbers || who.Heat == null) return;
+            var rules = balance.heat;
+            if (!AnyCopSees(car, rules.spotRange)) return;
+            var heat = who.Heat;
+            int level = HeatMath.AtLeast(heat.Level, rules.hotVehicleHeat, rules.maxHeat);
+            heat.StepProgress = 0f;
+            heat.ServerWrite(level, true, who.transform.position);
+            heat.NextSpotCheck = Time.time + rules.spotCheckSeconds;
+            Debug.Log($"[Heat] {who.PlayerName.Value} got into the hot {car.Def.displayName} in sight of a cop -> heat {level}, Spotted");
+        }
+
+        /// <summary>Whether a cop sees each hot car, and where they last did.</summary>
+        void CheckHotCars(float range)
+        {
+            foreach (var car in Vehicle.All)
+                if (car.Hot) car.ServerWriteHot(true, AnyCopSees(car, range));
         }
 
         // ------------------------------------------------------------ seen or hidden
@@ -152,6 +188,11 @@ namespace StealAndRun.Heat
         {
             if (!IsSpawned || !IsServer) return;
             var rules = balance.heat;
+            if (Time.time >= _nextHotCheck)
+            {
+                _nextHotCheck = Time.time + rules.spotCheckSeconds;
+                CheckHotCars(rules.spotRange);
+            }
             foreach (var robber in PlayerAvatar.All)
             {
                 var heat = robber.Heat;
@@ -169,6 +210,7 @@ namespace StealAndRun.Heat
                 {
                     heat.StepProgress = 0f; // being seen resets the current step
                     heat.ServerWrite(level, true, robber.transform.position);
+                    if (robber.CurrentVehicle != null) ServerMakeHot(robber.CurrentVehicle);
                     continue;
                 }
                 if (heat.Spotted) // lost them just now: the trail starts going cold from here
@@ -201,11 +243,25 @@ namespace StealAndRun.Heat
             return false;
         }
 
+        /// <summary>Any cop who is up, within range, with nothing solid between their eyes and the middle of the car.</summary>
+        static bool AnyCopSees(Vehicle car, float range)
+        {
+            foreach (var cop in PlayerAvatar.All)
+            {
+                if (cop.Match.Team != Team.Cops || cop.Health.IsDowned || cop.Health.IsBusted) continue;
+                if (ClearLine(cop.EyePosition, car.Centre, range, cop.CurrentVehicle, car)) return true;
+            }
+            return false;
+        }
+
         /// <summary>A clear line from <paramref name="from"/>'s eyes to <paramref name="to"/>'s within <paramref name="range"/>.
         /// The cars the two of them sit in do not block it (you can see out of your car and into theirs).</summary>
-        public static bool LineOfSight(PlayerAvatar from, PlayerAvatar to, float range)
+        public static bool LineOfSight(PlayerAvatar from, PlayerAvatar to, float range) =>
+            ClearLine(from.EyePosition, to.EyePosition, range, from.CurrentVehicle, to.CurrentVehicle);
+
+        /// <summary>Nothing solid between <paramref name="a"/> and <paramref name="b"/> but the two cars named.</summary>
+        static bool ClearLine(Vector3 a, Vector3 b, float range, Vehicle ignoreA, Vehicle ignoreB)
         {
-            Vector3 a = from.EyePosition, b = to.EyePosition;
             Vector3 delta = b - a;
             float distance = delta.magnitude;
             if (distance > range) return false;
@@ -214,7 +270,7 @@ namespace StealAndRun.Heat
             for (int i = 0; i < count; i++)
             {
                 var vehicle = s_hits[i].collider.GetComponentInParent<Vehicle>();
-                if (vehicle != null && (vehicle == from.CurrentVehicle || vehicle == to.CurrentVehicle)) continue;
+                if (vehicle != null && (vehicle == ignoreA || vehicle == ignoreB)) continue;
                 return false;
             }
             return true;

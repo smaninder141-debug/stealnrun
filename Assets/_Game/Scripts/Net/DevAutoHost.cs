@@ -25,7 +25,11 @@ namespace StealAndRun.Net
             yield return null; // let ConnectionManager.Start run
 
             var connection = ConnectionManager.Instance;
-            if (connection.StartHost()) yield break;
+            if (connection.StartHost())
+            {
+                if (DevHost.Mode != null) gameObject.AddComponent<DevHost>();
+                yield break;
+            }
 
             connection.Leave();
             while (connection.IsBusy) yield return null;
