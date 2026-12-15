@@ -20,8 +20,11 @@ namespace StealAndRun.Player
         /// <summary>Owner: what Interact would use right now, or null.</summary>
         public IInteractable Current { get; private set; }
 
-        /// <summary>Owner: the hold being sent to the server, or null.</summary>
+        /// <summary>Owner: the hold (or aim) being sent to the server, or null.</summary>
         public IInteractable Holding => _holding;
+
+        /// <summary>Owner: what the gun is held on right now (a store clerk), or null.</summary>
+        public IInteractable AimTarget { get; private set; }
 
         public override void OnNetworkDespawn()
         {
@@ -31,14 +34,16 @@ namespace StealAndRun.Player
         void Update()
         {
             if (!IsSpawned || !IsOwner) return;
-            Current = avatar.CurrentVehicle == null ? Interactables.Best(avatar) : null;
+            bool onFoot = avatar.CurrentVehicle == null;
+            Current = onFoot ? Interactables.Best(avatar) : null;
+            AimTarget = onFoot && avatar.Weapons.IsAiming ? Interactables.BestAimed(avatar) : null;
             if (!input.enabled) { if (!_scripted) SetHolding(null); return; }
 
             if (Current != null && Current.Kind == InteractKind.Press && input.InteractPressed)
                 Use(Current);
 
             if (_scripted) return;
-            var wanted = Current != null && Current.Kind == InteractKind.Hold && input.InteractHeld ? Current : null;
+            var wanted = Current != null && Current.Kind == InteractKind.Hold && input.InteractHeld ? Current : AimTarget;
             SetHolding(wanted);
         }
 
@@ -57,7 +62,7 @@ namespace StealAndRun.Player
             if (IsOwner && target != null) RequestInteractRpc(target.Behaviour);
         }
 
-        /// <summary>Owner: start or stop holding Interact on this (bots and tests).</summary>
+        /// <summary>Owner: start or stop holding Interact (or aiming) on this (bots and tests).</summary>
         public void Hold(IInteractable target, bool holding)
         {
             if (!IsOwner || target == null) return;
@@ -89,7 +94,7 @@ namespace StealAndRun.Player
         void RequestHoldRpc(NetworkBehaviourReference reference, bool holding, RpcParams rpc = default)
         {
             var target = Resolve(reference, rpc);
-            if (target == null || target.Kind != InteractKind.Hold) return;
+            if (target == null || target.Kind == InteractKind.Press) return;
             if (holding && !target.CanInteract(avatar, balance.network.interactRangeSlack, out _)) return;
             target.ServerHold(avatar, holding);
         }

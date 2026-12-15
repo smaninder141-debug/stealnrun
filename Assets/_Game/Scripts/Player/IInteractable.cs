@@ -3,8 +3,12 @@ using Unity.Netcode;
 
 namespace StealAndRun.Player
 {
-    /// <summary>Tap Interact once, or keep it held (GDD §6.1: "E (tap or hold)").</summary>
-    public enum InteractKind : byte { Press, Hold }
+    /// <summary>
+    /// Tap Interact once, or keep it held (GDD §6.1: "E (tap or hold)"); or <see cref="Aim"/>: keep a gun
+    /// aimed at it, like the clerk of a store (GDD §4.1). An aim works like a hold, started by aiming
+    /// instead of by E, and is never offered as an E prompt.
+    /// </summary>
+    public enum InteractKind : byte { Press, Hold, Aim }
 
     /// <summary>
     /// Anything a player can use with Interact (TECH §6.3): a loot bag, a trunk, a car door, a downed
@@ -65,11 +69,27 @@ namespace StealAndRun.Player
             float bestDistance = float.MaxValue;
             foreach (var candidate in s_all)
             {
+                if (candidate.Kind == InteractKind.Aim) continue;
                 if (!candidate.CanInteract(who, 0f, out float distance)) continue;
                 int priority = candidate.Priority;
                 if (priority > bestPriority || (priority == bestPriority && distance >= bestDistance)) continue;
                 best = candidate;
                 bestPriority = priority;
+                bestDistance = distance;
+            }
+            return best;
+        }
+
+        /// <summary>The nearest <see cref="InteractKind.Aim"/> interactable that <paramref name="who"/> has a gun on.</summary>
+        public static IInteractable BestAimed(PlayerAvatar who)
+        {
+            IInteractable best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var candidate in s_all)
+            {
+                if (candidate.Kind != InteractKind.Aim) continue;
+                if (!candidate.CanInteract(who, 0f, out float distance) || distance >= bestDistance) continue;
+                best = candidate;
                 bestDistance = distance;
             }
             return best;
@@ -83,5 +103,6 @@ namespace StealAndRun.Player
         public const int LootBag = 10;
         public const int Trunk = 20;
         public const int CarDoor = 30;
+        public const int HoldUp = 40;  // aim at a clerk (never competes with E)
     }
 }

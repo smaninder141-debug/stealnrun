@@ -58,7 +58,7 @@ namespace StealAndRun.Vehicles
             return local.z < def.size.z * (balance.loot.trunkCatchFraction - 0.5f);
         }
 
-        /// <summary>"Trunk 2/3: Cash $1,200, Jewelry $3,500" (GDD Â§11: the vehicle HUD shows trunk contents).</summary>
+        /// <summary>"Trunk 2/3: Cash $1,200, Jewelry $3,500" (GDD §11: the vehicle HUD shows trunk contents).</summary>
         public string ContentsLine()
         {
             var bags = Bags(_scratch);
@@ -75,8 +75,8 @@ namespace StealAndRun.Vehicles
         public int Priority => InteractPriority.Trunk;
 
         /// <summary>
-        /// A robber at the back of the car: hands full and room inside â†’ load; hands empty and bags
-        /// inside â†’ unload (GDD Â§4.2).
+        /// A robber at the back of the car: hands full and room inside → load; hands empty and bags
+        /// inside → unload (GDD §4.2).
         /// </summary>
         public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
         {
@@ -87,7 +87,7 @@ namespace StealAndRun.Vehicles
         }
 
         public string Prompt(PlayerAvatar who) =>
-            $"E â€” {(who.Carry.IsCarrying ? "put the bag in the trunk" : "take a bag out of the trunk")} Â· {ContentsLine()}";
+            $"E — {(who.Carry.IsCarrying ? "put the bag in the trunk" : "take a bag out of the trunk")} · {ContentsLine()}";
 
         public void ServerInteract(PlayerAvatar who)
         {

@@ -145,6 +145,7 @@ namespace StealAndRun.Match
         {
             if (VehicleSpawner.Instance != null) VehicleSpawner.Instance.ServerRespawnAll();
             if (LootSpawner.Instance != null) LootSpawner.Instance.ServerRespawnAll();
+            RobberyTarget.ServerRearmAll();
             foreach (var player in MatchPlayer.All)
             {
                 player.Avatar.Health.ServerRespawn();

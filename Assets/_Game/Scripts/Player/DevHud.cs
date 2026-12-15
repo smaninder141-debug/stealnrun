@@ -70,7 +70,7 @@ namespace StealAndRun.Player
                 return;
             }
 
-            // ---- the one interaction prompt (TECH Â§6.3)
+            // ---- the one interaction prompt (TECH §6.3)
             var target = interactor.Holding ?? interactor.Current;
             if (target != null) GUI.Label(new Rect(0, h * 0.62f, w, 30), target.Prompt(avatar), _small);            if (avatar.Carry.IsCarrying)
             {

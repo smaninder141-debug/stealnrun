@@ -18,6 +18,8 @@ namespace StealAndRun.Net
     ///              then ready up again for a second match
     ///   loot       as a robber: pick up, carry, throw and drop a bag; load and unload the sports car's
     ///              trunk, throw the bag into the sedan's trunk, get into the sedan with a bag in hand
+    ///   store      as a robber: hold up the convenience store clerk with the pistol, take the bag,
+    ///              and check that an emptied store gives nothing more
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -62,6 +64,7 @@ namespace StealAndRun.Net
                 case "fight": yield return Fight(); break;
                 case "match": yield return PlayMatch(); break;
                 case "loot": yield return Loot(); break;
+                case "store": yield return Store(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -235,6 +238,70 @@ namespace StealAndRun.Net
             yield return Enter(sedan);
             Log($"got in with the bag: seat={_me.SeatIndex} carrying={carry.IsCarrying} in sedan trunk={bag.StowedIn == sedan.NetworkObjectId}");
             yield return new WaitForSeconds(15f);
+        }
+
+        IEnumerator Store()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            mine.RequestTeamRpc(Team.Robbers);
+            float wait = Time.time + 10f;
+            while (RobberyTarget.All.Count == 0 && Time.time < wait) yield return null;
+            yield return new WaitForSeconds(1f);
+            var store = RobberyTarget.All.Count > 0 ? RobberyTarget.All[0] as ConvenienceStore : null;
+            Log($"team={mine.Team} store found={store != null} state={store?.State} alarm={store?.AlarmOn}");
+            if (store == null) yield break;
+
+            // Inside the door, facing the clerk.
+            var spot = store.transform.TransformPoint(new Vector3(0f, 0.1f, -1.5f));
+            var look = store.ClerkChest - spot; look.y = 0f;
+            _me.TeleportTo(spot, Quaternion.LookRotation(look));
+            yield return new WaitForSeconds(2f);
+            var weapons = _me.Weapons;
+            weapons.Equip(-1);
+            yield return new WaitForSeconds(0.3f);
+            Log($"no gun out: can hold up={store.CanInteract(_me, 0f, out float d)} distance={d:0.0} m");
+            weapons.Equip(0);
+            yield return new WaitForSeconds(0.5f);
+            Log($"pistol out, facing the clerk: can hold up={store.CanInteract(_me, 0f, out _)}");
+
+            int bagsBefore = LootBag.All.Count;
+            float start = Time.time, alarmAfter = -1f, emptiedAfter = -1f;
+            bool sawHeldUp = false;
+            _me.Interactor.Hold(store, true);
+            float deadline = Time.time + 20f;
+            while ((emptiedAfter < 0f || alarmAfter < 0f) && Time.time < deadline)
+            {
+                sawHeldUp |= store.HeldUp;
+                if (alarmAfter < 0f && store.AlarmOn) alarmAfter = Time.time - start;
+                if (emptiedAfter < 0f && store.State == TargetState.Emptied) emptiedAfter = Time.time - start;
+                yield return null;
+            }
+            _me.Interactor.Hold(store, false);
+            Log($"held up: clerk hands up={sawHeldUp} register emptied after {emptiedAfter:0.0} s, alarm after {alarmAfter:0.0} s, state={store.State}");
+
+            yield return new WaitForSeconds(1f);
+            LootBag bag = null;
+            foreach (var b in LootBag.All)
+                if (Vector3.Distance(b.transform.position, store.BagPoint) < 2f) bag = b;
+            Log($"bags in the world {bagsBefore} -> {LootBag.All.Count}; store bag={(bag != null ? $"{bag.Category} ${bag.Value}" : "none")}");
+            if (bag == null) yield break;
+            _me.TeleportTo(store.transform.TransformPoint(new Vector3(0f, 0.1f, 0.5f)), Quaternion.LookRotation(look));
+            yield return new WaitForSeconds(1.5f);
+            _me.Interactor.Use(bag);
+            deadline = Time.time + 3f;
+            while (!_me.Carry.IsCarrying && Time.time < deadline) yield return null;
+            Log($"picked up the store's bag: carrying={_me.Carry.IsCarrying} value={bag.Value}");
+
+            // An emptied store gives nothing more until it re-arms.
+            _me.Carry.LetGo(false);
+            yield return new WaitForSeconds(0.5f);
+            int count = LootBag.All.Count;
+            _me.Interactor.Hold(store, true);
+            yield return new WaitForSeconds(2f);
+            _me.Interactor.Hold(store, false);
+            Log($"held up again while emptied: can={store.CanInteract(_me, 0f, out _)} held up={store.HeldUp} new bags={LootBag.All.Count - count} alarm still on={store.AlarmOn}");
+            weapons.Equip(-1);
         }
 
         IEnumerator PlayMatch()

@@ -119,7 +119,7 @@ namespace StealAndRun.Vehicles
 
         /// <summary>
         /// A free seat, a car that is not wrecked, and - with a bag in hand - room in the trunk, because
-        /// the bag goes in on the way (GDD Â§4.2).
+        /// the bag goes in on the way (GDD §4.2).
         /// </summary>
         public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
         {
@@ -134,7 +134,7 @@ namespace StealAndRun.Vehicles
         }
 
         public string Prompt(PlayerAvatar who) =>
-            $"E â€” get in {def.displayName}" + (who.Carry.IsCarrying ? " (the bag goes in the trunk)" : "");
+            $"E — get in {def.displayName}" + (who.Carry.IsCarrying ? " (the bag goes in the trunk)" : "");
 
         public void ServerInteract(PlayerAvatar who)
         {
