@@ -62,6 +62,10 @@ namespace StealAndRun.Player
         public static event Action<PlayerHealth, ulong> WentDown;
         /// <summary>Server: (victim, attacker client id, damage dealt).</summary>
         public static event Action<PlayerHealth, ulong, float> Damaged;
+        /// <summary>Server: a bullet from (attacker client id) hit this player. Heat listens (GDD §4.3).</summary>
+        public static event Action<PlayerHealth, ulong> Shot;
+        /// <summary>Server: (driver client id) ran into this player hard enough to hurt or knock them down.</summary>
+        public static event Action<PlayerHealth, ulong> RunOver;
         public PlayerAvatar Avatar => avatar;
 
         double ServerNow => NetworkManager.ServerTime.Time;
@@ -260,6 +264,7 @@ namespace StealAndRun.Player
             var outcome = WeaponMath.CarHitOutcome(carVelocity.magnitude * 3.6f, c.carHitMinKmh, c.carHitDownKmh, c.carHitMaxDamage, out float damage);
             if (outcome == WeaponMath.CarHit.None) return;
             _lastCarHitTime = now;
+            if (driverClientId != NoOne) RunOver?.Invoke(this, driverClientId);
 
             Vector3 shove = carVelocity * c.carHitShove + Vector3.up * 3f;
             ShoveOwnerRpc(Vector3.ClampMagnitude(shove, 25f));
@@ -337,6 +342,7 @@ namespace StealAndRun.Player
         {
             var c = balance.combat;
             critical = hitSpacePoint.y >= avatar.BodyHeight - c.headZone;
+            if (IsServer && damage > 0f && attackerClientId != NoOne && !_downed.Value && !_busted.Value) Shot?.Invoke(this, attackerClientId);
             return ApplyDamage(critical ? damage * c.headshotMultiplier : damage, attackerClientId);
         }
 

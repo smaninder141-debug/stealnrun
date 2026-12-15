@@ -23,6 +23,34 @@ namespace StealAndRun.Tests
         }
 
         [Test]
+        public void The_crime_table_raises_heat_to_at_least_or_adds_and_only_alarms_need_no_witness()
+        {
+            var rules = new Balance.HeatRules();
+            Assert.AreEqual(1, HeatMath.AfterCrime(0, Crime.WeaponSeen, 1, rules), "weapon seen: at least 1");
+            Assert.AreEqual(3, HeatMath.AfterCrime(3, Crime.WeaponSeen, 1, rules));
+            Assert.AreEqual(1, HeatMath.AfterCrime(0, Crime.Carjacking, 1, rules), "carjacking: +1");
+            Assert.AreEqual(3, HeatMath.AfterCrime(2, Crime.HotwireAlarm, 1, rules), "hotwire with alarm: +1");
+            Assert.AreEqual(5, HeatMath.AfterCrime(5, Crime.HitAndRun, 1, rules), "hit-and-run: +1, max 5");
+            Assert.AreEqual(2, HeatMath.AfterCrime(0, Crime.RobberyAlarm, 1, rules), "store alarm: at least 2");
+            Assert.AreEqual(4, HeatMath.AfterCrime(1, Crime.RobberyAlarm, 3, rules), "bank alarm: at least 4");
+            Assert.AreEqual(2, HeatMath.AfterCrime(1, Crime.FiredGun, 1, rules), "firing a gun: at least 2");
+            Assert.AreEqual(4, HeatMath.AfterCrime(4, Crime.FiredGun, 1, rules));
+            Assert.AreEqual(3, HeatMath.AfterCrime(0, Crime.ShotAtPolice, 1, rules), "shooting at police: at least 3");
+            Assert.AreEqual(4, HeatMath.AfterCrime(3, Crime.DownedOfficer, 1, rules), "downing an officer: +1");
+            Assert.AreEqual(5, HeatMath.AfterCrime(5, Crime.DownedOfficer, 1, rules), "max 5");
+
+            // Shooting a cop down from heat 0: the hit makes it 3, the down adds 1.
+            int level = HeatMath.AfterCrime(0, Crime.ShotAtPolice, 1, rules);
+            level = HeatMath.AfterCrime(level, Crime.DownedOfficer, 1, rules);
+            level = HeatMath.AfterCrime(level, Crime.FiredGun, 1, rules);
+            Assert.AreEqual(4, level);
+
+            Assert.IsFalse(HeatMath.NeedsWitness(Crime.RobberyAlarm), "an alarm reports itself");
+            Assert.IsTrue(HeatMath.NeedsWitness(Crime.FiredGun));
+            Assert.IsTrue(HeatMath.NeedsWitness(Crime.HitAndRun));
+        }
+
+        [Test]
         public void Hunted_heat_drops_a_level_every_12_s_times_the_level_so_5_to_0_takes_180_s()
         {
             Assert.AreEqual(180f, HeatMath.SecondsToCool(5, 0f, PerLevel), 0.001f);

@@ -132,6 +132,10 @@ Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
 | Shooting at police | at least 3 |
 | Downing an officer | +1 (max 5) |
 
+- **Witnessed** means a cop (player or AI) has line of sight to the robber when it happens, or the victim is the officer. Civilian witnesses phoning it in come with the civilians (section 9.1).
+- **Shooting at police** is a shot that hits an officer; a miss is just firing a gun. Downing that officer adds its +1 on top, so shooting a cop down from heat 0 gives heat 4.
+- Carjacking and hotwiring arrive with them (M7.4); a weapon seen by a witness arrives with the civilians and identity rules (M6.3, M7).
+
 **Being seen:**
 - **Spotted** — a cop (player or AI) has line of sight. You are live on the cops' map with a marker over your head.
   - Line of sight: a cop who is not downed or busted, within **60 m**, with nothing solid between their eyes and yours. The cars the two of you sit in do not block it. Only a robber with heat can be Spotted.
