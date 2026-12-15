@@ -1,4 +1,7 @@
+using System.Collections.Generic;
 using StealAndRun.Combat;
+using StealAndRun.Loot;
+using StealAndRun.Vehicles;
 using UnityEngine;
 
 namespace StealAndRun.Player
@@ -61,6 +64,8 @@ namespace StealAndRun.Player
                 GUI.Label(new Rect(w - 320, h - 110, 300, 40), $"{vehicle.Motor.SpeedKmh:0} km/h", _big);
                 GUI.Label(new Rect(w - 320, h - 70, 300, 30),
                     $"{vehicle.Def.displayName} · {seat} · {vehicle.Health.Current:0}/{vehicle.Health.Max:0} {wear}", _right);
+                if (vehicle.Trunk != null)
+                    GUI.Label(new Rect(w - 420, h - 140, 400, 30), TrunkLine(vehicle.Trunk), _right);
                 string keys = avatar.SeatIndex == 0
                     ? "E exit · Space handbrake · R (hold) flip"
                     : "E exit · 1–2 weapon · Mouse fire · R reload";
@@ -82,16 +87,37 @@ namespace StealAndRun.Player
                 var bag = avatar.Carry.Candidate;
                 GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — pick up the {bag.Category} bag (${bag.Value:N0})", _small);
             }
-            else if (avatar.Carry.IsCarrying)
+            else if (avatar.Carry.TrunkCandidate != null)
             {
-                var bag = avatar.Carry.Bag;
-                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"Carrying {bag.Category} ${bag.Value:N0} · G drop · aim + G throw", _small);
+                var trunk = avatar.Carry.TrunkCandidate;
+                string what = avatar.Carry.IsCarrying ? "put the bag in the trunk" : "take a bag out of the trunk";
+                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — {what} · {TrunkLine(trunk)}", _small);
             }
             else if (vehicleControl.Candidate != null)
-                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — get in {vehicleControl.Candidate.Def.displayName}", _small);
+            {
+                string extra = avatar.Carry.IsCarrying ? " (the bag goes in the trunk)" : "";
+                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — get in {vehicleControl.Candidate.Def.displayName}{extra}", _small);
+            }
+            if (avatar.Carry.IsCarrying)
+            {
+                var bag = avatar.Carry.Bag;
+                GUI.Label(new Rect(0, h * 0.62f + 26, w, 30), $"Carrying {bag.Category} ${bag.Value:N0} · G drop · aim + G throw", _small);
+            }
 
             float stamina = avatar.Motor.StaminaNormalized;
             if (stamina < 0.999f) Bar(new Rect(w * 0.5f - 100, h - 40, 200, 10), stamina, new Color(0.9f, 0.85f, 0.3f));
+        }
+
+        readonly List<LootBag> _trunkBags = new List<LootBag>();
+
+        /// <summary>"Trunk 2/3: Cash $1,200, Jewelry $3,500" (GDD §11: vehicle HUD shows trunk contents).</summary>
+        string TrunkLine(Trunk trunk)
+        {
+            var bags = trunk.Bags(_trunkBags);
+            string line = $"Trunk {bags.Count}/{trunk.Capacity}";
+            for (int i = 0; i < bags.Count; i++)
+                line += (i == 0 ? ": " : ", ") + $"{bags[i].Category} ${bags[i].Value:N0}";
+            return line;
         }
 
         void DrawCrosshair(float w, float h, WeaponHandler weapons)

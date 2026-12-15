@@ -47,7 +47,7 @@ namespace StealAndRun.Tests
         }
 
         [UnityTest]
-        public IEnumerator A_carried_bag_slows_you_forbids_sprint_and_big_guns_and_cars()
+        public IEnumerator A_carried_bag_slows_you_forbids_sprint_and_big_guns_and_rides_in_the_trunk_of_a_car_you_enter()
         {
             yield return WaitForBags();
             var avatar = PlayerAvatar.Local;
@@ -74,13 +74,130 @@ namespace StealAndRun.Tests
             Assert.AreEqual(5.0f * 0.75f, speed, 0.25f, "run speed x0.75, and Shift does nothing");
 
             yield return WaitUntil(() => Vehicle.All.Count >= 4);
-            Vehicle sedan = null;
-            foreach (var v in Vehicle.All) if (v.Def.id == "vehicle.sedan") sedan = v;
+            var sedan = Car("vehicle.sedan");
             avatar.Motor.Teleport(sedan.ExitPosition(0), Quaternion.identity);
             yield return new WaitForSeconds(0.4f);
             sedan.RequestEnterRpc();
+            yield return WaitUntil(() => avatar.CurrentVehicle == sedan, 2f);
+            Assert.AreEqual(sedan, avatar.CurrentVehicle, "a bag in hand does not stop you getting in");
+            Assert.IsFalse(avatar.Carry.IsCarrying, "the bag left your hands");
+            Assert.AreEqual(sedan.NetworkObjectId, bag.StowedIn, "it went into the trunk");
+            Assert.AreEqual(1, sedan.Trunk.Count);
+        }
+
+        // ------------------------------------------------------------ trunks (M5.2)
+
+        static Vehicle Car(string id)
+        {
+            foreach (var v in Vehicle.All) if (v.Def.id == id) return v;
+            Assert.Fail("no " + id + " in the Sandbox");
+            return null;
+        }
+
+        /// <summary>Stand on the ground behind a car, facing it, <paramref name="gap"/> metres from its back.</summary>
+        IEnumerator StandBehind(Vehicle car, float gap)
+        {
+            var t = car.transform;
+            Vector3 at = t.position - t.forward * (car.Def.size.z * 0.5f + gap);
+            at.y = t.position.y + 0.1f;
+            PlayerAvatar.Local.Motor.Teleport(at, Quaternion.LookRotation(t.forward));
             yield return new WaitForSeconds(0.4f);
-            Assert.IsNull(avatar.CurrentVehicle, "cannot get into a car with a bag in hand");
+        }
+
+        [UnityTest]
+        public IEnumerator A_trunk_takes_bags_up_to_its_size_and_gives_them_back()
+        {
+            yield return WaitForBags();
+            yield return WaitUntil(() => Vehicle.All.Count >= 4);
+            var avatar = PlayerAvatar.Local;
+            var sports = Car("vehicle.sports");
+            Assert.AreEqual(1, sports.Trunk.Capacity, "a sports car holds one bag (GDD §7)");
+            Assert.AreEqual(8, Car("vehicle.van").Trunk.Capacity);
+
+            var cash = Bag(LootCategory.Cash);
+            yield return Grab(cash);
+            yield return StandBehind(sports, 0.6f);
+            Assert.AreEqual(sports.Trunk, avatar.Carry.TrunkCandidate, "the trunk is offered at the back of the car");
+            Assert.IsNull(avatar.GetComponent<PlayerVehicleControl>().Candidate, "the trunk comes before the door");
+            avatar.Carry.UseTrunk(sports.Trunk);
+            yield return WaitUntil(() => cash.IsStowed, 2f);
+            Assert.IsFalse(avatar.Carry.IsCarrying);
+            Assert.AreEqual(1, sports.Trunk.Count);
+            Assert.IsFalse(cash.GetComponent<Collider>().enabled, "a stowed bag is out of the physics world");
+
+            // It does not go home while it sits in a trunk.
+            LootBag.GroundSecondsOverride = 1f;
+            try { yield return new WaitForSeconds(2f); }
+            finally { LootBag.GroundSecondsOverride = null; }
+            Assert.IsTrue(cash.IsStowed, "a bag in a trunk does not time out");
+
+            // Full: a second bag is refused at the back and at the door.
+            var jewelry = Bag(LootCategory.Jewelry);
+            yield return Grab(jewelry);
+            yield return StandBehind(sports, 0.6f);
+            Assert.IsNull(avatar.Carry.TrunkCandidate, "no offer from a full trunk");
+            avatar.Carry.UseTrunk(sports.Trunk);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(avatar.Carry.IsCarrying, "a full trunk refuses the bag");
+            avatar.Motor.Teleport(sports.ExitPosition(0), Quaternion.identity);
+            yield return new WaitForSeconds(0.4f);
+            sports.RequestEnterRpc();
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsNull(avatar.CurrentVehicle, "a full trunk means no getting in with a bag");
+            avatar.Carry.LetGo(false);
+            yield return WaitUntil(() => !avatar.Carry.IsCarrying, 2f);
+
+            // Hands empty: Interact at the back takes the bag out again.
+            yield return StandBehind(sports, 0.6f);
+            Assert.AreEqual(sports.Trunk, avatar.Carry.TrunkCandidate, "an emptyhanded robber can unload");
+            avatar.Carry.UseTrunk(sports.Trunk);
+            yield return WaitUntil(() => avatar.Carry.IsCarrying, 2f);
+            Assert.AreEqual(cash, avatar.Carry.Bag);
+            Assert.IsTrue(sports.Trunk.IsEmpty);
+            Assert.IsTrue(cash.GetComponent<Collider>().enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator A_bag_thrown_at_the_back_of_a_car_lands_in_the_trunk()
+        {
+            yield return WaitForBags();
+            yield return WaitUntil(() => Vehicle.All.Count >= 4);
+            var avatar = PlayerAvatar.Local;
+            var sedan = Car("vehicle.sedan");
+            var cash = Bag(LootCategory.Cash);
+            yield return Grab(cash);
+            yield return StandBehind(sedan, 2f);
+            avatar.Carry.Throw(sedan.transform.forward - Vector3.up * 0.3f);
+            yield return WaitUntil(() => cash.IsStowed, 3f);
+            Assert.AreEqual(sedan.NetworkObjectId, cash.StowedIn, "caught by the sedan's trunk");
+        }
+
+        [UnityTest]
+        public IEnumerator A_bag_in_a_trunk_travels_with_the_car_and_goes_home_if_the_car_is_removed()
+        {
+            yield return WaitForBags();
+            yield return WaitUntil(() => Vehicle.All.Count >= 4);
+            var avatar = PlayerAvatar.Local;
+            var sedan = Car("vehicle.sedan");
+            var cash = Bag(LootCategory.Cash);
+            Vector3 home = cash.Home;
+            yield return Grab(cash);
+            yield return StandBehind(sedan, 0.6f);
+            avatar.Carry.UseTrunk(sedan.Trunk);
+            yield return WaitUntil(() => cash.IsStowed, 2f);
+
+            // Push the car away: the bag goes along.
+            var body = sedan.Motor.Body;
+            Vector3 moved = body.position + sedan.transform.right * 12f;
+            body.position = moved;
+            sedan.transform.position = moved;
+            yield return new WaitForSeconds(0.5f);
+            Assert.Less(Vector3.Distance(cash.transform.position, sedan.Trunk.LoadPoint), 0.5f, "the bag stays with the car");
+
+            sedan.NetworkObject.Despawn(true);
+            yield return new WaitForSeconds(0.5f);
+            Assert.IsFalse(cash.IsStowed);
+            Assert.Less(Vector3.Distance(cash.transform.position, home), 1f, "back at its source when the car is gone");
         }
 
         [UnityTest]

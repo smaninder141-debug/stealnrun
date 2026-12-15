@@ -37,6 +37,67 @@ MonoBehaviour:
     mouseSensitivity: 0.12
     stickSensitivity: 180
     collisionRadius: 0.2
+  vehicles:
+    enterRange: 3.5
+    flipHoldSeconds: 0.6
+    handbrakeRearGrip: 0.35
+    reverseSpeedFactor: 0.3
+    coastDeceleration: 1.5
+    crashMinDeltaV: 3
+    crashDamagePerMs: 25
+    crashMaxDamage: 600
+    smokeHealthFraction: 0.3
+    smokeSpeedFactor: 0.7
+    flatTireGrip: 0.45
+    cameraDistance: 7.5
+    cameraPivotHeight: 1.6
+    cameraRecenterDelay: 1.2
+    cameraRecenterSpeed: 3
+  combat:
+    maxHealth: 100
+    regenTo: 50
+    regenDelay: 6
+    regenPerSecond: 10
+    armorVest: 50
+    headshotMultiplier: 1.5
+    headZone: 0.32
+    downedSeconds: 20
+    crawlSpeed: 1
+    reviveSeconds: 4
+    reviveHealth: 40
+    reviveRange: 2.2
+    carHitMinKmh: 8
+    carHitDownKmh: 60
+    carHitMaxDamage: 95
+    knockdownSeconds: 1.5
+    carHitShove: 0.6
+    devAllWeapons: 1
+    aimFov: 48
+    faceViewAfterShot: 0.8
+    eyeHeightFraction: 0.86
+    fireRateSlack: 0.75
+    originTolerance: 2.5
+    targetTolerance: 3
+    lagAllowance: 0.25
+  match:
+    prepSeconds: 30
+    playSeconds: 900
+    resultsSeconds: 20
+    minPlayers: 1
+    copsByPlayerCount: 000000000000000001000000010000000100000002000000020000000300000003000000
+    cuffSeconds: 2
+    cuffRange: 2.2
+    robberRespawnSeconds: 15
+    copDownedSeconds: 10
+  loot:
+    pickupRange: 2
+    groundSeconds: 90
+    throwSpeed: 8
+    throwLift: 3.5
+    trunkRange: 1.8
+    trunkCatchFraction: 0.33
   network:
     port: 7777
     maxPlayers: 8
+    disconnectTimeoutSeconds: 10
+    packetQueueSize: 4096

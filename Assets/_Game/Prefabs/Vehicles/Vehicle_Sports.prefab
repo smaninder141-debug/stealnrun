@@ -55,6 +55,7 @@ GameObject:
   - component: {fileID: 5363113370150478668}
   - component: {fileID: 6561787897561028789}
   - component: {fileID: 1371250591621354954}
+  - component: {fileID: 870681209124398586}
   m_Layer: 7
   m_Name: Vehicle_Sports
   m_TagString: Untagged
@@ -138,7 +139,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3854134116
+  GlobalObjectIdHash: 656776710
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -266,6 +267,22 @@ MonoBehaviour:
   balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
   motor: {fileID: 5363113370150478668}
   health: {fileID: 6561787897561028789}
+--- !u!114 &870681209124398586
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1636252491114973983}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2e3868a993402c4b9b666ab4573e8e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Vehicles.Trunk
+  ShowTopMostFoldoutHeaderGroup: 1
+  def: {fileID: 11400000, guid: ca9fbc520ef236b4a95e856c5a297956, type: 2}
+  vehicle: {fileID: 1371250591621354954}
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
 --- !u!1 &3408398762226808274
 GameObject:
   m_ObjectHideFlags: 0

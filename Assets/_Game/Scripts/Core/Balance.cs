@@ -148,6 +148,10 @@ namespace StealAndRun
             public float throwSpeed = 8f;
             [Tooltip("Upward speed (m/s) given to a thrown bag.")]
             public float throwLift = 3.5f;
+            [Tooltip("How close (m) to the middle of a car's back you must stand to load or unload its trunk.")]
+            public float trunkRange = 1.8f;
+            [Tooltip("A thrown bag that hits this rear fraction of a car's length lands in its trunk.")]
+            [Range(0.1f, 1f)] public float trunkCatchFraction = 0.33f;
         }
 
         [Serializable]

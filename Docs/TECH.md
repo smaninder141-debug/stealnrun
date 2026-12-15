@@ -151,6 +151,7 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - **Holding Interact on a player is one request** (`PlayerHealth.RequestHoldRpc`); the server works out from the two teams whether it is a revive or a cuffing (`HoldFor`), and the same function drives the prompt on the client.
 - `MatchManager.ServerSkipPhase()` ends the current phase now (tests, bot checks).
 - **Loot bags are server-owned physics objects** (`LootBag`, server-authoritative `NetworkTransform` + `NetworkRigidbody`). While carried they are kinematic and every machine places them on the carrier's back in `LateUpdate`. Teleporting one must move its `Rigidbody` as well, or interpolation puts it straight back.
+- **Trunks** (`Trunk` on every car) hold no list of their own: a stowed bag sets `LootBag.StowedIn` to the car's `NetworkObjectId`, and the trunk counts the bags that point at it. A stowed bag is kinematic, hidden and has its colliders off on every machine, and follows the car's `Trunk.LoadPoint` in `LateUpdate`. A car that despawns sends its bags home. Loading and unloading go through `PlayerCarry.RequestTrunkRpc`; getting in with a bag loads it inside `Vehicle.RequestEnterRpc`.
 - `LootSpawner` places the Sandbox practice bags and resets them with the match; robbery targets take over in M5.4.
 - A host that enters two phases in one frame shows clients only the last one: never rely on a client seeing every phase.
 - A server RPC called on the host runs at once, inside the call.

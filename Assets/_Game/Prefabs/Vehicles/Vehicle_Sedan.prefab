@@ -325,6 +325,7 @@ GameObject:
   - component: {fileID: 8469307372687247186}
   - component: {fileID: 7895130488608326274}
   - component: {fileID: 6475824703057307775}
+  - component: {fileID: 5675044139419434511}
   m_Layer: 7
   m_Name: Vehicle_Sedan
   m_TagString: Untagged
@@ -408,7 +409,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3854134116
+  GlobalObjectIdHash: 656776710
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -536,6 +537,22 @@ MonoBehaviour:
   balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
   motor: {fileID: 8469307372687247186}
   health: {fileID: 7895130488608326274}
+--- !u!114 &5675044139419434511
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4671780768616004315}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2e3868a993402c4b9b666ab4573e8e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Vehicles.Trunk
+  ShowTopMostFoldoutHeaderGroup: 1
+  def: {fileID: 11400000, guid: b516d709a1ae6154197b23d8c91950e5, type: 2}
+  vehicle: {fileID: 6475824703057307775}
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
 --- !u!1 &4764066135391746388
 GameObject:
   m_ObjectHideFlags: 0
