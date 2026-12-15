@@ -165,6 +165,7 @@ namespace StealAndRun.EditorTools
                 var health = root.AddComponent<VehicleHealth>();
                 var vehicle = root.AddComponent<Vehicle>();
                 var trunk = root.AddComponent<Trunk>();
+                var search = root.AddComponent<TrunkSearch>();
 
                 ProjectSetup.Set(motor, "def", def);
                 ProjectSetup.Set(motor, "balance", balance);
@@ -181,6 +182,9 @@ namespace StealAndRun.EditorTools
                 ProjectSetup.Set(trunk, "def", def);
                 ProjectSetup.Set(trunk, "vehicle", vehicle);
                 ProjectSetup.Set(trunk, "balance", balance);
+                ProjectSetup.Set(search, "balance", balance);
+                ProjectSetup.Set(search, "vehicle", vehicle);
+                ProjectSetup.Set(search, "trunk", trunk);
 
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath(name));
                 Object.DestroyImmediate(root);

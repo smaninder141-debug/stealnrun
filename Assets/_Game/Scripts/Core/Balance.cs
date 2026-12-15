@@ -257,6 +257,18 @@ namespace StealAndRun
             [Tooltip("Getting into a hot car while a cop sees it: heat at least this, and Spotted.")]
             public int hotVehicleHeat = 1;
 
+            [Header("Exposing clean robbers - GDD 5")]
+            [Tooltip("A cop who sees a clean robber with a weapon out or a bag on their back for this long spots them.")]
+            public float evidenceSeconds = 1f;
+            [Tooltip("Seeing the evidence: heat at least this.")]
+            public int evidenceHeat = 1;
+            [Tooltip("A cop holds Interact on a stopped car's trunk this long to search it.")]
+            public float searchSeconds = 3f;
+            [Tooltip("Bags found in a searched trunk: everyone in the car gets heat at least this.")]
+            public int searchHeat = 3;
+            [Tooltip("A car counts as stopped below this speed (km/h).")]
+            public float searchMaxSpeedKmh = 5f;
+
             [Header("Cooling down - GDD 4.3")]
             [Tooltip("Hunted, heat drops one level every this many seconds times the current level.")]
             public float stepSecondsPerLevel = 12f;

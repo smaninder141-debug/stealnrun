@@ -187,6 +187,9 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
 - **Clean robbers are invisible.** A robber at heat 0 has no nameplate and no map marker and looks like a civilian. Cops can expose them:
   - **See the evidence:** looking at a player who has a weapon out or a bag on their back for 1 s spots them (heat becomes at least 1).
   - **Search a trunk:** hold Interact on a stopped car's trunk for 3 s. Bags inside → the occupants get heat 3.
+  - On a cop's screen a clean robber wears the civilian colour; once they have heat they wear the robbers' orange. Robbers always see each other in orange.
+  - "Looking at" means the same line of sight as being Spotted (a cop who is up, within 60 m, nothing solid between); which way the cop faces does not matter. The second must be unbroken. Exposed this way, or by a search, the robber is also Spotted.
+  - A trunk search needs a cop on foot at the back of the car, the car going slower than **5 km/h**, and the match being played; one cop at a time per car. It takes nothing out; the cop learns how many bags are inside. Bags in an empty car give nobody heat.
 - **Rules of engagement:** damaging a civilian or a clean player costs the department $500 and locks the cop's weapons for 5 s. Cops must be sure before they shoot.
 - **Arrest pay:** `$500 + $300 × heat` to the budget. Recovered bag: 25 % of its value. Paid only for a cuff during play (a robber whose downed timer runs out pays nothing). The budget starts each match at $0.
 - **Downed cops** are revived by a teammate (4 s) or respawn at the Station after 10 s. No other penalty; whoever downed them gains heat.

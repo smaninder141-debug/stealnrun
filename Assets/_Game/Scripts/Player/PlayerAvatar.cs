@@ -38,6 +38,7 @@ namespace StealAndRun.Player
         [SerializeField] Renderer bodyRenderer;
 
         MaterialPropertyBlock _tint;
+        Color _bodyColour = Color.clear;
 
         public readonly NetworkVariable<FixedString32Bytes> PlayerName = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -190,18 +191,28 @@ namespace StealAndRun.Player
             playerCamera.SnapBehind(rotation.eulerAngles.y);
         }
 
-        // Greybox: the body wears the team colour. Outfits replace this, and clean robbers stop being
-        // recognisable to cops, in milestone 6.
-        void OnTeamChanged(Team team)
+        /// <summary>The colour this machine draws the body in (tests and bots).</summary>
+        public Color BodyColour => _bodyColour;
+
+        void OnTeamChanged(Team team) => ApplyLook();
+
+        // Greybox: the body wears the team colour, except that a clean robber looks like a civilian to the cops
+        // (GDD §5). Outfits replace the colours in the art pass.
+        void ApplyLook()
         {
+            var viewer = Local != null ? Local.Match.Team : Team.None;
+            var colour = TeamColors.SeenBy(viewer, match.Team, heat != null ? heat.Level : 0);
+            if (colour == _bodyColour) return;
+            _bodyColour = colour;
             _tint ??= new MaterialPropertyBlock();
-            _tint.SetColor("_BaseColor", TeamColors.Of(team));
+            _tint.SetColor("_BaseColor", colour);
             bodyRenderer.SetPropertyBlock(_tint);
         }
 
         void Update()
         {
             if (!IsSpawned) return;
+            ApplyLook(); // the viewer's team and this player's heat both change what it looks like
 
             bool crouched = CurrentVehicle == null && motor.IsCrouching;
             if (IsOwner && Crouching.Value != crouched) Crouching.Value = crouched;

@@ -24,6 +24,8 @@ namespace StealAndRun.Heat
         internal float StepProgress;
         /// <summary>Server, for <see cref="HeatSystem"/>: the next line-of-sight check.</summary>
         internal float NextSpotCheck;
+        /// <summary>Server, for <see cref="HeatSystem"/>: since when a cop has seen this clean robber's evidence (-1: not now).</summary>
+        internal float EvidenceSince = -1f;
 
         /// <summary>0 (clean) to 5.</summary>
         public int Level => _level.Value;

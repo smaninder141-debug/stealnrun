@@ -30,6 +30,8 @@ namespace StealAndRun.Net
     ///   hotcar     as a robber against the host's cop: get Spotted in the sedan (it turns hot), drive off and
     ///              cool down to heat 0, get out and back in out of sight (nothing), then park it in the cop's
     ///              sight and get back in (heat 1, Spotted)
+    ///   search     as a cop against the host's robber (dev.host = robber): see it as a civilian while it is clean,
+    ///              in robber colours once it takes a gun out, then search the trunk of the sedan it sits in
     ///   heat       as a robber: hold up the store until the alarm (heat 2), wait to be Spotted by the host's
     ///              cop and lost again, then try the laundromat with a bag (it refuses)
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
@@ -82,6 +84,7 @@ namespace StealAndRun.Net
                 case "heat": yield return HeatRun(); break;
                 case "crimes": yield return Crimes(); break;
                 case "hotcar": yield return HotCar(); break;
+                case "search": yield return Search(); break;
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "idle": break;
@@ -556,6 +559,53 @@ namespace StealAndRun.Net
             Log($"got back into the hot car in the cop's sight: heat={heat.Level} spotted={heat.Spotted}");
             yield return null;
             Log(Hud());
+        }
+
+        IEnumerator Search()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Cops);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            PlayerAvatar robber = null;
+            yield return FindOther(o => robber = o);
+            Log($"play: me={mine.Team}, the other player is {robber.Match.Team}");
+
+            // 1. Stand 8 m from the clean robber: it looks like a civilian here.
+            _me.TeleportTo(robber.transform.position + new Vector3(8f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            yield return new WaitForSeconds(2.5f);
+            Log($"8 m from the robber: heat={robber.Heat.Level}, looks like a civilian={robber.BodyColour == TeamColors.Civilian}");
+
+            // 2. It takes a gun out in front of me: spotted, in robber colours.
+            float deadline = Time.time + 15f;
+            while (robber.Heat.Level == 0 && Time.time < deadline) yield return null;
+            yield return null;
+            Log($"it took a gun out: heat={robber.Heat.Level} spotted={robber.Heat.Spotted}, in robber colours={robber.BodyColour == TeamColors.Robbers}");
+
+            // 3. It gets into the sedan with a bag in the trunk: search it.
+            Vehicle car = null;
+            yield return FindCar("vehicle.sedan", c => car = c);
+            deadline = Time.time + 30f;
+            while (robber.CurrentVehicle != car && Time.time < deadline) yield return null;
+            yield return new WaitForSeconds(1f);
+            Vector3 behind = car.Trunk.LoadPoint - car.transform.forward * 1.0f;
+            _me.TeleportTo(new Vector3(behind.x, car.transform.position.y + 0.1f, behind.z), car.transform.rotation);
+            yield return new WaitForSeconds(2.5f);
+            var search = car.GetComponent<TrunkSearch>();
+            Log($"at the sedan's trunk (robber inside={robber.CurrentVehicle == car}, car {car.Motor.GroundSpeedKmh:0} km/h): offered={ReferenceEquals(_me.Interactor.Current, search)} prompt=\"{search.Prompt(_me)}\"");
+            int heatBefore = robber.Heat.Level;
+            float start = Time.time;
+            _me.Interactor.Hold(search, true);
+            deadline = Time.time + 8f;
+            while (search.LastFound < 0 && Time.time < deadline) yield return null;
+            _me.Interactor.Hold(search, false);
+            yield return new WaitForSeconds(0.5f);
+            Log($"searched in {Time.time - start - 0.5f:0.0} s: found {search.LastFound} bag(s); robber heat {heatBefore} -> {robber.Heat.Level}, spotted={robber.Heat.Spotted}; prompt now \"{search.Prompt(_me)}\"");
         }
 
         IEnumerator MoveCar(Vehicle car, Vector3 position, Quaternion rotation)
