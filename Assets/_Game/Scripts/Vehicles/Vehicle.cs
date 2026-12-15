@@ -84,6 +84,9 @@ namespace StealAndRun.Vehicles
             _seats.OnListChanged += OnSeatListChanged;
             PlayerAvatar.Spawned += OnAvatarSpawned;
             motor.Simulate = IsOwner;
+            // A parked car carves the NavMesh so pedestrians walk round it; only the server runs pedestrians.
+            var obstacle = GetComponent<UnityEngine.AI.NavMeshObstacle>();
+            if (obstacle != null) obstacle.enabled = IsServer;
             ApplySeats();
         }
 

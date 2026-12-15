@@ -17,6 +17,8 @@ namespace StealAndRun.Net
     ///           bag in the sedan's trunk, get in, and wait to be searched (the bot's "search" mode)
     ///   guard   take the cops; once the robber has heat, stand 8 m from the Safehouse wardrobe for 8 s, then go
     ///           back to the Station (the bot's "clothes" mode)
+    ///   civilian take the robbers and stand still, clean, until the cop has been close for 4 s; then take a gun
+    ///           out for 3 s (the bot's "peds" mode)
     ///   target  take the robbers and stand still, clean, while the cop's weapons are locked twice for hurting
     ///           this robber; then take a gun out, so the cop may shoot (the bot's "roe" mode)
     /// </summary>
@@ -43,7 +45,7 @@ namespace StealAndRun.Net
             while (PlayerAvatar.Local == null || MatchManager.Instance == null) yield return null;
             var me = PlayerAvatar.Local;
             var match = MatchManager.Instance;
-            bool robber = Mode == "robber" || Mode == "target";
+            bool robber = Mode == "robber" || Mode == "target" || Mode == "civilian";
             me.Match.RequestTeamRpc(robber ? Team.Robbers : Team.Cops);
             yield return new WaitForSeconds(0.5f);
             me.Match.RequestReadyRpc(true);
@@ -58,6 +60,38 @@ namespace StealAndRun.Net
             if (Mode == "robber") yield return RobberSide(me);
             else if (Mode == "target") yield return TargetSide(me);
             else if (Mode == "guard") yield return GuardSide(me);
+            else if (Mode == "civilian") yield return CivilianSide(me);
+        }
+
+        static IEnumerator CivilianSide(PlayerAvatar me)
+        {
+            PlayerAvatar cop = null;
+            while (cop == null)
+            {
+                foreach (var avatar in PlayerAvatar.All) if (avatar != me) cop = avatar;
+                yield return null;
+            }
+            while (Vector3.Distance(me.transform.position, cop.transform.position) > 12f) yield return null;
+            yield return new WaitForSeconds(4f);
+            me.Weapons.Equip(0);
+            float start = Time.time;
+            while (me.Heat.Level == 0 && Time.time - start < 6f) yield return null;
+            Debug.Log($"[Host] gun out in front of the cop: heat {me.Heat.Level} after {Time.time - start:0.0} s; {AI.Pedestrian.All.Count} pedestrians, "
+                + $"{FarCount()} in far mode");
+            yield return new WaitForSeconds(3f);
+            me.Weapons.Equip(-1);
+            for (int i = 0; i < 6; i++)
+            {
+                yield return new WaitForSeconds(10f);
+                Debug.Log($"[Host] {AI.Pedestrian.All.Count} pedestrians, {FarCount()} in far mode; budget {MoneyMath.Dollars(MatchManager.Instance.DepartmentBudget)}");
+            }
+        }
+
+        static int FarCount()
+        {
+            int n = 0;
+            foreach (var p in AI.Pedestrian.All) if (p.IsFar) n++;
+            return n;
         }
 
         static IEnumerator GuardSide(PlayerAvatar me)

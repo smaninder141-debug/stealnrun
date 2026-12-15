@@ -1,3 +1,4 @@
+using StealAndRun.AI;
 using StealAndRun.Combat;
 using StealAndRun.Loot;
 using StealAndRun.Match;
@@ -42,6 +43,7 @@ namespace StealAndRun.Heat
             PlayerHealth.Shot += OnShot;
             PlayerHealth.WentDown += OnWentDown;
             PlayerHealth.RunOver += OnRunOver;
+            Pedestrian.RunOver += OnCivilianRunOver;
             Vehicle.Entered += OnEntered;
         }
 
@@ -55,6 +57,7 @@ namespace StealAndRun.Heat
             PlayerHealth.Shot -= OnShot;
             PlayerHealth.WentDown -= OnWentDown;
             PlayerHealth.RunOver -= OnRunOver;
+            Pedestrian.RunOver -= OnCivilianRunOver;
             Vehicle.Entered -= OnEntered;
         }
 
@@ -111,6 +114,13 @@ namespace StealAndRun.Heat
             var driver = Robber(driverId);
             if (driver != null && victim.Avatar != driver)
                 ServerReportCrime(driver, Crime.HitAndRun, driver.transform.position, witness: IsCop(victim) ? victim.Avatar : null);
+        }
+
+        /// <summary>Running a civilian down is a hit-and-run too; a cop has to see it (GDD §4.3).</summary>
+        void OnCivilianRunOver(Pedestrian civilian, ulong driverId)
+        {
+            var driver = Robber(driverId);
+            if (driver != null) ServerReportCrime(driver, Crime.HitAndRun, driver.transform.position);
         }
 
         /// <summary>

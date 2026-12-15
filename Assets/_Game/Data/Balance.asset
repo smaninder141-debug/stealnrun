@@ -135,6 +135,22 @@ MonoBehaviour:
     spotRange: 60
     spotCheckSeconds: 0.2
     searchRadius: 50
+  civilians:
+    pedestrianCount: 40
+    health: 100
+    hearGunfireRange: 40
+    seeWeaponRange: 20
+    panicSeconds: 8
+    fleeDistance: 25
+    dodgeMinKmh: 15
+    dodgeRadius: 2.5
+    dodgeLookAheadSeconds: 2
+    dodgeStep: 3.5
+    dodgeSeconds: 1.2
+    downSeconds: 20
+    replaceMinDistance: 60
+    farRange: 120
+    senseInterval: 0.25
   network:
     port: 7777
     maxPlayers: 8
@@ -142,3 +158,4 @@ MonoBehaviour:
     packetQueueSize: 4096
     aimAngleSlack: 10
     interactRangeSlack: 1.5
+    aiSendRate: 10

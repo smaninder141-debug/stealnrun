@@ -7,7 +7,8 @@ namespace StealAndRun.Net
     /// <summary>
     /// Lets a gameplay scene be played directly from the editor (TECH §4). If no network session exists,
     /// it creates the NetworkManager and hosts; if the port is taken (a second editor instance from
-    /// Multiplayer Play Mode), it joins the local host instead.
+    /// Multiplayer Play Mode), it joins the local host instead. A Play Mode bot (<see cref="DevBot.VirtualPlayerMode"/>)
+    /// always joins, whichever editor starts first.
     /// </summary>
     public sealed class DevAutoHost : MonoBehaviour
     {
@@ -25,6 +26,13 @@ namespace StealAndRun.Net
             yield return null; // let ConnectionManager.Start run
 
             var connection = ConnectionManager.Instance;
+            // A Multiplayer Play Mode bot is always the client: if it got here before the main editor, hosting
+            // would swap the roles. The transport keeps trying to connect until the main editor hosts.
+            if (DevBot.VirtualPlayerMode != null)
+            {
+                connection.StartClient("127.0.0.1");
+                yield break;
+            }
             if (connection.StartHost())
             {
                 if (DevHost.Mode != null) gameObject.AddComponent<DevHost>();

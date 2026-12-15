@@ -25,7 +25,7 @@ namespace StealAndRun.Vehicles
         readonly float[] _tireGrip = { 1f, 1f, 1f, 1f };
         float _steer;
         Vector3 _lastPosition;
-        float _seenSpeed;
+        Vector3 _seenVelocity;
         bool _hasLastPosition;
 
         // ---- inputs (set by the local driver each frame) ----
@@ -48,7 +48,9 @@ namespace StealAndRun.Vehicles
         /// The car's speed on any machine: the body's own where this machine simulates it, otherwise measured from
         /// the replicated motion (a car someone else drives is kinematic here and reports no velocity).
         /// </summary>
-        public float GroundSpeedKmh => (Simulate && !_rb.isKinematic ? _rb.linearVelocity.magnitude : _seenSpeed) * 3.6f;
+        public float GroundSpeedKmh => GroundVelocity.magnitude * 3.6f;
+        /// <summary>The car's velocity on any machine (see <see cref="GroundSpeedKmh"/>).</summary>
+        public Vector3 GroundVelocity => Simulate && !_rb.isKinematic ? _rb.linearVelocity : _seenVelocity;
 
         public void SetTireGrip(int wheel, float grip) => _tireGrip[wheel] = grip;
 
@@ -70,8 +72,9 @@ namespace StealAndRun.Vehicles
             Vector3 position = transform.position;
             if (_hasLastPosition)
             {
-                float measured = Mathf.Min((position - _lastPosition).magnitude / dt, 100f); // a teleport is not a speed
-                _seenSpeed = Mathf.Lerp(_seenSpeed, measured, 1f - Mathf.Exp(-dt / 0.2f));
+                Vector3 measured = (position - _lastPosition) / dt;
+                if (measured.sqrMagnitude > 100f * 100f) measured = Vector3.zero; // a teleport is not a speed
+                _seenVelocity = Vector3.Lerp(_seenVelocity, measured, 1f - Mathf.Exp(-dt / 0.2f));
             }
             _lastPosition = position;
             _hasLastPosition = true;

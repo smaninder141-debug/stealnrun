@@ -193,6 +193,8 @@ namespace StealAndRun.Player
 
         /// <summary>The colour this machine draws the body in (tests and bots).</summary>
         public Color BodyColour => _bodyColour;
+        /// <summary>Whether this player's nameplate shows on this machine.</summary>
+        public bool NameTagShown => nameTag != null && nameTag.gameObject.activeSelf;
 
         void OnTeamChanged(Team team) => ApplyLook();
 
@@ -201,7 +203,14 @@ namespace StealAndRun.Player
         void ApplyLook()
         {
             var viewer = Local != null ? Local.Match.Team : Team.None;
-            var colour = TeamColors.SeenBy(viewer, match.Team, heat != null ? heat.Level : 0);
+            int level = heat != null ? heat.Level : 0;
+            // GDD §5: a clean robber has no nameplate on a cop's screen, like any civilian.
+            if (nameTag != null)
+            {
+                bool show = !IsOwner && !TeamMath.LooksClean(viewer, match.Team, level);
+                if (nameTag.gameObject.activeSelf != show) nameTag.gameObject.SetActive(show);
+            }
+            var colour = TeamColors.SeenBy(viewer, match.Team, level);
             if (colour == _bodyColour) return;
             _bodyColour = colour;
             _tint ??= new MaterialPropertyBlock();
@@ -246,7 +255,7 @@ namespace StealAndRun.Player
         void RefreshNameTag()
         {
             if (nameTag == null) return;
-            nameTag.gameObject.SetActive(!IsOwner);
+            if (IsOwner) nameTag.gameObject.SetActive(false); // others: ApplyLook decides each frame
             nameTag.text = PlayerName.Value.ToString();
         }
     }

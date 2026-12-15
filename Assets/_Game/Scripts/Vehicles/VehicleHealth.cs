@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using StealAndRun.AI;
 using StealAndRun.Combat;
 using StealAndRun.Player;
 using Unity.Netcode;
@@ -91,6 +92,11 @@ namespace StealAndRun.Vehicles
                 HitPlayer(collision);
                 return;
             }
+            if (collision.collider.gameObject.layer == Layers.AI)
+            {
+                HitPedestrian(collision);
+                return;
+            }
             float deltaV = collision.impulse.magnitude / motor.Body.mass;
             if (deltaV <= balance.vehicles.crashMinDeltaV) return;
             if (Time.time - _lastCrashReport < 0.2f) return;
@@ -112,6 +118,35 @@ namespace StealAndRun.Vehicles
             StartCoroutine(PassThrough(collision.collider));
             motor.Body.linearVelocity = velocity * 0.95f;
             ReportPlayerHitRpc(victim.NetworkObject, velocity);
+        }
+
+        /// <summary>On the machine simulating the car: a pedestrian is in the way. As for players, the server decides.</summary>
+        void HitPedestrian(Collision collision)
+        {
+            var victim = collision.collider.GetComponentInParent<Pedestrian>();
+            if (victim == null || !victim.CanBeHit) return;
+            Vector3 velocity = _velocityBeforeStep;
+            if (velocity.magnitude * 3.6f < balance.combat.carHitMinKmh) return;
+            StartCoroutine(PassThrough(collision.collider));
+            motor.Body.linearVelocity = velocity * 0.95f;
+            ReportPedestrianHitRpc(victim.NetworkObject, velocity);
+        }
+
+        [Rpc(SendTo.Server)]
+        void ReportPedestrianHitRpc(NetworkObjectReference victimReference, Vector3 carVelocity, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            if (!victimReference.TryGet(out NetworkObject victimObject)) return;
+            var victim = victimObject.GetComponent<Pedestrian>();
+            if (victim == null) return;
+
+            var c = balance.combat;
+            carVelocity = Vector3.ClampMagnitude(carVelocity, def.TopSpeed * 1.1f);
+            float gap = Vector3.Distance(_collider.ClosestPoint(victim.transform.position), victim.transform.position);
+            if (gap > c.targetTolerance + carVelocity.magnitude * c.lagAllowance) return;
+
+            ulong driver = vehicle.SeatCount > 0 ? vehicle.Occupant(0) : PlayerHealth.NoOne;
+            victim.HitByCar(carVelocity, driver);
         }
 
         IEnumerator PassThrough(Collider person)
