@@ -1,7 +1,4 @@
-using System.Collections.Generic;
 using StealAndRun.Combat;
-using StealAndRun.Loot;
-using StealAndRun.Vehicles;
 using UnityEngine;
 
 namespace StealAndRun.Player
@@ -12,7 +9,7 @@ namespace StealAndRun.Player
     public sealed class DevHud : MonoBehaviour
     {
         [SerializeField] PlayerAvatar avatar;
-        [SerializeField] PlayerVehicleControl vehicleControl;
+        [SerializeField] PlayerInteractor interactor;
         [SerializeField] Balance balance;
 
         GUIStyle _big, _small, _right, _left, _centerBig;
@@ -65,7 +62,7 @@ namespace StealAndRun.Player
                 GUI.Label(new Rect(w - 320, h - 70, 300, 30),
                     $"{vehicle.Def.displayName} · {seat} · {vehicle.Health.Current:0}/{vehicle.Health.Max:0} {wear}", _right);
                 if (vehicle.Trunk != null)
-                    GUI.Label(new Rect(w - 420, h - 140, 400, 30), TrunkLine(vehicle.Trunk), _right);
+                    GUI.Label(new Rect(w - 420, h - 140, 400, 30), vehicle.Trunk.ContentsLine(), _right);
                 string keys = avatar.SeatIndex == 0
                     ? "E exit · Space handbrake · R (hold) flip"
                     : "E exit · 1–2 weapon · Mouse fire · R reload";
@@ -73,32 +70,9 @@ namespace StealAndRun.Player
                 return;
             }
 
-            var held = health.HoldCandidate;
-            if (held != null)
-            {
-                bool cuff = health.HoldCandidateKind == PlayerHealth.HoldKind.Cuff;
-                string text = held.BeingHeld != PlayerHealth.HoldKind.None
-                    ? $"{(cuff ? "Cuffing" : "Reviving")}… {held.HoldProgress * 100f:0}%"
-                    : $"Hold E — {(cuff ? "cuff" : "revive")} {held.Avatar.PlayerName.Value}";
-                GUI.Label(new Rect(0, h * 0.62f, w, 30), text, _small);
-            }
-            else if (avatar.Carry.Candidate != null)
-            {
-                var bag = avatar.Carry.Candidate;
-                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — pick up the {bag.Category} bag (${bag.Value:N0})", _small);
-            }
-            else if (avatar.Carry.TrunkCandidate != null)
-            {
-                var trunk = avatar.Carry.TrunkCandidate;
-                string what = avatar.Carry.IsCarrying ? "put the bag in the trunk" : "take a bag out of the trunk";
-                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — {what} · {TrunkLine(trunk)}", _small);
-            }
-            else if (vehicleControl.Candidate != null)
-            {
-                string extra = avatar.Carry.IsCarrying ? " (the bag goes in the trunk)" : "";
-                GUI.Label(new Rect(0, h * 0.62f, w, 30), $"E — get in {vehicleControl.Candidate.Def.displayName}{extra}", _small);
-            }
-            if (avatar.Carry.IsCarrying)
+            // ---- the one interaction prompt (TECH Â§6.3)
+            var target = interactor.Holding ?? interactor.Current;
+            if (target != null) GUI.Label(new Rect(0, h * 0.62f, w, 30), target.Prompt(avatar), _small);            if (avatar.Carry.IsCarrying)
             {
                 var bag = avatar.Carry.Bag;
                 GUI.Label(new Rect(0, h * 0.62f + 26, w, 30), $"Carrying {bag.Category} ${bag.Value:N0} · G drop · aim + G throw", _small);
@@ -106,18 +80,6 @@ namespace StealAndRun.Player
 
             float stamina = avatar.Motor.StaminaNormalized;
             if (stamina < 0.999f) Bar(new Rect(w * 0.5f - 100, h - 40, 200, 10), stamina, new Color(0.9f, 0.85f, 0.3f));
-        }
-
-        readonly List<LootBag> _trunkBags = new List<LootBag>();
-
-        /// <summary>"Trunk 2/3: Cash $1,200, Jewelry $3,500" (GDD §11: vehicle HUD shows trunk contents).</summary>
-        string TrunkLine(Trunk trunk)
-        {
-            var bags = trunk.Bags(_trunkBags);
-            string line = $"Trunk {bags.Count}/{trunk.Capacity}";
-            for (int i = 0; i < bags.Count; i++)
-                line += (i == 0 ? ": " : ", ") + $"{bags[i].Category} ${bags[i].Value:N0}";
-            return line;
         }
 
         void DrawCrosshair(float w, float h, WeaponHandler weapons)

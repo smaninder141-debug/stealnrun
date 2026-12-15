@@ -10,7 +10,7 @@ namespace StealAndRun.Player
     /// Health, armor, the Downed state, revives, cuffs and being busted (GDD §4.5, §5, §6.3). The
     /// server owns every value; the owning client only applies the consequences to its own movement.
     /// </summary>
-    public sealed class PlayerHealth : NetworkBehaviour, IDamageable
+    public sealed class PlayerHealth : NetworkBehaviour, IDamageable, IInteractable
     {
         public const ulong NoOne = ulong.MaxValue;
 
@@ -20,7 +20,6 @@ namespace StealAndRun.Player
         [SerializeField] Balance balance;
         [SerializeField] PlayerAvatar avatar;
         [SerializeField] PlayerMotor motor;
-        [SerializeField] InputReader input;
         [SerializeField] Transform visual;
 
         readonly NetworkVariable<float> _health = new NetworkVariable<float>(100f);
@@ -39,7 +38,6 @@ namespace StealAndRun.Player
         double _lastDamageTime = double.NegativeInfinity;
         double _lastCarHitTime = double.NegativeInfinity;
         Vector3 _lastPosition;
-        PlayerHealth _holding;
 
         public float Current => _health.Value;
         public float Max => balance.combat.maxHealth;
@@ -58,9 +56,6 @@ namespace StealAndRun.Player
         /// <summary>0..1 while someone is reviving or cuffing this player.</summary>
         public float HoldProgress => BeingHeld == HoldKind.None ? 0f
             : Mathf.Clamp01(1f - (float)(_holdEndsAt.Value - ServerNow) / HoldSeconds(_holdKind.Value));
-        /// <summary>Owner: the player in reach that holding Interact would revive or cuff.</summary>
-        public PlayerHealth HoldCandidate { get; private set; }
-        public HoldKind HoldCandidateKind { get; private set; }
         public float Speed { get; private set; }
 
         /// <summary>Server: (victim, attacker client id or <see cref="NoOne"/>).</summary>
@@ -75,11 +70,13 @@ namespace StealAndRun.Player
         {
             if (IsServer) _health.Value = balance.combat.maxHealth;
             _lastPosition = transform.position;
+            Interactables.Register(this);
         }
 
         public override void OnNetworkDespawn()
         {
             if (IsOwner) { motor.Downed = false; motor.Stunned = false; }
+            Interactables.Unregister(this);
         }
 
         float HoldSeconds(HoldKind kind) => kind == HoldKind.Cuff ? balance.match.cuffSeconds : balance.combat.reviveSeconds;
@@ -139,7 +136,7 @@ namespace StealAndRun.Player
             {
                 ulong helperId = _helper.Value;
                 var kind = _holdKind.Value;
-                if (HoldFor(PlayerAvatar.Find(helperId), ServerRangeSlack) != kind) _helper.Value = NoOne;
+                if (HoldFor(PlayerAvatar.Find(helperId), balance.network.interactRangeSlack) != kind) _helper.Value = NoOne;
                 else if (now >= _holdEndsAt.Value)
                 {
                     _helper.Value = NoOne;
@@ -161,7 +158,7 @@ namespace StealAndRun.Player
         }
 
         // The server sees other players a moment late, so it is a little generous with reach.
-        const float ServerRangeSlack = 1.5f;
+
 
         /// <summary>Cuffed, or left on the ground too long: hand over to the team rules.</summary>
         void ServerOut(ulong copClientId)
@@ -281,27 +278,47 @@ namespace StealAndRun.Player
         [Rpc(SendTo.Owner)]
         void ShoveOwnerRpc(Vector3 velocity) => motor.AddImpulse(velocity);
 
-        /// <summary>
-        /// Any player: start (true) or stop (false) holding Interact on this player. The server works
-        /// out what that means - a revive or a cuffing - from the two teams.
-        /// </summary>
-        [Rpc(SendTo.Server)]
-        public void RequestHoldRpc(bool start, RpcParams rpc = default)
+        // ------------------------------------------------------------ IInteractable (revive, cuff)
+
+        public NetworkBehaviour Behaviour => this;
+        public InteractKind Kind => InteractKind.Hold;
+        public int Priority => InteractPriority.Player;
+
+        public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
         {
-            ulong sender = rpc.Receive.SenderClientId;
-            if (!start)
+            distance = Vector3.Distance(who.transform.position, transform.position);
+            return HoldFor(who, rangeSlack) != HoldKind.None;
+        }
+
+        public string Prompt(PlayerAvatar who)
+        {
+            bool cuff = HoldFor(who) == HoldKind.Cuff;
+            return BeingHeld != HoldKind.None
+                ? $"{(BeingCuffed ? "Cuffing" : "Reviving")}â€¦ {HoldProgress * 100f:0}%"
+                : $"Hold E â€” {(cuff ? "cuff" : "revive")} {avatar.PlayerName.Value}";
+        }
+
+        public void ServerInteract(PlayerAvatar who) { }
+
+        /// <summary>
+        /// Server: someone started or stopped holding Interact on this player. What it means - a revive
+        /// or a cuffing - follows from the two teams (<see cref="HoldFor"/>).
+        /// </summary>
+        public void ServerHold(PlayerAvatar who, bool holding)
+        {
+            ulong helper = who.OwnerClientId;
+            if (!holding)
             {
-                if (_helper.Value == sender) _helper.Value = NoOne;
+                if (_helper.Value == helper) _helper.Value = NoOne;
                 return;
             }
             if (_helper.Value != NoOne) return;
-            var kind = HoldFor(PlayerAvatar.Find(sender), ServerRangeSlack);
+            var kind = HoldFor(who, balance.network.interactRangeSlack);
             if (kind == HoldKind.None) return;
             _holdKind.Value = kind;
             _holdEndsAt.Value = ServerNow + HoldSeconds(kind);
-            _helper.Value = sender;
+            _helper.Value = helper;
         }
-
         // ------------------------------------------------------------ IDamageable
 
         public bool CanBeHit => IsSpawned && !_downed.Value && !_busted.Value && avatar.CurrentVehicle == null;
@@ -331,30 +348,6 @@ namespace StealAndRun.Player
             motor.Downed = IsDowned;
             motor.Stunned = IsStunned || IsBusted;
             if (wasDowned && !IsDowned) motor.StandUp();
-
-            FindHoldCandidate();
-            var wanted = HoldCandidate != null && input.InteractHeld ? HoldCandidate : null;
-            if (wanted == _holding) return;
-            if (_holding != null && _holding.IsSpawned) _holding.RequestHoldRpc(false);
-            _holding = wanted;
-            if (_holding != null) _holding.RequestHoldRpc(true);
-        }
-
-        void FindHoldCandidate()
-        {
-            HoldCandidate = null;
-            HoldCandidateKind = HoldKind.None;
-            float bestDistance = float.MaxValue;
-            foreach (var other in PlayerAvatar.All)
-            {
-                var kind = other.Health.HoldFor(avatar);
-                if (kind == HoldKind.None) continue;
-                float distance = Vector3.Distance(other.transform.position, transform.position);
-                if (distance >= bestDistance) continue;
-                bestDistance = distance;
-                HoldCandidate = other.Health;
-                HoldCandidateKind = kind;
-            }
         }
     }
 }

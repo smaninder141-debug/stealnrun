@@ -1,14 +1,15 @@
 using StealAndRun.Loot;
 using StealAndRun.Match;
-using StealAndRun.Vehicles;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace StealAndRun.Player
 {
     /// <summary>
-    /// Carrying a loot bag on foot (GDD §4.2): pick up, drop, throw. The owner asks, the server decides
-    /// and moves the bag. Being carried slows the player, forbids sprinting and big guns.
+    /// Carrying a loot bag on foot (GDD §4.2). Being carried slows the player and forbids sprinting and
+    /// big guns. Taking a bag (off the ground or out of a trunk) and loading a trunk go through the
+    /// interaction path (<see cref="LootBag"/>, <see cref="StealAndRun.Vehicles.Trunk"/>); dropping and
+    /// throwing have their own key and stay here.
     /// </summary>
     public sealed class PlayerCarry : NetworkBehaviour
     {
@@ -17,15 +18,12 @@ namespace StealAndRun.Player
         [SerializeField] PlayerMotor motor;
         [SerializeField] InputReader input;
 
-        /// <summary>Owner: the loose bag in reach that Interact would pick up.</summary>
-        public LootBag Candidate { get; private set; }
-        /// <summary>
-        /// Owner: the trunk Interact would use right now — load the bag in hand, or (hands empty) take
-        /// the newest bag out. Null when not standing at the back of a car that can do that.
-        /// </summary>
-        public Trunk TrunkCandidate { get; private set; }
         public LootBag Bag => IsSpawned ? LootBag.CarriedBy(OwnerClientId) : null;
         public bool IsCarrying => Bag != null;
+
+        /// <summary>Same answer on every machine: may this player take, carry or stow bags right now?</summary>
+        public bool CanHandle =>
+            avatar.Health.CanAct && avatar.CurrentVehicle == null && MatchManager.CombatAllowedNow && avatar.Match.Team != Team.Cops;
 
         public override void OnNetworkSpawn()
         {
@@ -54,29 +52,9 @@ namespace StealAndRun.Player
             motor.SpeedMultiplier = bag != null ? balance.onFoot.carrySpeedMultiplier : 1f;
             motor.SprintAllowed = bag == null;
 
-            bool free = CanHandle();
-            Candidate = bag == null && free ? FindCandidate() : null;
-            TrunkCandidate = free && Candidate == null ? FindTrunk(bag != null) : null;
-            if (!input.enabled) return;
-
-            if (input.InteractPressed)
-            {
-                if (Candidate != null) RequestPickUpRpc(Candidate.NetworkObject);
-                else if (TrunkCandidate != null) RequestTrunkRpc(TrunkCandidate.NetworkObject);
-            }
-            if (bag != null && input.DropPressed) RequestLetGoRpc(input.AimHeld, ForwardForThrow());
+            if (input.enabled && bag != null && input.DropPressed) RequestLetGoRpc(input.AimHeld, ForwardForThrow());
         }
 
-        /// <summary>Owner: load the bag in hand into this car's trunk, or take one out (bots call this directly).</summary>
-        public void UseTrunk(Trunk trunk) { if (IsOwner && trunk != null) RequestTrunkRpc(trunk.NetworkObject); }
-
-        Trunk FindTrunk(bool loading) =>
-            Trunk.Nearest(transform.position + Vector3.up * 0.9f, balance.loot.trunkRange, t => TrunkUsable(t, loading));
-
-        static bool TrunkUsable(Trunk trunk, bool loading) => loading ? trunk.CanLoad : !trunk.IsEmpty;
-
-        /// <summary>Owner: ask to pick a bag up (bots call this directly).</summary>
-        public void PickUp(LootBag bag) { if (IsOwner && bag != null) RequestPickUpRpc(bag.NetworkObject); }
         /// <summary>Owner: drop (throw = false) or throw the bag.</summary>
         public void LetGo(bool thrown) { if (IsOwner) RequestLetGoRpc(thrown, ForwardForThrow()); }
         /// <summary>Owner: throw the bag along a direction instead of the camera's (bots and tests).</summary>
@@ -85,55 +63,10 @@ namespace StealAndRun.Player
         Vector3 ForwardForThrow()
         {
             var cam = avatar.View.Camera;
-            Vector3 f = cam != null ? cam.transform.forward : transform.forward;
-            return f;
-        }
-
-        bool CanHandle() =>
-            avatar.Health.CanAct && avatar.CurrentVehicle == null && MatchManager.CombatAllowedNow && avatar.Match.Team != Team.Cops;
-
-        LootBag FindCandidate()
-        {
-            LootBag best = null;
-            float bestDistance = balance.loot.pickupRange;
-            foreach (var bag in LootBag.All)
-            {
-                if (!bag.IsLoose) continue;
-                float d = Vector3.Distance(bag.transform.position, transform.position + Vector3.up * 0.6f);
-                if (d < bestDistance) { bestDistance = d; best = bag; }
-            }
-            return best;
+            return cam != null ? cam.transform.forward : transform.forward;
         }
 
         // ------------------------------------------------------------ server
-
-        [Rpc(SendTo.Server)]
-        void RequestPickUpRpc(NetworkObjectReference reference, RpcParams rpc = default)
-        {
-            if (rpc.Receive.SenderClientId != OwnerClientId) return;
-            if (!reference.TryGet(out NetworkObject networkObject)) return;
-            var bag = networkObject.GetComponent<LootBag>();
-            if (bag == null || !bag.IsLoose || IsCarrying || !CanHandle()) return;
-            float range = balance.loot.pickupRange + 1.5f; // the server sees the player a moment late
-            if (Vector3.Distance(bag.transform.position, transform.position + Vector3.up * 0.6f) > range) return;
-            bag.ServerPickUp(OwnerClientId);
-        }
-
-        /// <summary>Hands full: the bag goes in. Hands empty: the newest bag comes out (GDD §4.2).</summary>
-        [Rpc(SendTo.Server)]
-        void RequestTrunkRpc(NetworkObjectReference reference, RpcParams rpc = default)
-        {
-            if (rpc.Receive.SenderClientId != OwnerClientId) return;
-            if (!reference.TryGet(out NetworkObject networkObject)) return;
-            var trunk = networkObject.GetComponent<Trunk>();
-            if (trunk == null || !CanHandle()) return;
-            float range = balance.loot.trunkRange + 1.5f; // the server sees the player a moment late
-            if (trunk.DistanceFrom(transform.position + Vector3.up * 0.9f) > range) return;
-
-            var bag = Bag;
-            if (bag != null) trunk.ServerLoad(bag);
-            else trunk.ServerUnload(OwnerClientId);
-        }
 
         [Rpc(SendTo.Server)]
         void RequestLetGoRpc(bool thrown, Vector3 direction, RpcParams rpc = default)

@@ -13,7 +13,7 @@ namespace StealAndRun.Vehicles
     /// owned by the server.
     /// </summary>
     [RequireComponent(typeof(VehicleMotor))]
-    public sealed class Vehicle : NetworkBehaviour
+    public sealed class Vehicle : NetworkBehaviour, IInteractable
     {
         public const ulong EmptySeat = ulong.MaxValue;
 
@@ -46,6 +46,7 @@ namespace StealAndRun.Vehicles
         public override void OnNetworkSpawn()
         {
             s_all.Add(this);
+            Interactables.Register(this);
             if (IsServer)
             {
                 for (int i = 0; i < def.seats; i++) _seats.Add(EmptySeat);
@@ -60,6 +61,7 @@ namespace StealAndRun.Vehicles
         public override void OnNetworkDespawn()
         {
             s_all.Remove(this);
+            Interactables.Unregister(this);
             _seats.OnListChanged -= OnSeatListChanged;
             PlayerAvatar.Spawned -= OnAvatarSpawned;
             if (IsServer && NetworkManager != null) NetworkManager.OnClientDisconnectCallback -= OnClientDisconnected;
@@ -102,30 +104,51 @@ namespace StealAndRun.Vehicles
             return transform.position + Vector3.up * (def.size.y + 0.3f); // boxed in: climb out on the roof
         }
 
-        [Rpc(SendTo.Server)]
-        public void RequestEnterRpc(RpcParams rpc = default)
+        // ------------------------------------------------------------ IInteractable (getting in)
+
+        public NetworkBehaviour Behaviour => this;
+        public InteractKind Kind => InteractKind.Press;
+        public int Priority => InteractPriority.CarDoor;
+
+        int FirstFreeSeat()
         {
-            ulong clientId = rpc.Receive.SenderClientId;
-            var avatar = PlayerAvatar.Find(clientId);
-            if (avatar == null || avatar.CurrentVehicle != null || !avatar.Health.CanAct) return;
-            if (health != null && health.IsDead) return;
-
-            Vector3 closest = GetComponent<Collider>().ClosestPoint(avatar.transform.position);
-            if (Vector3.Distance(closest, avatar.transform.position) > balance.vehicles.enterRange + 1.5f) return;
-
             var seats = new List<ulong>(_seats.Count);
             foreach (ulong s in _seats) seats.Add(s);
-            int seat = VehicleMath.FirstFreeSeat(seats, EmptySeat);
-            if (seat < 0) return;
+            return VehicleMath.FirstFreeSeat(seats, EmptySeat);
+        }
 
-            // A bag in hand goes in the trunk on the way in (GDD §4.2); no room, no getting in.
-            var bag = avatar.Carry.Bag;
+        /// <summary>
+        /// A free seat, a car that is not wrecked, and - with a bag in hand - room in the trunk, because
+        /// the bag goes in on the way (GDD Â§4.2).
+        /// </summary>
+        public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
+        {
+            distance = float.MaxValue;
+            if (!IsSpawned || who.CurrentVehicle != null || !who.Health.CanAct) return false;
+            if (health != null && health.IsDead) return false;
+            if (who.Carry.IsCarrying && (Trunk == null || !Trunk.CanLoad)) return false;
+            if (FirstFreeSeat() < 0) return false;
+            Vector3 from = who.transform.position + Vector3.up * 0.9f;
+            distance = Vector3.Distance(GetComponent<Collider>().ClosestPoint(from), from);
+            return distance <= balance.vehicles.enterRange + rangeSlack;
+        }
+
+        public string Prompt(PlayerAvatar who) =>
+            $"E â€” get in {def.displayName}" + (who.Carry.IsCarrying ? " (the bag goes in the trunk)" : "");
+
+        public void ServerInteract(PlayerAvatar who)
+        {
+            int seat = FirstFreeSeat();
+            if (seat < 0) return;
+            var bag = who.Carry.Bag;
             if (bag != null && (Trunk == null || !Trunk.ServerLoad(bag))) return;
 
+            ulong clientId = who.OwnerClientId;
             _seats[seat] = clientId;
             if (seat == 0 && OwnerClientId != clientId) NetworkObject.ChangeOwnership(clientId);
         }
 
+        public void ServerHold(PlayerAvatar who, bool holding) { }
         /// <summary>The leaving driver reports the car's motion so it keeps rolling under server control.</summary>
         [Rpc(SendTo.Server)]
         public void RequestExitRpc(Vector3 linearVelocity, Vector3 angularVelocity, RpcParams rpc = default)

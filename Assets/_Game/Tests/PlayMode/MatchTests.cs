@@ -119,7 +119,7 @@ namespace StealAndRun.Tests
 
             avatar.Motor.Teleport(sedan.ExitPosition(0), Quaternion.identity);
             yield return new WaitForSeconds(0.3f);
-            sedan.RequestEnterRpc();
+            PlayerAvatar.Local.Interactor.Use(sedan);
             yield return WaitUntil(() => avatar.CurrentVehicle == sedan);
             Assert.AreEqual(sedan, avatar.CurrentVehicle);
             sedan.Health.TakeHit(300f, PlayerHealth.NoOne, Vector3.up, out _);

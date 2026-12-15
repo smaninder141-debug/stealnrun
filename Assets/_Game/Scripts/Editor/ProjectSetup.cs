@@ -160,6 +160,7 @@ namespace StealAndRun.EditorTools
             var weapons = root.AddComponent<StealAndRun.Combat.WeaponHandler>();
             var matchPlayer = root.AddComponent<MatchPlayer>();
             var carry = root.AddComponent<PlayerCarry>();
+            var interactor = root.AddComponent<PlayerInteractor>();
 
             // Greybox gun in the right hand; sized and tinted per weapon at run time.
             var gun = Primitive(PrimitiveType.Cube, "Gun", visual, Mat("Grey_Gun", new Color(0.7f, 0.7f, 0.72f), 0.4f), false);
@@ -192,11 +193,10 @@ namespace StealAndRun.EditorTools
             Set(avatar, "vehicleControl", vehicleControl);
             Set(avatar, "devHud", hud);
             Set(avatar, "body", cc);
-            Set(vehicleControl, "balance", balance);
             Set(vehicleControl, "input", input);
             Set(vehicleControl, "avatar", avatar);
             Set(hud, "avatar", avatar);
-            Set(hud, "vehicleControl", vehicleControl);
+            Set(hud, "interactor", interactor);
             Set(hud, "balance", balance);
             Set(avatar, "health", health);
             Set(avatar, "weapons", weapons);
@@ -207,12 +207,15 @@ namespace StealAndRun.EditorTools
             Set(carry, "avatar", avatar);
             Set(carry, "motor", motor);
             Set(carry, "input", input);
+            Set(avatar, "interactor", interactor);
+            Set(interactor, "balance", balance);
+            Set(interactor, "avatar", avatar);
+            Set(interactor, "input", input);
             Set(avatar, "bodyRenderer", body.GetComponent<Renderer>());
             Set(matchPlayer, "avatar", avatar);
             Set(health, "balance", balance);
             Set(health, "avatar", avatar);
             Set(health, "motor", motor);
-            Set(health, "input", input);
             Set(health, "visual", visual);
             Set(weapons, "balance", balance);
             Set(weapons, "catalog", WeaponSetup.CreateDefs());

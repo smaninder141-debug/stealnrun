@@ -196,7 +196,7 @@ namespace StealAndRun.Tests
             Assert.IsNull(avatar.Weapons.Equipped, "a downed player drops their aim");
             Assert.IsFalse(avatar.Weapons.TryFire(car.transform.position, false));
 
-            car.RequestEnterRpc();
+            PlayerAvatar.Local.Interactor.Use(car);
             yield return new WaitForSeconds(0.4f);
             Assert.IsNull(avatar.CurrentVehicle, "a downed player cannot get into a car");
 
@@ -285,7 +285,7 @@ namespace StealAndRun.Tests
             avatar.Weapons.Equip(0);
             avatar.Motor.Teleport(car.ExitPosition(0), Quaternion.identity);
             yield return new WaitForSeconds(0.2f);
-            car.RequestEnterRpc();
+            PlayerAvatar.Local.Interactor.Use(car);
             yield return WaitUntil(() => avatar.CurrentVehicle == car);
             yield return new WaitForSeconds(0.2f);
 

@@ -31,8 +31,8 @@ namespace StealAndRun.Tests
             var avatar = PlayerAvatar.Local;
             avatar.Motor.Teleport(bag.transform.position + new Vector3(0f, -0.2f, -1.1f), Quaternion.identity);
             yield return new WaitForSeconds(0.4f);
-            Assert.AreEqual(bag, avatar.Carry.Candidate, "the bag is offered for pick-up");
-            avatar.Carry.PickUp(bag);
+            Assert.AreEqual(bag, avatar.Interactor.Current, "the bag is offered for pick-up");
+            avatar.Interactor.Use(bag);
             yield return WaitUntil(() => avatar.Carry.IsCarrying, 2f);
         }
 
@@ -77,7 +77,7 @@ namespace StealAndRun.Tests
             var sedan = Car("vehicle.sedan");
             avatar.Motor.Teleport(sedan.ExitPosition(0), Quaternion.identity);
             yield return new WaitForSeconds(0.4f);
-            sedan.RequestEnterRpc();
+            PlayerAvatar.Local.Interactor.Use(sedan);
             yield return WaitUntil(() => avatar.CurrentVehicle == sedan, 2f);
             Assert.AreEqual(sedan, avatar.CurrentVehicle, "a bag in hand does not stop you getting in");
             Assert.IsFalse(avatar.Carry.IsCarrying, "the bag left your hands");
@@ -117,9 +117,9 @@ namespace StealAndRun.Tests
             var cash = Bag(LootCategory.Cash);
             yield return Grab(cash);
             yield return StandBehind(sports, 0.6f);
-            Assert.AreEqual(sports.Trunk, avatar.Carry.TrunkCandidate, "the trunk is offered at the back of the car");
-            Assert.IsNull(avatar.GetComponent<PlayerVehicleControl>().Candidate, "the trunk comes before the door");
-            avatar.Carry.UseTrunk(sports.Trunk);
+            Assert.AreEqual(sports.Trunk, avatar.Interactor.Current, "the trunk is offered at the back of the car");
+            Assert.AreNotEqual(sports, avatar.Interactor.Current, "the trunk comes before the door");
+            avatar.Interactor.Use(sports.Trunk);
             yield return WaitUntil(() => cash.IsStowed, 2f);
             Assert.IsFalse(avatar.Carry.IsCarrying);
             Assert.AreEqual(1, sports.Trunk.Count);
@@ -135,13 +135,13 @@ namespace StealAndRun.Tests
             var jewelry = Bag(LootCategory.Jewelry);
             yield return Grab(jewelry);
             yield return StandBehind(sports, 0.6f);
-            Assert.IsNull(avatar.Carry.TrunkCandidate, "no offer from a full trunk");
-            avatar.Carry.UseTrunk(sports.Trunk);
+            Assert.AreNotEqual(sports.Trunk, avatar.Interactor.Current, "no offer from a full trunk");
+            avatar.Interactor.Use(sports.Trunk);
             yield return new WaitForSeconds(0.4f);
             Assert.IsTrue(avatar.Carry.IsCarrying, "a full trunk refuses the bag");
             avatar.Motor.Teleport(sports.ExitPosition(0), Quaternion.identity);
             yield return new WaitForSeconds(0.4f);
-            sports.RequestEnterRpc();
+            PlayerAvatar.Local.Interactor.Use(sports);
             yield return new WaitForSeconds(0.4f);
             Assert.IsNull(avatar.CurrentVehicle, "a full trunk means no getting in with a bag");
             avatar.Carry.LetGo(false);
@@ -149,12 +149,50 @@ namespace StealAndRun.Tests
 
             // Hands empty: Interact at the back takes the bag out again.
             yield return StandBehind(sports, 0.6f);
-            Assert.AreEqual(sports.Trunk, avatar.Carry.TrunkCandidate, "an emptyhanded robber can unload");
-            avatar.Carry.UseTrunk(sports.Trunk);
+            Assert.AreEqual(sports.Trunk, avatar.Interactor.Current, "an emptyhanded robber can unload");
+            avatar.Interactor.Use(sports.Trunk);
             yield return WaitUntil(() => avatar.Carry.IsCarrying, 2f);
             Assert.AreEqual(cash, avatar.Carry.Bag);
             Assert.IsTrue(sports.Trunk.IsEmpty);
             Assert.IsTrue(cash.GetComponent<Collider>().enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator Interact_prefers_a_bag_to_a_trunk_to_a_door_and_the_server_checks_reach()
+        {
+            yield return WaitForBags();
+            yield return WaitUntil(() => Vehicle.All.Count >= 4);
+            var avatar = PlayerAvatar.Local;
+            var sedan = Car("vehicle.sedan");
+            var cash = Bag(LootCategory.Cash);
+
+            // Empty hands beside the car's door: the door is the only thing on offer.
+            avatar.Motor.Teleport(sedan.ExitPosition(0), Quaternion.identity);
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreEqual(sedan, avatar.Interactor.Current, "the door is offered");
+
+            // A bag at the back of the car: the bag first, then (bag in hand) the trunk, before the door.
+            yield return Grab(cash);
+            avatar.Carry.LetGo(false);
+            yield return WaitUntil(() => cash.IsLoose, 2f);
+            yield return StandBehind(sedan, 0.6f);
+            cash.ServerRelease(avatar.transform.position + avatar.transform.forward * 0.6f + Vector3.up * 0.3f, Vector3.zero);
+            yield return new WaitForSeconds(0.6f);
+            Assert.AreEqual(cash, avatar.Interactor.Current, "a bag on the ground comes first");
+            avatar.Interactor.Use(cash);
+            yield return WaitUntil(() => avatar.Carry.IsCarrying, 2f);
+            yield return new WaitForSeconds(0.2f);
+            Assert.AreEqual(sedan.Trunk, avatar.Interactor.Current, "with the bag in hand, the trunk before the door");
+            avatar.Carry.LetGo(false);
+            yield return WaitUntil(() => !avatar.Carry.IsCarrying, 2f);
+
+            // Asking from far away is refused by the server, whatever the client claims.
+            avatar.Motor.Teleport(cash.transform.position + new Vector3(8f, 0f, 0f), Quaternion.identity);
+            yield return new WaitForSeconds(0.4f);
+            Assert.AreNotEqual(cash, avatar.Interactor.Current, "the bag is out of reach");
+            avatar.Interactor.Use(cash);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsFalse(cash.IsCarried, "too far: the server refuses");
         }
 
         [UnityTest]
@@ -183,7 +221,7 @@ namespace StealAndRun.Tests
             Vector3 home = cash.Home;
             yield return Grab(cash);
             yield return StandBehind(sedan, 0.6f);
-            avatar.Carry.UseTrunk(sedan.Trunk);
+            avatar.Interactor.Use(sedan.Trunk);
             yield return WaitUntil(() => cash.IsStowed, 2f);
 
             // Push the car away: the bag goes along.
@@ -210,7 +248,7 @@ namespace StealAndRun.Tests
 
             // A second bag cannot be taken.
             var jewelry = Bag(LootCategory.Jewelry);
-            avatar.Carry.PickUp(jewelry);
+            avatar.Interactor.Use(jewelry);
             yield return new WaitForSeconds(0.3f);
             Assert.IsFalse(jewelry.IsCarried, "one bag at a time");
 
