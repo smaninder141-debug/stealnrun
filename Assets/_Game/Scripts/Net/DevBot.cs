@@ -16,12 +16,33 @@ namespace StealAndRun.Net
     ///              team-mate, cuff a robber), then stand as a target
     ///   match      ask to be a cop, ready up, and in the first match tase and cuff the other player;
     ///              then ready up again for a second match
+    ///   loot       as a robber: pick up, carry, throw and drop a bag; load and unload the sports car's
+    ///              trunk, throw the bag into the sedan's trunk, get into the sedan with a bag in hand
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
     /// </summary>
     public sealed class DevBot : MonoBehaviour
     {
+        /// <summary>
+        /// Editor only: the bot mode for a Multiplayer Play Mode virtual player, from the PlayerPrefs key
+        /// "dev.bot" (virtual players share the main editor's PlayerPrefs). The main editor never runs it,
+        /// so it stays the human host. Null when there is no bot to run here.
+        /// </summary>
+        public static string VirtualPlayerMode
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (Unity.Multiplayer.PlayMode.CurrentPlayer.IsMainEditor) return null;
+                string mode = PlayerPrefs.GetString("dev.bot", "");
+                return mode.Length > 0 ? mode : null;
+#else
+                return null;
+#endif
+            }
+        }
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         PlayerAvatar _me;
 
@@ -29,7 +50,7 @@ namespace StealAndRun.Net
         {
             string[] args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, "-bot");
-            string mode = i >= 0 && i + 1 < args.Length && !args[i + 1].StartsWith("-") ? args[i + 1] : "drive";
+            string mode = i >= 0 && i + 1 < args.Length && !args[i + 1].StartsWith("-") ? args[i + 1] : VirtualPlayerMode ?? "drive";
 
             while (PlayerAvatar.Local == null) yield return null;
             _me = PlayerAvatar.Local;
@@ -187,6 +208,32 @@ namespace StealAndRun.Net
             carry.LetGo(false);
             yield return new WaitForSeconds(1.5f);
             Log($"dropped: carrying={carry.IsCarrying}, bag {Vector3.Distance(_me.transform.position, bag.transform.position):0.0} m from me");
+
+            // ---- trunks (M5.2): load at the back, unload, throw in, get in with a bag
+            Vehicle sports = null, sedan = null;
+            yield return FindCar("vehicle.sports", c => sports = c);
+            yield return FindCar("vehicle.sedan", c => sedan = c);
+            carry.PickUp(bag);
+            yield return new WaitForSeconds(1f);
+            yield return StandBehind(sports, 0.6f);
+            Log($"at the sports car's back: trunk offered={carry.TrunkCandidate == sports.Trunk} capacity={sports.Trunk.Capacity}");
+            carry.UseTrunk(sports.Trunk);
+            yield return new WaitForSeconds(1f);
+            Log($"loaded: carrying={carry.IsCarrying} stowed in sports={bag.StowedIn == sports.NetworkObjectId} trunk={sports.Trunk.Count}/{sports.Trunk.Capacity} visible={bag.GetComponentInChildren<Renderer>().enabled}");
+            carry.UseTrunk(sports.Trunk);
+            yield return new WaitForSeconds(1f);
+            Log($"unloaded: carrying={carry.IsCarrying} same bag={carry.Bag == bag} trunk={sports.Trunk.Count}");
+
+            yield return StandBehind(sedan, 2f);
+            carry.Throw(sedan.transform.forward - Vector3.up * 0.3f);
+            yield return new WaitForSeconds(2f);
+            Log($"thrown at the sedan's back: in its trunk={bag.StowedIn == sedan.NetworkObjectId} trunk={sedan.Trunk.Count}/{sedan.Trunk.Capacity}");
+
+            carry.UseTrunk(sedan.Trunk);
+            yield return new WaitForSeconds(1f);
+            Log($"taken out of the sedan: carrying={carry.IsCarrying}");
+            yield return Enter(sedan);
+            Log($"got in with the bag: seat={_me.SeatIndex} carrying={carry.IsCarrying} in sedan trunk={bag.StowedIn == sedan.NetworkObjectId}");
             yield return new WaitForSeconds(15f);
         }
 
@@ -342,6 +389,16 @@ namespace StealAndRun.Net
                 yield return null;
             }
             found(car);
+        }
+
+        /// <summary>Stand behind a car facing it, <paramref name="gap"/> metres from its back.</summary>
+        IEnumerator StandBehind(Vehicle car, float gap)
+        {
+            var t = car.transform;
+            Vector3 at = t.position - t.forward * (car.Def.size.z * 0.5f + gap);
+            at.y = t.position.y + 0.1f;
+            _me.TeleportTo(at, Quaternion.LookRotation(t.forward));
+            yield return new WaitForSeconds(2.5f); // the server checks reach against what it has received
         }
 
         IEnumerator Enter(Vehicle car)

@@ -18,7 +18,7 @@ namespace StealAndRun.Net
         {
             if (NetworkManager.Singleton != null) yield break; // arrived here through Boot
 
-            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-bot") >= 0)
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-bot") >= 0 || DevBot.VirtualPlayerMode != null)
                 gameObject.AddComponent<DevBot>();
 
             Instantiate(networkPrefab);

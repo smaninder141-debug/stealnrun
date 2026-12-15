@@ -5,7 +5,7 @@ namespace StealAndRun.Player
 {
     /// <summary>
     /// Owner only: getting into and out of cars, and feeding the wheel when driving.
-    /// Entering moves onto the shared interaction path in milestone 5 (TECH §6.3).
+    /// Entering moves onto the shared interaction path in M5.3 (TECH §6.3).
     /// </summary>
     public sealed class PlayerVehicleControl : MonoBehaviour
     {
@@ -24,10 +24,12 @@ namespace StealAndRun.Player
             var vehicle = avatar.CurrentVehicle;
             if (vehicle == null)
             {
-                // Reviving or cuffing someone comes before getting into a car.
-                bool free = avatar.Health.CanAct && avatar.Health.HoldCandidate == null && avatar.Carry.Candidate == null
-                            && !avatar.Carry.IsCarrying;
-                Candidate = free ? FindCandidate() : null;
+                // Reviving, cuffing, picking up a bag and using a trunk all come before getting into a car.
+                var carry = avatar.Carry;
+                bool free = avatar.Health.CanAct && avatar.Health.HoldCandidate == null && carry.Candidate == null
+                            && carry.TrunkCandidate == null;
+                // With a bag in hand only a car with trunk room will take you: the bag goes in first.
+                Candidate = free ? FindCandidate(carry.IsCarrying) : null;
                 if (Candidate != null && input.InteractPressed) Candidate.RequestEnterRpc();
                 return;
             }
@@ -45,7 +47,7 @@ namespace StealAndRun.Player
             }
         }
 
-        Vehicle FindCandidate()
+        Vehicle FindCandidate(bool needsTrunkRoom)
         {
             Vehicle best = null;
             float bestDistance = balance.vehicles.enterRange;
@@ -53,6 +55,7 @@ namespace StealAndRun.Player
             foreach (var vehicle in Vehicle.All)
             {
                 if (vehicle.Health != null && vehicle.Health.IsDead) continue;
+                if (needsTrunkRoom && (vehicle.Trunk == null || !vehicle.Trunk.CanLoad)) continue;
                 Vector3 closest = vehicle.GetComponent<Collider>().ClosestPoint(position);
                 float distance = Vector3.Distance(closest, position);
                 if (distance < bestDistance) { bestDistance = distance; best = vehicle; }

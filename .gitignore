@@ -49,3 +49,7 @@ Thumbs.db
 
 # Claude local settings
 .claude/settings.local.json
+
+# Play Mode Scenarios are per machine (TECH: a bot without a build)
+/Assets/Settings/PlayMode/
+/Assets/Settings/PlayMode.meta

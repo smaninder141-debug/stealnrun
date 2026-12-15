@@ -31,6 +31,8 @@ namespace StealAndRun.Vehicles
         public VehicleDef Def => def;
         public VehicleMotor Motor => motor;
         public VehicleHealth Health => health;
+        Trunk _trunk;
+        public Trunk Trunk => _trunk != null ? _trunk : _trunk = GetComponent<Trunk>();
         public int SeatCount => _seats.Count;
         public ulong Occupant(int seat) => _seats[seat];
         public bool HasDriver => _seats.Count > 0 && _seats[0] != EmptySeat;
@@ -106,7 +108,6 @@ namespace StealAndRun.Vehicles
             ulong clientId = rpc.Receive.SenderClientId;
             var avatar = PlayerAvatar.Find(clientId);
             if (avatar == null || avatar.CurrentVehicle != null || !avatar.Health.CanAct) return;
-            if (avatar.Carry.IsCarrying) return; // the trunk comes in the next task: drop it or load it
             if (health != null && health.IsDead) return;
 
             Vector3 closest = GetComponent<Collider>().ClosestPoint(avatar.transform.position);
@@ -116,6 +117,10 @@ namespace StealAndRun.Vehicles
             foreach (ulong s in _seats) seats.Add(s);
             int seat = VehicleMath.FirstFreeSeat(seats, EmptySeat);
             if (seat < 0) return;
+
+            // A bag in hand goes in the trunk on the way in (GDD §4.2); no room, no getting in.
+            var bag = avatar.Carry.Bag;
+            if (bag != null && (Trunk == null || !Trunk.ServerLoad(bag))) return;
 
             _seats[seat] = clientId;
             if (seat == 0 && OwnerClientId != clientId) NetworkObject.ChangeOwnership(clientId);

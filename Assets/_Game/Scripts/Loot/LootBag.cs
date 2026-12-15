@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StealAndRun.Player;
+using StealAndRun.Vehicles;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -25,11 +26,19 @@ namespace StealAndRun.Loot
         readonly NetworkVariable<ulong> _carrier = new NetworkVariable<ulong>(NoOne);
         readonly NetworkVariable<int> _value = new NetworkVariable<int>(0);
         readonly NetworkVariable<LootCategory> _category = new NetworkVariable<LootCategory>(LootCategory.Cash);
+        /// <summary>NetworkObjectId of the car whose trunk holds the bag, or <see cref="NoOne"/>.</summary>
+        readonly NetworkVariable<ulong> _stowedIn = new NetworkVariable<ulong>(NoOne);
+        readonly NetworkVariable<double> _stowedAt = new NetworkVariable<double>(0);
 
         Vector3 _home;
         Quaternion _homeRotation;
         double _lyingSince;
+        double _thrownAt = double.NegativeInfinity;
         MaterialPropertyBlock _block;
+        Collider[] _colliders;
+
+        /// <summary>A thrown bag still counts as "in the air" for a trunk catch this long.</summary>
+        const double ThrowCatchSeconds = 2.5;
 
         static readonly List<LootBag> s_all = new List<LootBag>();
         public static IReadOnlyList<LootBag> All => s_all;
@@ -44,6 +53,11 @@ namespace StealAndRun.Loot
 
         public ulong Carrier => _carrier.Value;
         public bool IsCarried => _carrier.Value != NoOne;
+        public ulong StowedIn => _stowedIn.Value;
+        public double StowedAt => _stowedAt.Value;
+        public bool IsStowed => _stowedIn.Value != NoOne;
+        /// <summary>Lying in the world: neither in someone's hands nor in a trunk.</summary>
+        public bool IsLoose => !IsCarried && !IsStowed;
         public int Value => _value.Value;
         public LootCategory Category => _category.Value;
         public Vector3 Home => _home;
@@ -61,7 +75,9 @@ namespace StealAndRun.Loot
             s_all.Add(this);
             _category.OnValueChanged += OnLookChanged;
             _carrier.OnValueChanged += OnCarrierChanged;
+            _stowedIn.OnValueChanged += OnStowedChanged;
             RefreshLook();
+            RefreshStowed();
         }
 
         public override void OnNetworkDespawn()
@@ -69,6 +85,7 @@ namespace StealAndRun.Loot
             s_all.Remove(this);
             _category.OnValueChanged -= OnLookChanged;
             _carrier.OnValueChanged -= OnCarrierChanged;
+            _stowedIn.OnValueChanged -= OnStowedChanged;
         }
 
         /// <summary>Server: set what the bag holds and where it returns to.</summary>
@@ -84,6 +101,7 @@ namespace StealAndRun.Loot
 
         void OnLookChanged(LootCategory previous, LootCategory current) => RefreshLook();
         void OnCarrierChanged(ulong previous, ulong current) { }
+        void OnStowedChanged(ulong previous, ulong current) => RefreshStowed();
 
         void RefreshLook()
         {
@@ -92,16 +110,39 @@ namespace StealAndRun.Loot
             bodyRenderer.SetPropertyBlock(_block);
         }
 
+        /// <summary>
+        /// Every machine: a bag in a trunk is out of sight and out of the physics world, so it neither
+        /// shows through the body nor shoves its own car.
+        /// </summary>
+        void RefreshStowed()
+        {
+            _colliders ??= GetComponentsInChildren<Collider>(true);
+            bool stowed = IsStowed;
+            bodyRenderer.enabled = !stowed;
+            foreach (var c in _colliders) c.enabled = !stowed;
+        }
+
+        /// <summary>The car this bag is in, if it is in one and that car is here.</summary>
+        public Vehicle StowedVehicle
+        {
+            get
+            {
+                if (!IsStowed || NetworkManager == null) return null;
+                return NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(_stowedIn.Value, out var no)
+                    ? no.GetComponent<Vehicle>()
+                    : null;
+            }
+        }
+
         // ------------------------------------------------------------ server
 
-        /// <summary>Server: a robber takes the bag.</summary>
+        /// <summary>Server: a robber takes the bag, off the ground or out of a trunk.</summary>
         public void ServerPickUp(ulong clientId)
         {
             if (!IsServer || IsCarried) return;
+            _stowedIn.Value = NoOne;
             _carrier.Value = clientId;
-            networkBody.SetIsKinematic(true);
-            networkBody.SetLinearVelocity(Vector3.zero);
-            networkBody.SetAngularVelocity(Vector3.zero);
+            Freeze();
         }
 
         /// <summary>Server: let go of the bag at a place, with a starting velocity (zero = just drop).</summary>
@@ -110,7 +151,9 @@ namespace StealAndRun.Loot
             if (!IsServer) return;
             ulong previous = _carrier.Value;
             _carrier.Value = NoOne;
+            _stowedIn.Value = NoOne;
             _lyingSince = NetworkManager.ServerTime.Time;
+            _thrownAt = velocity.sqrMagnitude > 1f ? _lyingSince : double.NegativeInfinity;
             MoveTo(position, Quaternion.Euler(0f, UnityEngine.Random.value * 360f, 0f));
             networkBody.SetIsKinematic(false);
             networkBody.SetLinearVelocity(velocity);
@@ -123,12 +166,49 @@ namespace StealAndRun.Loot
         {
             if (!IsServer) return;
             _carrier.Value = NoOne;
+            _stowedIn.Value = NoOne;
             _lyingSince = NetworkManager.ServerTime.Time;
+            _thrownAt = double.NegativeInfinity;
             MoveTo(_home, _homeRotation);
             networkBody.SetIsKinematic(false);
             networkBody.SetLinearVelocity(Vector3.zero);
             networkBody.SetAngularVelocity(Vector3.zero);
             ReturnedHome?.Invoke(this);
+        }
+
+        /// <summary>Server: stop the bag and take it out of the physics simulation. Speed first: a kinematic body refuses it.</summary>
+        void Freeze()
+        {
+            if (!body.isKinematic)
+            {
+                networkBody.SetLinearVelocity(Vector3.zero);
+                networkBody.SetAngularVelocity(Vector3.zero);
+            }
+            networkBody.SetIsKinematic(true);
+        }
+
+        /// <summary>Server, through <see cref="Trunk.ServerLoad"/> only: into a car's trunk.</summary>
+        public void ServerStow(Trunk trunk)
+        {
+            if (!IsServer) return;
+            ulong previous = _carrier.Value;
+            _carrier.Value = NoOne;
+            _stowedIn.Value = trunk.NetworkObjectId;
+            _stowedAt.Value = NetworkManager.ServerTime.Time;
+            _thrownAt = double.NegativeInfinity;
+            Freeze();
+            MoveTo(trunk.LoadPoint, trunk.transform.rotation);
+            if (previous != NoOne) Released?.Invoke(this, previous);
+        }
+
+        /// <summary>Server: a thrown bag that hits the back of a car with room goes in (GDD §4.2).</summary>
+        void OnCollisionEnter(Collision collision)
+        {
+            if (!IsSpawned || !IsServer || !IsLoose) return;
+            if (NetworkManager.ServerTime.Time - _thrownAt > ThrowCatchSeconds) return;
+            var trunk = collision.collider.GetComponentInParent<Trunk>();
+            if (trunk == null || collision.contactCount == 0) return;
+            if (trunk.CatchesThrowAt(collision.GetContact(0).point)) trunk.ServerLoad(this);
         }
 
         /// <summary>
@@ -146,6 +226,12 @@ namespace StealAndRun.Loot
         void Update()
         {
             if (!IsSpawned || !IsServer || IsCarried) return;
+            if (IsStowed)
+            {
+                // The car left without despawning its trunk properly: never lose the bag.
+                if (StowedVehicle == null) ServerReturnHome();
+                return;
+            }
             bool lost = transform.position.y < -20f;
             bool expired = NetworkManager.ServerTime.Time - _lyingSince >= (GroundSecondsOverride ?? balance.loot.groundSeconds)
                            && (transform.position - _home).sqrMagnitude > 0.25f;
@@ -154,7 +240,16 @@ namespace StealAndRun.Loot
 
         void LateUpdate()
         {
-            if (!IsSpawned || !IsCarried) return;
+            if (!IsSpawned) return;
+            if (IsStowed)
+            {
+                // Rides inside the car, so it comes out where the car is.
+                var car = StowedVehicle;
+                if (car != null && car.Trunk != null)
+                    transform.SetPositionAndRotation(car.Trunk.LoadPoint, car.transform.rotation);
+                return;
+            }
+            if (!IsCarried) return;
             var carrier = PlayerAvatar.Find(_carrier.Value);
             if (carrier == null) return;
             // On the back, a little below the shoulders, wherever the body faces.
