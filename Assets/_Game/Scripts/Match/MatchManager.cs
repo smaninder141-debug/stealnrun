@@ -1,4 +1,5 @@
 using System;
+using StealAndRun.Heat;
 using StealAndRun.Loot;
 using StealAndRun.Player;
 using StealAndRun.Vehicles;
@@ -35,6 +36,7 @@ namespace StealAndRun.Match
         public static event Action<MatchPlayer, MatchPlayer> Busted;
 
         public MatchPhase Phase => _phase.Value;
+        public Balance Balance => balance;
         public Team Winner => _winner.Value;
         /// <summary>What the robbers have fenced this match, less bail (GDD §3.3).</summary>
         public int CrewTake => _crewTake.Value;
@@ -250,8 +252,7 @@ namespace StealAndRun.Match
             player.ServerAddBusted();
             if (cop != null) cop.ServerAddArrest();
             // Bail off the Crew Take, 30 % of the wallet, and arrest pay to the department (GDD §3.3, §4.5, §5).
-            // Heat arrives in M5.7; until then every robber is at heat 0: minimum bail, base arrest pay.
-            const int heat = 0;
+            int heat = HeatSystem.LevelOf(victim.Avatar); // cleared by HeatSystem when Busted is raised below
             var e = balance.economy;
             if (Phase == MatchPhase.Play)
             {

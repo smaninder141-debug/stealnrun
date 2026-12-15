@@ -113,6 +113,13 @@ MonoBehaviour:
     recoverShare: 0.25
     arrestPayBase: 500
     arrestPayPerHeat: 300
+  heat:
+    maxHeat: 5
+    alarmHeatByTier: 020000000300000004000000
+    stepSecondsPerLevel: 12
+    spotRange: 60
+    spotCheckSeconds: 0.2
+    searchRadius: 50
   network:
     port: 7777
     maxPlayers: 8

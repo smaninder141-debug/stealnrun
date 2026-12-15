@@ -1,5 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
+using StealAndRun.Heat;
 using StealAndRun.Loot;
 using StealAndRun.Match;
 using StealAndRun.Player;
@@ -218,6 +219,41 @@ namespace StealAndRun.Tests
             match.ServerPlayerOut(avatar.Health, avatar.OwnerClientId);
             yield return null;
             Assert.AreEqual(800, match.DepartmentBudget, "$500 + $300 x heat 0");
+        }
+
+        [UnityTest]
+        public IEnumerator Fences_refuse_heat_2_and_pay_80_percent_at_heat_1_and_a_bust_at_heat_3_costs_more_bail_and_clears_it()
+        {
+            yield return StartPlay();
+            var avatar = PlayerAvatar.Local;
+            var match = MatchManager.Instance;
+            var mine = avatar.Match;
+            var laundromat = FenceNamed("Laundromat");
+            var heat = HeatSystem.Instance;
+
+            heat.ServerSetLevel(avatar, 2, avatar.transform.position);
+            yield return Grab(Bag(LootCategory.Cash));
+            yield return AtCounter(laundromat);
+            Assert.AreEqual(2, avatar.Heat.Level);
+            Assert.IsFalse(laundromat.WillDealWith(avatar), "heat 2: no deal");
+            Assert.AreNotEqual(laundromat, avatar.Interactor.Current, "not offered");
+
+            heat.ServerSetLevel(avatar, 1, avatar.transform.position);
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreEqual(laundromat, avatar.Interactor.Current, "heat 1: they deal");
+            StringAssert.Contains("$1,200", laundromat.Prompt(avatar), "$1,200 x 1.25 x 0.8");
+            float took = 0f;
+            yield return SellCarried(laundromat, t => took = t);
+            Assert.AreEqual(1200, mine.Wallet);
+            Assert.AreEqual(1200, match.CrewTake);
+
+            match.ServerFenced(mine, 10000);
+            heat.ServerSetLevel(avatar, 3, avatar.transform.position);
+            match.ServerPlayerOut(avatar.Health, avatar.OwnerClientId); // the player stands in for the arresting cop
+            yield return null;
+            Assert.AreEqual(11200 - 4500, match.CrewTake, "bail $1,500 x heat 3");
+            Assert.AreEqual(500 + 300 * 3, match.DepartmentBudget, "arrest pay $500 + $300 x heat 3");
+            Assert.AreEqual(0, avatar.Heat.Level, "busted: heat 0");
         }
 
         [UnityTest]

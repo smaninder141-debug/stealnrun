@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 2481430138717883467}
   - component: {fileID: 5718094239283922301}
   - component: {fileID: 7563407677873577588}
+  - component: {fileID: 3056311668108984800}
+  - component: {fileID: 5602590094063537949}
   m_Layer: 0
   m_Name: Match
   m_TagString: Untagged
@@ -88,3 +90,29 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.UI.MatchHud
   match: {fileID: 5718094239283922301}
+--- !u!114 &3056311668108984800
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4177023249388841223}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9f0040749e539f4aa3aa8ed632fbd2e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Heat.HeatSystem
+  ShowTopMostFoldoutHeaderGroup: 1
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
+--- !u!114 &5602590094063537949
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4177023249388841223}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76befc302c0d68047af7dec74496e423, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.UI.CopMarkers

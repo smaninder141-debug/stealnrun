@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StealAndRun.Combat;
+using StealAndRun.Heat;
 using StealAndRun.Match;
 using StealAndRun.Vehicles;
 using Unity.Collections;
@@ -33,6 +34,7 @@ namespace StealAndRun.Player
         [SerializeField] MatchPlayer match;
         [SerializeField] PlayerCarry carry;
         [SerializeField] PlayerInteractor interactor;
+        [SerializeField] PlayerHeat heat;
         [SerializeField] Renderer bodyRenderer;
 
         MaterialPropertyBlock _tint;
@@ -59,6 +61,8 @@ namespace StealAndRun.Player
         /// <summary>Loot bag in hand.</summary>
         public PlayerCarry Carry => carry;
         public PlayerInteractor Interactor => interactor;
+        /// <summary>This player's heat (only robbers ever have any).</summary>
+        public PlayerHeat Heat => heat;
         /// <summary>Height of the body right now, on every machine.</summary>
         public float BodyHeight => Crouching.Value ? balance.onFoot.crouchHeight : balance.onFoot.standHeight;
         /// <summary>Where shots leave from: the eyes on foot, head height in a seat.</summary>

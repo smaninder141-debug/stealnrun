@@ -23,6 +23,7 @@ GameObject:
   - component: {fileID: 1256930978068085034}
   - component: {fileID: 7732927238560352622}
   - component: {fileID: 385390061115346538}
+  - component: {fileID: 8753648642523623897}
   m_Layer: 6
   m_Name: Player
   m_TagString: Untagged
@@ -217,6 +218,7 @@ MonoBehaviour:
   match: {fileID: 1256930978068085034}
   carry: {fileID: 7732927238560352622}
   interactor: {fileID: 385390061115346538}
+  heat: {fileID: 8753648642523623897}
   bodyRenderer: {fileID: 1447123661077387393}
 --- !u!114 &6788197975001956621
 MonoBehaviour:
@@ -334,6 +336,20 @@ MonoBehaviour:
   balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
   avatar: {fileID: 6978930388011677364}
   input: {fileID: 7692922558780805835}
+--- !u!114 &8753648642523623897
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 915380715437097954}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea9e6a85c4824274482e0594b6ba97f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Heat.PlayerHeat
+  ShowTopMostFoldoutHeaderGroup: 1
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
 --- !u!1 &1412409725523478114
 GameObject:
   m_ObjectHideFlags: 0

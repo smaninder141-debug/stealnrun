@@ -235,6 +235,26 @@ namespace StealAndRun
             public int arrestPayPerHeat = 300;
         }
 
+        [Serializable]
+        public sealed class HeatRules
+        {
+            [Header("Heat - GDD 4.3")]
+            [Tooltip("Highest heat level.")]
+            public int maxHeat = 5;
+            [Tooltip("A robbery alarm raises everyone who worked the target to at least this, by target tier (1, 2, 3).")]
+            public int[] alarmHeatByTier = { 2, 3, 4 };
+            [Tooltip("Hunted, heat drops one level every this many seconds times the current level.")]
+            public float stepSecondsPerLevel = 12f;
+
+            [Header("Being seen - GDD 4.3")]
+            [Tooltip("A cop with a clear line to a robber within this many metres sees them (Spotted).")]
+            public float spotRange = 60f;
+            [Tooltip("Seconds between line-of-sight checks on the server.")]
+            public float spotCheckSeconds = 0.2f;
+            [Tooltip("Radius of a Hunted robber's search circle when they are lost; it shrinks to nothing as their heat cools.")]
+            public float searchRadius = 50f;
+        }
+
         public OnFoot onFoot = new OnFoot();
         public ThirdPersonCamera camera = new ThirdPersonCamera();
         public Vehicles vehicles = new Vehicles();
@@ -242,6 +262,7 @@ namespace StealAndRun
         public MatchRules match = new MatchRules();
         public Loot loot = new Loot();
         public Economy economy = new Economy();
+        public HeatRules heat = new HeatRules();
         public Network network = new Network();
     }
 }

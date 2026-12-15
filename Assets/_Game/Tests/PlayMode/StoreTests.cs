@@ -1,6 +1,8 @@
 using System.Collections;
 using NUnit.Framework;
+using StealAndRun.Heat;
 using StealAndRun.Loot;
+using StealAndRun.Match;
 using StealAndRun.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -14,6 +16,7 @@ namespace StealAndRun.Tests
     {
         ConvenienceStore _store;
         Mouse _mouse;
+        float? _savedStepSeconds;
 
         IEnumerator WaitForStore()
         {
@@ -60,6 +63,52 @@ namespace StealAndRun.Tests
             LootBag.GroundSecondsOverride = null;
             if (_mouse != null) InputSystem.RemoveDevice(_mouse);
             _mouse = null;
+            if (_savedStepSeconds.HasValue && MatchManager.Instance != null)
+                MatchManager.Instance.Balance.heat.stepSecondsPerLevel = _savedStepSeconds.Value;
+            _savedStepSeconds = null;
+        }
+
+        [UnityTest]
+        public IEnumerator The_alarm_gives_the_robber_heat_2_with_a_search_circle_at_the_store_that_cools_while_hidden()
+        {
+            yield return WaitForStore();
+            var avatar = PlayerAvatar.Local;
+            yield return WaitUntil(() => avatar.Match.Team == Team.Robbers);
+            Assert.AreEqual(Team.Robbers, avatar.Match.Team, "alone in the warm-up you are a robber");
+            Assert.AreEqual(0, avatar.Heat.Level);
+            RobberyTarget.AlarmDelayOverride = 1f;
+
+            yield return StandFacingClerk();
+            yield return GunOut(true);
+            Aim(true);
+            yield return WaitUntil(() => _store.AlarmOn, 4f);
+            yield return null;
+            Assert.AreEqual(2, avatar.Heat.Level, "a tier 1 alarm: heat at least 2");
+            Assert.IsFalse(avatar.Heat.Spotted, "no cop around");
+            Assert.IsTrue(avatar.Heat.Hunted);
+            Assert.Less(Vector3.Distance(avatar.Heat.LastKnown, _store.transform.position), 0.5f, "last known: the store");
+            Assert.AreEqual(50f, avatar.Heat.SearchRadius, 2f, "the circle starts full size");
+            Assert.AreEqual(36f, avatar.Heat.SecondsToCool, 1f, "12 s x 2 then 12 s x 1");
+            Aim(false);
+            yield return GunOut(false);
+
+            // Cooling, sped up: 1 s x level per step.
+            var rules = MatchManager.Instance.Balance.heat;
+            _savedStepSeconds = rules.stepSecondsPerLevel;
+            rules.stepSecondsPerLevel = 1f;
+            HeatSystem.Instance.ServerClear(avatar);
+            HeatSystem.Instance.ServerSetLevel(avatar, 2, _store.transform.position); // from the start of a step, at the new pace
+            Assert.AreEqual(2, avatar.Heat.Level);
+            yield return new WaitForSeconds(2.4f);
+            Assert.AreEqual(1, avatar.Heat.Level, "2 s at heat 2");
+            Assert.Greater(avatar.Heat.SearchRadius, 0f);
+            Assert.Less(avatar.Heat.SearchRadius, 25f, "the circle shrinks as heat cools");
+            yield return new WaitForSeconds(1.2f);
+            Assert.AreEqual(0, avatar.Heat.Level, "then 1 s at heat 1: clean");
+            Assert.AreEqual(0f, avatar.Heat.SearchRadius);
+            Assert.IsTrue(_store.AlarmOn, "the alarm still rings; it does not heat you again");
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(0, avatar.Heat.Level);
         }
 
         [UnityTest]

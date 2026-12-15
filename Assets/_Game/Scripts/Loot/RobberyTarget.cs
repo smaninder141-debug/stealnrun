@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StealAndRun.Player;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -33,14 +34,20 @@ namespace StealAndRun.Loot
         readonly NetworkVariable<float> _progress = new NetworkVariable<float>(0f);
         readonly NetworkVariable<bool> _alarm = new NetworkVariable<bool>(false);
 
+        readonly HashSet<ulong> _robbers = new HashSet<ulong>(); // server: everyone who worked it this time
         double _alarmAt = double.PositiveInfinity;
         double _rearmAt = double.PositiveInfinity;
 
         static readonly List<RobberyTarget> s_all = new List<RobberyTarget>();
         public static IReadOnlyList<RobberyTarget> All => s_all;
 
-        /// <summary>Server: an alarm tripped. Heat (M5.7) and the cop map listen to this.</summary>
+        /// <summary>Server: an alarm tripped. The cop map shows it.</summary>
         public static event Action<RobberyTarget> AlarmTripped;
+        /// <summary>
+        /// Server: a robber who worked this target is now on its alarm: everyone who took part when it trips, and
+        /// anyone who joins in while it rings. Heat listens to this.
+        /// </summary>
+        public static event Action<RobberyTarget, PlayerAvatar> RobberAlarmed;
         /// <summary>Server: a target gave up its bags.</summary>
         public static event Action<RobberyTarget> Emptied;
 
@@ -74,6 +81,13 @@ namespace StealAndRun.Loot
             if (_progress.Value >= 1f) ServerEmpty();
         }
 
+        /// <summary>Server, from the target's own script: <paramref name="who"/> is taking part in this robbery.</summary>
+        protected void ServerAddRobber(PlayerAvatar who)
+        {
+            if (!IsServer || who == null || !_robbers.Add(who.OwnerClientId)) return;
+            if (_alarm.Value) RobberAlarmed?.Invoke(this, who);
+        }
+
         void ServerStart()
         {
             double now = NetworkManager.ServerTime.Time;
@@ -104,6 +118,11 @@ namespace StealAndRun.Loot
             if (_alarm.Value) return;
             _alarm.Value = true;
             AlarmTripped?.Invoke(this);
+            foreach (var id in _robbers)
+            {
+                var robber = PlayerAvatar.Find(id);
+                if (robber != null) RobberAlarmed?.Invoke(this, robber);
+            }
         }
 
         /// <summary>Server: ready to be robbed again, alarm off.</summary>
@@ -113,6 +132,7 @@ namespace StealAndRun.Loot
             _state.Value = TargetState.Ready;
             _progress.Value = 0f;
             _alarm.Value = false;
+            _robbers.Clear();
             _alarmAt = double.PositiveInfinity;
             _rearmAt = double.PositiveInfinity;
             OnServerRearm();
