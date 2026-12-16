@@ -68,7 +68,8 @@ namespace StealAndRun.AI
 
         void Maintain()
         {
-            _cars.RemoveAll(c => c == null || !c.IsSpawned);
+            // A carjacked car has no AI driver any more: it is an ordinary car now, and another takes its place.
+            _cars.RemoveAll(c => c == null || !c.IsSpawned || c.Mode == TrafficMode.None);
             float away = balance.traffic.replaceMinDistance;
             for (int i = _cars.Count - 1; i >= 0; i--)
             {

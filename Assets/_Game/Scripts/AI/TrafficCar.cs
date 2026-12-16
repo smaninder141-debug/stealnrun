@@ -13,7 +13,7 @@ namespace StealAndRun.AI
     public enum TrafficMode : byte { None, Driving, Wrecked }
 
     /// <summary>Why a traffic car is slowing or stopped (server; for tests and the dev bots).</summary>
-    public enum TrafficHold : byte { None, Bend, Light, Yield, Vehicle, Person, Siren }
+    public enum TrafficHold : byte { None, Bend, Light, Yield, Vehicle, Person, Siren, Carjack }
 
     /// <summary>
     /// A car's pose in 20 bytes: position, rotation in steps of 0.0055°, and the network clock in milliseconds
@@ -111,6 +111,7 @@ namespace StealAndRun.AI
         // ---- server: sirens
         float _sirenUntil;
         bool _pullingOver;
+        bool _heldStill; // someone is carjacking it
         float _pullStop, _offset;
 
         // ---- server: trouble and far mode
@@ -237,6 +238,7 @@ namespace StealAndRun.AI
             _insideMovement = _approachMovement = -1;
             _approachGo = false;
             _pullingOver = false;
+            _heldStill = false;
             _sirenUntil = _offset = 0f;
             _stuckFor = _offRoadFor = _flippedFor = 0f;
             _stopOdo = _obstacleOdo = float.PositiveInfinity;
@@ -325,6 +327,40 @@ namespace StealAndRun.AI
             motor.ClearInput();
             _insideMovement = _approachMovement = -1;
             _mode.Value = TrafficMode.Wrecked;
+            ApplyMode();
+        }
+
+        /// <summary>Server: someone is pulling the driver out, so stop and stay; false lets the driver go on.</summary>
+        public void ServerHoldStill(bool hold)
+        {
+            if (IsServer) _heldStill = hold;
+        }
+
+        /// <summary>
+        /// Server, while an AI still drives it: tell every machine where the car is now, as a jump. While an AI drives,
+        /// the other machines place the car from its poses and their NetworkTransform sits idle, still holding where the
+        /// car was when they first saw it; once the car is handed over (<see cref="ServerTakeOver"/>) it takes over again
+        /// and would start from there. Hand it over on a later network tick, once this has gone out.
+        /// </summary>
+        public void ServerSendPose()
+        {
+            if (!IsServer || _netTransform == null || !_netTransform.CanCommitToTransform) return;
+            _netTransform.Teleport(transform.position, transform.rotation, transform.localScale);
+        }
+
+        /// <summary>
+        /// Server: the driver was pulled out (carjacking). No AI drives it any more: it is an ordinary car, synced by
+        /// its NetworkTransform like any other, and the spawner puts a new car on the roads in its place. Call
+        /// <see cref="ServerSendPose"/> a network tick before.
+        /// </summary>
+        public void ServerTakeOver()
+        {
+            if (!IsServer || _mode.Value == TrafficMode.None) return;
+            _heldStill = false;
+            SetFar(false);
+            motor.ClearInput();
+            _insideMovement = _approachMovement = -1;
+            _mode.Value = TrafficMode.None;
             ApplyMode();
         }
 
@@ -450,6 +486,7 @@ namespace StealAndRun.AI
                 float s = TrafficMath.SpeedToStopIn(_stopOdo - odo, brake, _stopSpeed);
                 if (s <= want) { want = s; hold = _stopWhy; }
             }
+            if (_heldStill) { want = 0f; hold = TrafficHold.Carjack; }
             Hold = hold;
             return want;
         }

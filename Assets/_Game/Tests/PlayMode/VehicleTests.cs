@@ -20,8 +20,8 @@ namespace StealAndRun.Tests
 
         IEnumerator WaitForCars()
         {
-            yield return WaitUntil(() => Vehicle.All.Count >= 4);
-            Assert.AreEqual(4, Vehicle.All.Count, "the Sandbox parks four cars");
+            yield return WaitUntil(() => Vehicle.All.Count >= 8);
+            Assert.AreEqual(8, Vehicle.All.Count, "the Sandbox parks eight cars: the open dev lot and four locked ones");
             yield return new WaitForSeconds(1f); // settle on the suspension
         }
 

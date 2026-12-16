@@ -127,7 +127,7 @@ namespace StealAndRun.Tests
             yield return StartMatch();
             Assert.IsNull(avatar.CurrentVehicle, "nobody starts the match sitting in a car");
             Assert.Less(Vector3.Distance(avatar.transform.position, Safehouse), 8f);
-            Assert.AreEqual(4, Vehicle.All.Count);
+            Assert.AreEqual(8, Vehicle.All.Count);
             Vehicle fresh = null;
             foreach (var v in Vehicle.All) if (v.Def.id == "vehicle.sedan") fresh = v;
             Assert.AreEqual(fresh.Def.durability, fresh.Health.Current, 0.01f, "repaired");

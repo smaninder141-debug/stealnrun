@@ -27,6 +27,7 @@ namespace StealAndRun.Vehicles
         float _flipHeld;
         Collider _body;
         TrafficCar _traffic;
+        CarTheft _theft;
 
         // Hot (GDD §4.3): written by HeatSystem only.
         readonly NetworkVariable<bool> _hot = new NetworkVariable<bool>(false);
@@ -50,7 +51,12 @@ namespace StealAndRun.Vehicles
         public static event Action<Vehicle, PlayerAvatar> Entered;
 
         /// <summary>The middle of the car's body.</summary>
-        public Vector3 Centre => (_body != null ? _body : _body = GetComponent<Collider>()).bounds.center;
+        public Vector3 Centre => Body.bounds.center;
+        Collider Body => _body != null ? _body : _body = GetComponent<Collider>();
+        /// <summary>How far <paramref name="point"/> is from the car's body (0 inside it).</summary>
+        public float DistanceFrom(Vector3 point) => Vector3.Distance(Body.ClosestPoint(point), point);
+        /// <summary>A parked car nobody has hotwired yet (GDD §7): nobody gets in or opens its trunk.</summary>
+        public bool Locked => _theft != null && _theft.Locked;
         /// <summary>A robber was Spotted in this car (GDD §4.3). Stays hot until a respray or the next match.</summary>
         public bool Hot => IsSpawned && _hot.Value;
         /// <summary>A hot car a cop can see right now.</summary>
@@ -79,6 +85,7 @@ namespace StealAndRun.Vehicles
             s_all.Add(this);
             Interactables.Register(this);
             _traffic = GetComponent<TrafficCar>();
+            _theft = GetComponent<CarTheft>();
             if (IsServer)
             {
                 for (int i = 0; i < def.seats; i++) _seats.Add(EmptySeat);
@@ -154,19 +161,20 @@ namespace StealAndRun.Vehicles
         }
 
         /// <summary>
-        /// A free seat, a car that is not wrecked, and - with a bag in hand - room in the trunk, because
-        /// the bag goes in on the way (GDD §4.2).
+        /// A free seat, a car that is not wrecked, locked or driven by an AI (those are stolen through
+        /// <see cref="CarTheft"/>), and - with a bag in hand - room in the trunk, because the bag goes in on the
+        /// way (GDD §4.2).
         /// </summary>
         public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
         {
             distance = float.MaxValue;
             if (!IsSpawned || who.CurrentVehicle != null || !who.Health.CanAct) return false;
             if (health != null && health.IsDead) return false;
-            if (_traffic != null && _traffic.Driving) return false; // an AI is at the wheel (carjacking: roadmap M7.4)
+            if (_traffic != null && _traffic.Driving) return false; // an AI is at the wheel: carjack it
+            if (Locked) return false;                               // parked: hotwire it
             if (who.Carry.IsCarrying && (Trunk == null || !Trunk.CanLoad)) return false;
             if (FirstFreeSeat() < 0) return false;
-            Vector3 from = who.transform.position + Vector3.up * 0.9f;
-            distance = Vector3.Distance(GetComponent<Collider>().ClosestPoint(from), from);
+            distance = DistanceFrom(who.transform.position + Vector3.up * 0.9f);
             return distance <= balance.vehicles.enterRange + rangeSlack;
         }
 

@@ -104,13 +104,26 @@ namespace StealAndRun.Heat
         /// </summary>
         public bool ServerReportCrime(PlayerAvatar robber, Crime crime, Vector3 position, int tier = 1, PlayerAvatar witness = null)
         {
+            int id = 0;
+            return Report(robber, crime, position, tier, witness, ref id);
+        }
+
+        /// <summary>
+        /// Server: a crime that goes on while the robber stays at it (stealing a car while its alarm rings). Pass
+        /// <paramref name="id"/> 0 the first time and the same number after: whoever sees it each time may report it
+        /// (a cop at once, a civilian by phone), and it counts once. Returns whether it counted this time.
+        /// </summary>
+        public bool ServerReportOngoingCrime(PlayerAvatar robber, Crime crime, Vector3 position, ref int id) =>
+            Report(robber, crime, position, 1, null, ref id);
+
+        bool Report(PlayerAvatar robber, Crime crime, Vector3 position, int tier, PlayerAvatar witness, ref int id)
+        {
             if (!IsServer || robber == null || robber.Heat == null || robber.Match.Team != Team.Robbers) return false;
             if (HeatMath.NeedsWitness(crime))
             {
-                int id = ++_lastCrimeId;
+                if (id == 0) id = ++_lastCrimeId;
                 CrimeCommitted?.Invoke(robber, crime, id);
-                if (!Witnessed(robber, witness)) return false;
-                _counted.Add(id);
+                if (!HeatMath.CountsOnce(id, _counted, Witnessed(robber, witness))) return false;
             }
             int before = robber.Heat.Level;
             int level = HeatMath.AfterCrime(before, crime, tier, balance.heat);

@@ -4,7 +4,10 @@ using UnityEngine;
 
 namespace StealAndRun.Vehicles
 {
-    /// <summary>Server: puts the scene's parked cars into the world when a session starts.</summary>
+    /// <summary>
+    /// Server: puts the scene's parked cars into the world when a session starts. A locked one has to be hotwired
+    /// (GDD §7); the Sandbox's dev lot is left open for tests and trying cars out.
+    /// </summary>
     public sealed class VehicleSpawner : MonoBehaviour
     {
         [Serializable]
@@ -12,6 +15,8 @@ namespace StealAndRun.Vehicles
         {
             public GameObject prefab;
             public Transform point;
+            [Tooltip("A parked civilian car: robbers hotwire it, nobody else gets in.")]
+            public bool locked;
         }
 
         [SerializeField] Entry[] entries;
@@ -53,6 +58,7 @@ namespace StealAndRun.Vehicles
                 if (entry.prefab == null || entry.point == null) continue;
                 var instance = Instantiate(entry.prefab, entry.point.position, entry.point.rotation);
                 instance.GetComponent<NetworkObject>().Spawn(true);
+                if (entry.locked && instance.TryGetComponent(out CarTheft theft)) theft.ServerSetLocked(true);
             }
         }
 

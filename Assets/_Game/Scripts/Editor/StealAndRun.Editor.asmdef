@@ -7,10 +7,18 @@
         "Unity.InputSystem",
         "Unity.AI.Navigation",
         "UnityEditor.TestRunner",
-        "UnityEngine.TestRunner"
+        "UnityEngine.TestRunner",
+        "Unity.AI.MCP.Editor"
     ],
     "includePlatforms": [
         "Editor"
     ],
-    "autoReferenced": false
+    "autoReferenced": false,
+    "versionDefines": [
+        {
+            "name": "com.unity.ai.assistant",
+            "expression": "",
+            "define": "STEALNRUN_MCP"
+        }
+    ]
 }

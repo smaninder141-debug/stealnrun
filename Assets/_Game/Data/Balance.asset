@@ -40,6 +40,11 @@ MonoBehaviour:
   vehicles:
     enterRange: 3.5
     flipHoldSeconds: 0.6
+    hotwireSeconds: 4
+    alarmChance: 0.4
+    alarmSeconds: 30
+    carjackSeconds: 1.5
+    carjackMaxSpeed: 3
     handbrakeRearGrip: 0.35
     reverseSpeedFactor: 0.3
     coastDeceleration: 1.5

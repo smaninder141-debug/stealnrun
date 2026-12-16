@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace StealAndRun.Heat
@@ -55,6 +56,18 @@ namespace StealAndRun.Heat
 
         /// <summary>A crime counts only if it is witnessed, except an alarm, which reports itself.</summary>
         public static bool NeedsWitness(Crime crime) => crime != Crime.RobberyAlarm;
+
+        /// <summary>
+        /// Whether crime number <paramref name="id"/> counts now: only when it is witnessed and has not counted before,
+        /// however often it is reported (a crime that goes on, such as stealing a car while its alarm rings, is reported
+        /// again and again under one number) and whoever saw it (a cop, or a civilian's call). Marks it counted.
+        /// </summary>
+        public static bool CountsOnce(int id, HashSet<int> counted, bool witnessed)
+        {
+            if (!witnessed || counted.Contains(id)) return false;
+            counted.Add(id);
+            return true;
+        }
 
         /// <summary>The heat a robbery alarm gives, by target tier (1–3).</summary>
         public static int AlarmHeat(int tier, int[] byTier)
