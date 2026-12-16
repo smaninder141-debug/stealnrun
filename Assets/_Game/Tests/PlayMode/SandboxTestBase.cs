@@ -23,11 +23,15 @@ namespace StealAndRun.Tests
 
         /// <summary>Traffic stays off unless a test class is about it, so cars do not wander into other tests.</summary>
         protected virtual bool WithTraffic => false;
+        /// <summary>Civilians phone crimes in only where a test class is about them, so a passer-by cannot change
+        /// a robber's heat in the middle of another test.</summary>
+        protected virtual bool WithWitnesses => false;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             StealAndRun.AI.TrafficSpawner.Enabled = WithTraffic;
+            StealAndRun.Heat.Witness.Enabled = WithWitnesses;
 
             // Simulated input must arrive even when the editor window is not focused.
             _savedBackground = InputSystem.settings.backgroundBehavior;
@@ -64,6 +68,7 @@ namespace StealAndRun.Tests
             InputSystem.settings.backgroundBehavior = _savedBackground;
             InputSystem.settings.editorInputBehaviorInPlayMode = _savedEditorBehavior;
             StealAndRun.AI.TrafficSpawner.Enabled = true;
+            StealAndRun.Heat.Witness.Enabled = true;
 
             var network = NetworkManager.Singleton;
             if (network != null)

@@ -132,10 +132,10 @@ Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
 | Shooting at police | at least 3 |
 | Downing an officer | +1 (max 5) |
 
-- **Witnessed** means a cop (player or AI) has line of sight to the robber when it happens, or the victim is the officer. Civilian witnesses phoning it in come with the civilians (section 9.1).
+- **Witnessed** means a cop (player or AI) has line of sight to the robber when it happens, or the victim is the officer, or a civilian who saw it phones it in (section 9.1).
 - **Hit-and-run** is a car hitting a player or a civilian hard enough to hurt them.
 - **Shooting at police** is a shot that hits an officer; a miss is just firing a gun. Downing that officer adds its +1 on top, so shooting a cop down from heat 0 gives heat 4.
-- Carjacking and hotwiring arrive with them (M7.4); a weapon seen by a witness arrives with the civilians and identity rules (M6.3, M7).
+- Carjacking and hotwiring arrive with them (M7.4). A weapon out is phoned in by civilians (section 9.1); a cop who sees one exposes the robber instead (section 5).
 
 **Being seen:**
 - **Spotted** — a cop (player or AI) has line of sight. You are live on the cops' map with a marker over your head.
@@ -320,7 +320,7 @@ Team spawn points. Safehouse: change clothes (clear heat), free pistol and crowb
 - About **40 pedestrians** on sidewalks and in parks, **25 traffic cars** on a lane network obeying lights.
 - Reactions: gunfire or a visible weapon → panic and flee. Car coming → dodge.
 - **Pedestrians** walk the sidewalks and crossings at the players' walk pace (2.2 m/s) and run at their run pace (5 m/s). They wear the civilian colour, which is also how a clean robber looks to a cop (section 5).
-  - **Panic:** a shot fired within **40 m**, or a drawn weapon they can see within **20 m**, makes them run **25 m** away from it, again and again, for **8 s**. Then they calm down and walk on from the nearest sidewalk point. Any hit panics them too.
+  - **Panic:** a shot fired within **40 m**, or a drawn weapon they can see within **20 m**, makes them run **25 m** away from it, again and again, for **8 s**. Then they calm down and walk on from the nearest sidewalk point. Any hit panics them too. A robber's crime they can see makes them a witness instead (below).
   - **Dodge:** a car going faster than **15 km/h** whose path passes within **2.5 m** of them in the next **2 s** makes them step **3.5 m** aside, square to its path, at a run; **1.2 s** later they carry on.
   - **Harm:** they have **100** health. Bullets hurt them as they hurt players; a car hits them at the same speeds (section 6.3: knocked about from 8 km/h, down at 60 km/h). At 0 they lie on the ground for **20 s**, then are back on their feet as a new passer-by somewhere at least **60 m** from every player (or as far from them as the sidewalks go).
   - Running one over is a hit-and-run (section 4.3). Any harm a cop does to one breaks the rules of engagement (section 5).
@@ -331,6 +331,9 @@ Team spawn points. Safehouse: change clothes (clear heat), free pistol and crowb
   - Beyond **120 m** from every player, traffic slides along its lanes without physics, still keeping to lights and queues. A wrecked traffic car is cleared once no player is within **60 m**, and another car takes its place at least **60 m** from every player (or as far as the roads allow). A car stuck or off the road for **10 s** is put back on a lane the same way.
   - Nobody can get into a car while an AI is driving it, except by carjacking (section 7).
 - **Witnesses:** a civilian who sees a crime within 25 m stops, takes out a phone, and reports after 4 s. The report raises heat and puts a marker on the cop map. Scaring them off, breaking line of sight, or being gone before the call ends prevents it. This is the core stealth interaction.
+  - **Seeing a crime:** a pedestrian sees a robber within **25 m** with nothing solid between their eyes. Which way either of them faces does not matter, and the robber's own car does not block it. The crimes are: a weapon out (just holding one counts), firing a gun, shooting or downing an officer, running someone over, and from M7.4 carjacking and hotwire alarms. A crime a cop also witnessed is still phoned in (the call shows on the map), but it counts once. Cops commit no crimes: a cop's drawn gun or shot only panics pedestrians, as above, and so does a robber's shot heard but not seen. A pedestrian who is panicking, down, or already on the phone about another robber starts no call.
+  - **The call:** the witness stops where they are with a phone to their ear, which everyone can see. Crimes the same robber commits while the call is on are added to it. After **4 s** the call goes through: its crimes count as witnessed (section 4.3), and the robber's last known position becomes where the witness last saw them. The cops' map shows a witness call for **30 s**: the area within 25 m of the witness, and the worst crime reported. Then the witness runs from the robber as if panicked. Several witnesses can phone in the same crime, but it counts once.
+  - **Stopping it:** the call is dropped if, at any moment before it goes through, the robber is out of the witness's sight or farther than 25 m away. It is also dropped if the witness is scared off: hurt, a robber's gun pointed at them, or a shot within 40 m by anyone but the robber they are reporting (a cop's drawn gun does not scare them). Pointing a gun means the hold-up rule of section 4.1: a robber with a weapon out, within **8 m**, facing them within **25°**. A scared witness panics and runs. A gun pointed at a pedestrian who is not calling scares them off before they can start.
 - Clerks and residents are special civilians tied to targets (section 4.1).
 
 ### 9.2 Blending in (pillar 3)

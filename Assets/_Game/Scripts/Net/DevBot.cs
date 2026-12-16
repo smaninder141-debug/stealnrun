@@ -1,11 +1,13 @@
 using System;
 using System.Collections;
 using StealAndRun.AI;
+using StealAndRun.Heat;
 using StealAndRun.Loot;
 using StealAndRun.Match;
 using StealAndRun.Player;
 using StealAndRun.UI;
 using StealAndRun.Vehicles;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace StealAndRun.Net
@@ -46,6 +48,9 @@ namespace StealAndRun.Net
     ///   traffic    as a cop (dev.host = traffic): count the traffic cars, their pose rate and smoothness; watch one
     ///              light cycle (nobody crosses on red); drive the cruiser up behind a car with the siren on (it pulls
     ///              over and stops), try to get into it (refused), then switch the siren off (it drives on)
+    ///   witness    as a robber (dev.host = cop): a gun out 15 m from a walker (they stop and phone; 4 s later
+    ///              this robber has heat 1 and the cops a witness call), then point it at a second one on the
+    ///              phone (scared off), then get out of range of a third (call dropped)
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -103,6 +108,7 @@ namespace StealAndRun.Net
                 case "passenger": yield return Passenger(); break;
                 case "runover": yield return RunOver(); break;
                 case "traffic": yield return Traffic(); break;
+                case "witness": yield return Witnesses(); break;
                 case "idle": break;
                 default: yield return Drive(); break;
             }
@@ -1082,6 +1088,171 @@ namespace StealAndRun.Net
             graph.NearestOnRoad(target.transform.position, out _, out _, out float backOff);
             Log($"siren off (on={siren.IsOn}): the {target.Vehicle.Def.displayName} moved off after {movedAfter:0.0} s, "
                 + $"{target.Vehicle.Motor.GroundSpeedKmh:0} km/h 3 s later, {backOff:0.0} m from its lane");
+        }
+
+        /// <summary>
+        /// As a robber (with dev.host = cop, who stays at the Station out of sight): civilian witnesses as this client
+        /// sees them (M7.3). Other passers-by may phone in the gun too; that only adds calls on the map.
+        /// </summary>
+        IEnumerator Witnesses()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            PlayerAvatar cop = null;
+            yield return FindOther(o => cop = o);
+            var weapons = _me.Weapons;
+            var rules = match.Balance.civilians;
+            var used = new System.Collections.Generic.List<Vector3>();
+
+            // 1. A gun out 15 m from a walker, facing away from them.
+            var witness = WitnessCandidate(cop, used, out Vector3 spot);
+            if (witness == null) { Log("no walker with a clear 15 m behind them; giving up"); yield break; }
+            yield return StandBehind(witness, spot);
+            Log($"behind a walker: {Flat(witness.transform.position, _me.transform.position):0.0} m, {witness.Mood}, my heat {_me.Heat.Level}, "
+                + $"{HeatSystem.Instance.WitnessReports.Count} witness calls on the map, cop {Flat(cop.transform.position, _me.transform.position):0} m away");
+            weapons.Equip(0);
+            float drawn = Time.time;
+            float deadline = Time.time + 2f;
+            while (!witness.IsCalling && Time.time < deadline) yield return null;
+            float callSeen = Time.time;
+            Vector3 standing = witness.transform.position;
+            used.Add(standing);
+            var phone = witness.transform.Find("Visual/Phone");
+            Log($"gun out: the walker is calling={witness.IsCalling} after {callSeen - drawn:0.00} s, phone shown={phone != null && phone.gameObject.activeSelf}");
+            yield return new WaitForSeconds(2f);
+            Vector3 toMe = Flatten(_me.transform.position - witness.transform.position);
+            Log($"2 s into the call: still calling={witness.IsCalling}, moved {Flat(standing, witness.transform.position):0.00} m, "
+                + $"facing me within {Vector3.Angle(Flatten(witness.transform.forward), toMe):0} degrees, my heat {_me.Heat.Level}");
+            deadline = Time.time + 5f;
+            while (_me.Heat.Level == 0 && Time.time < deadline) yield return null;
+            float through = Time.time - callSeen;
+            yield return null;
+            var heat = _me.Heat;
+            Log($"heat {heat.Level} {through:0.00} s after the call was seen to start (call {rules.callSeconds:0} s); spotted={heat.Spotted} hunted={heat.Hunted}, "
+                + $"last known {Flat(heat.LastKnown, _me.transform.position):0.0} m from me");
+            var reports = HeatSystem.Instance.WitnessReports;
+            double now = NetworkManager.Singleton.ServerTime.Time;
+            string list = "";
+            foreach (var r in reports)
+                list += $" [{CopMarkers.Describe((Crime)r.Crime)}, {Flat(r.At, standing):0.0} m from the walker, radius {r.Radius:0} m, {r.Until - now:0} s left]";
+            Log($"witness calls on the map: {reports.Count}:{list}");
+            float before = Flat(witness.transform.position, _me.transform.position);
+            yield return new WaitForSeconds(1.5f);
+            Log($"then the walker: {witness.Mood}, phone shown={phone != null && phone.gameObject.activeSelf}, "
+                + $"{before:0.0} -> {Flat(witness.transform.position, _me.transform.position):0.0} m from me");
+            weapons.Equip(-1);
+            yield return new WaitForSeconds(1f);
+
+            // 2. A second one phones it in; walk up and point the gun at them from 6 m.
+            witness = WitnessCandidate(cop, used, out spot);
+            if (witness == null) { Log("no second walker; giving up"); yield break; }
+            yield return StandBehind(witness, spot);
+            weapons.Equip(0);
+            deadline = Time.time + 2f;
+            while (!witness.IsCalling && Time.time < deadline) yield return null;
+            standing = witness.transform.position;
+            used.Add(standing);
+            Log($"a second walker {Flat(standing, _me.transform.position):0.0} m away: calling={witness.IsCalling}");
+            yield return new WaitForSeconds(1f);
+            Vector3 away = Flatten(_me.transform.position - standing).normalized;
+            _me.TeleportTo(standing + away * 6f + Vector3.up * 0.1f, Quaternion.LookRotation(-away));
+            float pointed = Time.time;
+            deadline = Time.time + 1.5f;
+            while (witness.IsCalling && Time.time < deadline) yield return null;
+            Log($"gun pointed at them from 6 m: calling={witness.IsCalling}, {witness.Mood} after {Time.time - pointed:0.00} s");
+            weapons.Equip(-1);
+            int calls = CallsNear(standing);
+            yield return new WaitForSeconds(rules.callSeconds + 1f);
+            Log($"{rules.callSeconds + 1f:0} s later: calls on the map from where they stood {calls} -> {CallsNear(standing)}");
+
+            // 3. A third phones it in; put the gun away (the call goes on), then get out of range.
+            witness = WitnessCandidate(cop, used, out spot);
+            if (witness == null) { Log("no third walker; giving up"); yield break; }
+            yield return StandBehind(witness, spot);
+            weapons.Equip(0);
+            deadline = Time.time + 2f;
+            while (!witness.IsCalling && Time.time < deadline) yield return null;
+            standing = witness.transform.position;
+            Log($"a third walker {Flat(standing, _me.transform.position):0.0} m away: calling={witness.IsCalling}");
+            weapons.Equip(-1);
+            yield return new WaitForSeconds(1.5f);
+            Log($"gun away: still calling={witness.IsCalling}");
+            away = Flatten(_me.transform.position - standing).normalized;
+            _me.TeleportTo(standing + away * 35f + Vector3.up * 0.1f, Quaternion.LookRotation(away));
+            float left = Time.time;
+            deadline = Time.time + 1.5f;
+            while (witness.IsCalling && Time.time < deadline) yield return null;
+            Log($"35 m away: calling={witness.IsCalling}, {witness.Mood} after {Time.time - left:0.00} s");
+            calls = CallsNear(standing);
+            yield return new WaitForSeconds(rules.callSeconds + 1f);
+            Log($"{rules.callSeconds + 1f:0} s later: calls on the map from where they stood {calls} -> {CallsNear(standing)}; my heat {_me.Heat.Level}");
+        }
+
+        /// <summary>Stand at <paramref name="spot"/> facing away from <paramref name="walker"/>; give the server a moment to see it.</summary>
+        IEnumerator StandBehind(Pedestrian walker, Vector3 spot)
+        {
+            Vector3 away = Flatten(spot - walker.transform.position).normalized;
+            _me.TeleportTo(spot + Vector3.up * 0.1f, Quaternion.LookRotation(away));
+            yield return new WaitForSeconds(1f);
+        }
+
+        static int CallsNear(Vector3 point)
+        {
+            int n = 0;
+            double now = NetworkManager.Singleton.ServerTime.Time;
+            foreach (var r in HeatSystem.Instance.WitnessReports)
+                if (r.Until > now && Flat(r.At, point) < 4f) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// A calm walker on a straight stretch of sidewalk with the sidewalk 15 m behind them in plain sight
+        /// (<paramref name="spot"/>), at least 75 m from the cop and 40 m from earlier witnesses.
+        /// </summary>
+        Pedestrian WitnessCandidate(PlayerAvatar cop, System.Collections.Generic.List<Vector3> used, out Vector3 spot)
+        {
+            spot = default;
+            Pedestrian best = null;
+            float bestDistance = float.MaxValue;
+            float eye = _me.EyePosition.y - _me.transform.position.y;
+            foreach (var p in Pedestrian.All)
+            {
+                if (p.Mood != PedestrianMood.Walking) continue;
+                Vector3 f = Flatten(p.transform.forward).normalized;
+                if (Mathf.Max(Mathf.Abs(f.x), Mathf.Abs(f.z)) < 0.97f) continue;
+                Vector3 behind = p.transform.position - f * 15f;
+                if (ToSidewalk(behind) > 1.2f || ToSidewalk(p.transform.position + f * 3f) > 1.2f) continue;
+                if (Flat(behind, cop.transform.position) < 75f || Flat(p.transform.position, cop.transform.position) < 75f) continue;
+                bool fresh = true;
+                foreach (var u in used) if (Flat(u, p.transform.position) < 40f) fresh = false;
+                if (!fresh) continue;
+                if (Physics.Linecast(p.transform.position + Vector3.up * eye, behind + Vector3.up * eye, Layers.SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                float d = Flat(_me.transform.position, behind);
+                if (d < bestDistance) { best = p; bestDistance = d; spot = behind; }
+            }
+            return best;
+        }
+
+        static float ToSidewalk(Vector3 point)
+        {
+            var graph = SidewalkGraph.Instance;
+            float best = float.MaxValue;
+            for (int i = 0; i < graph.LinkCount; i++)
+            {
+                var link = graph.Link(i);
+                Vector3 a = graph.Point(link.x), b = graph.Point(link.y);
+                Vector3 ab = Flatten(b - a), ap = Flatten(point - a);
+                float t = Mathf.Clamp01(Vector3.Dot(ap, ab) / Mathf.Max(ab.sqrMagnitude, 0.0001f));
+                best = Mathf.Min(best, (ap - ab * t).magnitude);
+            }
+            return best;
         }
 
         static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));

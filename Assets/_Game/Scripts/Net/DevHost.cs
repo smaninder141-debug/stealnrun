@@ -23,6 +23,8 @@ namespace StealAndRun.Net
     ///           this robber; then take a gun out, so the cop may shoot (the bot's "roe" mode)
     ///   traffic take the robbers and stand still; every 10 s log the traffic as the server sees it, and each car
     ///           that pulls over for a siren or drives on again (the bot's "traffic" mode)
+    ///   witness take the cops and stay at the Station, out of sight; log each witness call the cops' markers show
+    ///           (the bot's "witness" mode)
     /// </summary>
     public sealed class DevHost : MonoBehaviour
     {
@@ -64,6 +66,28 @@ namespace StealAndRun.Net
             else if (Mode == "guard") yield return GuardSide(me);
             else if (Mode == "civilian") yield return CivilianSide(me);
             else if (Mode == "traffic") yield return TrafficSide();
+            else if (Mode == "witness") yield return WitnessSide(me);
+        }
+
+        static IEnumerator WitnessSide(PlayerAvatar me)
+        {
+            var heat = Heat.HeatSystem.Instance;
+            var shown = new System.Collections.Generic.HashSet<(double, Vector3)>(); // calls can go through in the same frame
+            float end = Time.time + 150f;
+            while (Time.time < end)
+            {
+                double now = Unity.Netcode.NetworkManager.Singleton.ServerTime.Time;
+                foreach (var r in heat.WitnessReports)
+                {
+                    if (r.Until <= now || !shown.Add((r.Until, r.At))) continue;
+                    float nearest = float.MaxValue;
+                    foreach (var p in PlayerAvatar.All)
+                        if (p != me) nearest = Mathf.Min(nearest, Vector3.Distance(p.transform.position, r.At));
+                    Debug.Log($"[Host] the cops' map shows a witness call: {UI.CopMarkers.Describe((Heat.Crime)r.Crime)} within {r.Radius:0} m of {r.At}, "
+                        + $"{r.Until - now:0} s left; the robber is {nearest:0} m from it, {Vector3.Distance(me.transform.position, r.At):0} m from me");
+                }
+                yield return new WaitForSeconds(0.25f);
+            }
         }
 
         static IEnumerator TrafficSide()

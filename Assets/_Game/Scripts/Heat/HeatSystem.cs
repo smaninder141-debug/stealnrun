@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using StealAndRun.AI;
 using StealAndRun.Combat;
 using StealAndRun.Loot;
@@ -9,9 +11,21 @@ using UnityEngine;
 
 namespace StealAndRun.Heat
 {
+    /// <summary>A witness call on the cops' map (GDD §5, §9.1): somewhere within <see cref="Radius"/> of
+    /// <see cref="At"/>, the worst crime reported, shown until the network time <see cref="Until"/>.</summary>
+    public struct WitnessReport : INetworkSerializeByMemcpy, IEquatable<WitnessReport>
+    {
+        public Vector3 At;
+        public float Radius;
+        public double Until;
+        public byte Crime;
+
+        public bool Equals(WitnessReport o) => At == o.At && Radius == o.Radius && Until == o.Until && Crime == o.Crime;
+    }
+
     /// <summary>
-    /// The only thing that changes heat (TECH §4). Server: crimes are reported here, and count only when a cop
-    /// witnesses them (civilian witnesses arrive in M7) or an alarm reports them; every robber with heat is
+    /// The only thing that changes heat (TECH §4). Server: crimes are reported here, and count when a cop
+    /// witnesses them, a civilian phones them in (<see cref="ServerWitnessCall"/>), or an alarm reports them; every robber with heat is
     /// checked against every cop for a clear line of sight (Spotted) and, when nobody sees them (Hunted), cools
     /// down one level every 12 s × level. A bust or a new match clears it. A car a robber is Spotted in turns hot,
     /// and getting into a hot car in a cop's sight spots you again. A clean robber is exposed by a cop who sees
@@ -22,9 +36,29 @@ namespace StealAndRun.Heat
         [SerializeField] Balance balance;
 
         static readonly RaycastHit[] s_hits = new RaycastHit[16];
-        float _nextHotCheck;
+        float _nextHotCheck, _nextReportSweep;
+
+        // Server: every crime gets a number, so one that several witnesses (or a cop and a witness) report counts once.
+        int _lastCrimeId;
+        readonly HashSet<int> _counted = new HashSet<int>();
+        NetworkList<WitnessReport> _reports;
 
         public static HeatSystem Instance { get; private set; }
+
+        /// <summary>
+        /// Server: a robber committed a crime that needs a witness - (robber, crime, crime id). Raised for every such
+        /// crime, seen by a cop or not, before it counts; pedestrians who see it phone it in (GDD §9.1).
+        /// </summary>
+        public static event Action<PlayerAvatar, Crime, int> CrimeCommitted;
+
+        /// <summary>Witness calls on the cops' map, on every machine. Some may have run out: compare
+        /// <see cref="WitnessReport.Until"/> with the network time.</summary>
+        public NetworkList<WitnessReport> WitnessReports => _reports;
+
+        void Awake()
+        {
+            _reports = new NetworkList<WitnessReport>(null, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        }
 
         /// <summary>A player's heat level; 0 for anyone without heat (or no heat on them at all).</summary>
         public static int LevelOf(PlayerAvatar who) => who != null && who.Heat != null ? who.Heat.Level : 0;
@@ -71,11 +105,40 @@ namespace StealAndRun.Heat
         public bool ServerReportCrime(PlayerAvatar robber, Crime crime, Vector3 position, int tier = 1, PlayerAvatar witness = null)
         {
             if (!IsServer || robber == null || robber.Heat == null || robber.Match.Team != Team.Robbers) return false;
-            if (HeatMath.NeedsWitness(crime) && !Witnessed(robber, witness)) return false;
+            if (HeatMath.NeedsWitness(crime))
+            {
+                int id = ++_lastCrimeId;
+                CrimeCommitted?.Invoke(robber, crime, id);
+                if (!Witnessed(robber, witness)) return false;
+                _counted.Add(id);
+            }
             int before = robber.Heat.Level;
             int level = HeatMath.AfterCrime(before, crime, tier, balance.heat);
             if (level != before) Debug.Log($"[Heat] {robber.PlayerName.Value}: {crime} -> heat {level}");
             ServerSetLevel(robber, level, position);
+            return true;
+        }
+
+        /// <summary>
+        /// Server: a civilian's call about <paramref name="robber"/> went through (GDD §9.1). Its crimes count, except
+        /// any already counted; the robber's last known position becomes <paramref name="lastSeen"/>, and the cops'
+        /// map shows the call around <paramref name="witnessAt"/> for a while. Returns whether it was taken.
+        /// </summary>
+        public bool ServerWitnessCall(PlayerAvatar robber, IReadOnlyList<ReportedCrime> crimes, Vector3 lastSeen, Vector3 witnessAt)
+        {
+            if (!IsServer || robber == null || robber.Heat == null || robber.Match.Team != Team.Robbers || crimes.Count == 0) return false;
+            var c = balance.civilians;
+            int before = robber.Heat.Level;
+            int level = Witness.AfterCall(before, crimes, _counted, balance.heat, out var worst);
+            Debug.Log($"[Heat] witness call: {robber.PlayerName.Value}, {worst} ({crimes.Count} seen) -> heat {level}");
+            ServerSetLevel(robber, level, lastSeen);
+            _reports.Add(new WitnessReport
+            {
+                At = witnessAt,
+                Radius = c.witnessRange,
+                Until = NetworkManager.ServerTime.Time + c.callMarkerSeconds,
+                Crime = (byte)worst,
+            });
             return true;
         }
 
@@ -173,6 +236,8 @@ namespace StealAndRun.Heat
         void OnPhaseChanged(MatchPhase phase)
         {
             if (phase != MatchPhase.Prep && phase != MatchPhase.Lobby) return;
+            _reports.Clear();
+            _counted.Clear();
             foreach (var avatar in PlayerAvatar.All) ServerClear(avatar);
             foreach (var car in Vehicle.All) car.ServerWriteHot(false, false);
         }
@@ -263,6 +328,13 @@ namespace StealAndRun.Heat
                 _nextHotCheck = Time.time + rules.spotCheckSeconds;
                 CheckHotCars(rules.spotRange);
             }
+            if (Time.time >= _nextReportSweep)
+            {
+                _nextReportSweep = Time.time + 1f;
+                double now = NetworkManager.ServerTime.Time;
+                for (int i = _reports.Count - 1; i >= 0; i--)
+                    if (_reports[i].Until <= now) _reports.RemoveAt(i);
+            }
             foreach (var robber in PlayerAvatar.All)
             {
                 var heat = robber.Heat;
@@ -333,6 +405,11 @@ namespace StealAndRun.Heat
         /// The cars the two of them sit in do not block it (you can see out of your car and into theirs).</summary>
         public static bool LineOfSight(PlayerAvatar from, PlayerAvatar to, float range) =>
             ClearLine(from.EyePosition, to.EyePosition, range, from.CurrentVehicle, to.CurrentVehicle);
+
+        /// <summary>A clear line from <paramref name="eye"/> (a civilian's, say) to <paramref name="to"/>'s eyes within
+        /// <paramref name="range"/>. The car they sit in does not block it.</summary>
+        public static bool LineOfSight(Vector3 eye, PlayerAvatar to, float range) =>
+            ClearLine(eye, to.EyePosition, range, null, to.CurrentVehicle);
 
         /// <summary>Nothing solid between <paramref name="a"/> and <paramref name="b"/> but the two cars named.</summary>
         static bool ClearLine(Vector3 a, Vector3 b, float range, Vehicle ignoreA, Vehicle ignoreB)

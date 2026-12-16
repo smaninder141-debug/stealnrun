@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using StealAndRun.Combat;
+using StealAndRun.Heat;
 using StealAndRun.Match;
 using StealAndRun.Player;
 using StealAndRun.Vehicles;
@@ -10,19 +11,20 @@ using UnityEngine.AI;
 
 namespace StealAndRun.AI
 {
-    public enum PedestrianMood : byte { Walking = 0, Panicked = 1, Dodging = 2, Down = 3 }
+    public enum PedestrianMood : byte { Walking = 0, Panicked = 1, Dodging = 2, Down = 3, Calling = 4 }
 
     /// <summary>
     /// An AI civilian on foot (GDD §9.1). The server runs it: it walks the <see cref="SidewalkGraph"/> at the players'
     /// walk speed, panics and runs from gunfire or a drawn weapon it can see, steps out of the way of a car coming at
-    /// it, and can be shot or run over. Near players it walks with a <see cref="NavMeshAgent"/>; beyond
+    /// it, and can be shot or run over. A robber's crime it sees, it phones in: it stands still with a phone to its
+    /// ear for a few seconds (<see cref="Witness"/>), then the call reaches <see cref="HeatSystem"/> - unless the robber
+    /// gets out of its sight first or scares it off. Near players it walks with a <see cref="NavMeshAgent"/>; beyond
     /// <c>farRange</c> of every player it just slides along its sidewalk (TECH §2: far mode). Everyone else sees its
     /// pose sent 10 times a second and smooths between them. It looks exactly like a clean robber does to a cop.
     /// </summary>
     public sealed class Pedestrian : NetworkBehaviour, IDamageable
     {
         public const ulong NoOne = ulong.MaxValue;
-        const int SightMask = (1 << Layers.World) | (1 << Layers.VisionBlocker);
         static readonly float[] FleeAngles = { 0f, 35f, -35f, 70f, -70f, 110f, -110f };
 
         [SerializeField] Balance balance;
@@ -30,6 +32,8 @@ namespace StealAndRun.AI
         [SerializeField] Collider body;
         [SerializeField] Transform visual;
         [SerializeField] Renderer bodyRenderer;
+        [Tooltip("Shown at the ear while on the phone to the police.")]
+        [SerializeField] GameObject phone;
 
         static readonly List<Pedestrian> s_all = new List<Pedestrian>();
         static readonly List<Vector3> s_players = new List<Vector3>();
@@ -51,7 +55,7 @@ namespace StealAndRun.AI
         SidewalkGraph _graph;
         int _from = -1, _to = -1;
         Vector3 _target, _threat;
-        bool _panickedBeforeDodge;
+        readonly Witness _witness = new Witness();
         float _calmAt, _dodgeUntil, _downUntil, _nextSense, _nextSend, _nextFarCheck, _lastCarHit = -10f;
         float _progressCheckAt, _progressDistance;
 
@@ -66,6 +70,12 @@ namespace StealAndRun.AI
         public bool IsDown => Mood == PedestrianMood.Down;
         public bool IsPanicked => Mood == PedestrianMood.Panicked;
         public bool IsDodging => Mood == PedestrianMood.Dodging;
+        /// <summary>On the phone to the police about a robber, on every machine.</summary>
+        public bool IsCalling => Mood == PedestrianMood.Calling;
+        /// <summary>Server: the client id of the robber this pedestrian is phoning in, or <see cref="Witness.NoOne"/>.</summary>
+        public ulong CallingAbout => _witness.Robber;
+        /// <summary>Server: when the current call started.</summary>
+        public float CallStarted => _witness.Started;
         public float Health => _health.Value;
         public int Life => _life.Value;
         /// <summary>The colour this pedestrian is shown in: always the civilian one a clean robber wears too.</summary>
@@ -90,6 +100,8 @@ namespace StealAndRun.AI
             if (!IsServer || IsDown) return;
             transform.position = position;
             if (agent.enabled) agent.Warp(position);
+            _witness.Clear();
+            _calmAt = 0f;
             SetMood(PedestrianMood.Walking);
             if (_graph != null)
             {
@@ -122,6 +134,7 @@ namespace StealAndRun.AI
                 IsFar = true;          // the first tick decides
                 _nextFarCheck = 0f;
                 WeaponHandler.ShotFired += OnShotFired;
+                HeatSystem.CrimeCommitted += OnCrime;
                 SendPose(Time.time, true);
                 return;
             }
@@ -144,6 +157,7 @@ namespace StealAndRun.AI
             _pose.OnValueChanged -= OnPose;
             _life.OnValueChanged -= OnLife;
             WeaponHandler.ShotFired -= OnShotFired;
+            HeatSystem.CrimeCommitted -= OnCrime;
         }
 
         void Update()
@@ -235,8 +249,12 @@ namespace StealAndRun.AI
                     break;
                 case PedestrianMood.Dodging:
                     if (now < _dodgeUntil) break;
-                    if (_panickedBeforeDodge && now < _calmAt) { SetMood(PedestrianMood.Panicked); Flee(); }
+                    if (_witness.Calling) StartCalling();
+                    else if (now < _calmAt) { SetMood(PedestrianMood.Panicked); Flee(); }
                     else { SetMood(PedestrianMood.Walking); Go(_target, balance.onFoot.walkSpeed); }
+                    break;
+                case PedestrianMood.Calling:
+                    Face(_witness.LastSeen);
                     break;
                 default:
                     if (Arrived(0.8f) || Stuck(now)) NextNode();
@@ -262,6 +280,7 @@ namespace StealAndRun.AI
             if (!agent.enabled) return;
             agent.speed = speed;
             agent.isStopped = false;
+            agent.updateRotation = true;
             agent.SetDestination(destination);
             _progressCheckAt = Time.time + 3f;
             _progressDistance = float.PositiveInfinity;
@@ -292,19 +311,14 @@ namespace StealAndRun.AI
 
         // ------------------------------------------------------------ server: panic and dodge
 
+        Vector3 Eye => transform.position + Vector3.up * (balance.onFoot.standHeight * balance.combat.eyeHeightFraction);
+
         void Sense(float now, Balance.Civilians c)
         {
             Vector3 me = transform.position;
-            Vector3 eye = me + Vector3.up * 1.6f;
-            foreach (var player in PlayerAvatar.All)
-            {
-                if (player.Weapons == null || player.Weapons.Equipped == null) continue;
-                Vector3 theirs = player.EyePosition;
-                if ((theirs - eye).sqrMagnitude > c.seeWeaponRange * c.seeWeaponRange) continue;
-                if (Physics.Linecast(eye, theirs, SightMask, QueryTriggerInteraction.Ignore)) continue;
-                Panic(player.transform.position);
-                break;
-            }
+            Vector3 eye = Eye;
+            if (_witness.Calling) CheckCall(now, eye, c);
+            SenseWeapons(me, eye, c);
 
             if (IsDodging) return;
             foreach (var car in Vehicle.All)
@@ -317,13 +331,108 @@ namespace StealAndRun.AI
             }
         }
 
+        /// <summary>
+        /// Drawn guns in sight. A robber's is a crime: a calm pedestrian phones it in (GDD §9.1), unless it is pointed
+        /// at them, which scares them off. A cop's only panics them, and not while they are on the phone. With
+        /// witnesses off (tests not about them) every drawn gun panics, as before.
+        /// </summary>
+        void SenseWeapons(Vector3 me, Vector3 eye, Balance.Civilians c)
+        {
+            bool witnesses = Witness.Enabled;
+            float reach = witnesses ? Mathf.Max(c.witnessRange, c.seeWeaponRange) : c.seeWeaponRange;
+            foreach (var player in PlayerAvatar.All)
+            {
+                if (player.Weapons == null || player.Weapons.Equipped == null) continue;
+                if (!HeatSystem.LineOfSight(eye, player, reach)) continue;
+                Vector3 at = player.transform.position;
+                bool near = (player.EyePosition - eye).sqrMagnitude <= c.seeWeaponRange * c.seeWeaponRange;
+                if (!witnesses || player.Match.Team != Team.Robbers)
+                {
+                    if (near && !_witness.Calling) { Panic(at); return; }
+                    continue;
+                }
+                if (player.CurrentVehicle == null && Witness.PointsAt(at, player.transform.forward, me, c.threatRange, c.threatAngle))
+                {
+                    if (_witness.Calling) Debug.Log($"[Witness] {name}: scared off by {player.PlayerName.Value}'s gun");
+                    Panic(at); // drops any call
+                    return;
+                }
+                if (SeeCrime(player, Crime.WeaponSeen, 0)) continue;
+                if (near && IsPanicked) Panic(at); // keeps running from it
+            }
+        }
+
+        /// <summary>Server: a robber's crime that needs a witness. Seen from here, it is phoned in.</summary>
+        void OnCrime(PlayerAvatar robber, Crime crime, int id)
+        {
+            if (!Witness.Enabled || IsDown || IsFar || robber == null) return;
+            if (HeatSystem.LineOfSight(Eye, robber, balance.civilians.witnessRange)) SeeCrime(robber, crime, id);
+        }
+
+        /// <summary>
+        /// Saw <paramref name="robber"/> commit <paramref name="crime"/>: start a phone call, or add it to the call about
+        /// them. False when this pedestrian cannot: panicking, down, far, or on the phone about someone else.
+        /// </summary>
+        bool SeeCrime(PlayerAvatar robber, Crime crime, int id)
+        {
+            if (IsDown || IsFar || IsPanicked) return false;
+            bool fresh = !_witness.Calling;
+            if (!_witness.See(robber.OwnerClientId, crime, id, robber.transform.position, Time.time)) return false;
+            if (fresh) Debug.Log($"[Witness] {name}: calling the police about {robber.PlayerName.Value} ({crime})");
+            if (Mood == PedestrianMood.Walking) StartCalling();
+            return true;
+        }
+
+        /// <summary>Stand still with the phone to the ear, facing the robber.</summary>
+        void StartCalling()
+        {
+            SetMood(PedestrianMood.Calling);
+            if (!agent.enabled) return;
+            agent.isStopped = true;
+            agent.ResetPath();
+            agent.updateRotation = false;
+        }
+
+        /// <summary>The call goes through after a while with the robber in sight all along; out of sight, it is dropped.</summary>
+        void CheckCall(float now, Vector3 eye, Balance.Civilians c)
+        {
+            var robber = PlayerAvatar.Find(_witness.Robber);
+            bool inSight = robber != null && robber.Match.Team == Team.Robbers && HeatSystem.LineOfSight(eye, robber, c.witnessRange);
+            var outcome = _witness.Tick(inSight, inSight ? robber.transform.position : _witness.LastSeen, now, c.callSeconds);
+            if (outcome == Witness.Outcome.Calling) return;
+            if (outcome == Witness.Outcome.Dropped)
+            {
+                Debug.Log($"[Witness] {name}: call dropped, the robber is out of sight");
+                _witness.Clear();
+                if (IsCalling) Calm();
+                return;
+            }
+            var heat = HeatSystem.Instance;
+            if (heat != null) heat.ServerWitnessCall(robber, _witness.Crimes, _witness.LastSeen, transform.position);
+            Panic(robber.transform.position); // done: now get away from them
+        }
+
+        void Face(Vector3 point)
+        {
+            Vector3 look = point - transform.position;
+            look.y = 0f;
+            if (look.sqrMagnitude < 0.01f) return;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(look), 360f * Time.deltaTime);
+        }
+
         void OnShotFired(WeaponHandler shooter, WeaponDef weapon)
         {
             if (!IsServer || IsDown || IsFar || shooter == null || shooter.Avatar == null) return;
-            Vector3 at = shooter.Avatar.transform.position;
+            var who = shooter.Avatar;
+            if (_witness.Calling && _witness.Robber == who.OwnerClientId) return; // one more crime for the call
+            Vector3 at = who.transform.position;
             Vector3 d = at - transform.position;
             d.y = 0f;
-            if (d.magnitude <= balance.civilians.hearGunfireRange) Panic(at);
+            if (d.magnitude > balance.civilians.hearGunfireRange) return;
+            // A calm pedestrian who sees a robber fire phones it in instead: HeatSystem reports the shot as a crime.
+            if (Witness.Enabled && !_witness.Calling && !IsPanicked && who.Match.Team == Team.Robbers
+                && HeatSystem.LineOfSight(Eye, who, balance.civilians.witnessRange)) return;
+            Panic(at);
         }
 
         /// <summary>Server: run from <paramref name="danger"/> for the next few seconds.</summary>
@@ -334,6 +443,7 @@ namespace StealAndRun.AI
 
         void Panic(Vector3 danger)
         {
+            _witness.Clear();
             _threat = danger;
             _calmAt = Time.time + balance.civilians.panicSeconds;
             if (Mood == PedestrianMood.Panicked || Mood == PedestrianMood.Dodging) return;
@@ -360,6 +470,8 @@ namespace StealAndRun.AI
 
         void Calm()
         {
+            _witness.Clear();
+            _calmAt = 0f;
             SetMood(PedestrianMood.Walking);
             if (_graph == null) return;
             _from = -1;
@@ -373,8 +485,7 @@ namespace StealAndRun.AI
             Vector3 me = transform.position;
             Vector3 spot = me + PedestrianMath.DodgeDirection(me, car.Centre, velocity) * c.dodgeStep;
             if (NavMesh.SamplePosition(spot, out var hit, 2f, NavMesh.AllAreas)) spot = hit.position;
-            _panickedBeforeDodge = IsPanicked;
-            SetMood(PedestrianMood.Dodging);
+            SetMood(PedestrianMood.Dodging); // on the phone, the call goes on; panicking, they run on after
             _dodgeUntil = now + c.dodgeSeconds;
             Go(spot, balance.onFoot.runSpeed);
         }
@@ -408,6 +519,7 @@ namespace StealAndRun.AI
 
         void GoDown()
         {
+            _witness.Clear();
             SetMood(PedestrianMood.Down);
             _downUntil = Time.time + balance.civilians.downSeconds;
             if (agent.enabled) agent.enabled = false;
@@ -418,6 +530,8 @@ namespace StealAndRun.AI
         {
             var c = balance.civilians;
             _health.Value = c.health;
+            _witness.Clear();
+            _calmAt = 0f;
             SetMood(PedestrianMood.Walking);
             if (_graph != null)
             {
@@ -507,6 +621,7 @@ namespace StealAndRun.AI
             visual.localRotation = down ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.identity;
             visual.localPosition = down ? new Vector3(0f, balance.onFoot.radius, 0f) : Vector3.zero;
             body.enabled = !down;
+            if (phone != null) phone.SetActive(IsCalling);
         }
 
         // ------------------------------------------------------------ IDamageable (bullets)

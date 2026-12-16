@@ -147,6 +147,11 @@ MonoBehaviour:
     dodgeLookAheadSeconds: 2
     dodgeStep: 3.5
     dodgeSeconds: 1.2
+    witnessRange: 25
+    callSeconds: 4
+    threatRange: 8
+    threatAngle: 25
+    callMarkerSeconds: 30
     downSeconds: 20
     replaceMinDistance: 60
     farRange: 120

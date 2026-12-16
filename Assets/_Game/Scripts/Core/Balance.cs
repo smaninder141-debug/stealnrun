@@ -270,6 +270,18 @@ namespace StealAndRun
             public float dodgeStep = 3.5f;
             public float dodgeSeconds = 1.2f;
 
+            [Header("Witnesses - GDD 9.1")]
+            [Tooltip("A pedestrian sees a robber's crime within this range, with nothing solid between their eyes (m).")]
+            public float witnessRange = 25f;
+            [Tooltip("A witness phones it in after this long, if the robber stays in sight and nobody scares them off (s).")]
+            public float callSeconds = 4f;
+            [Tooltip("A robber with a weapon out this close, facing a pedestrian, scares them off (m). As the store hold-up.")]
+            public float threatRange = 8f;
+            [Tooltip("...facing them within this angle (degrees).")]
+            public float threatAngle = 25f;
+            [Tooltip("How long a witness call stays on the cops' map (s).")]
+            public float callMarkerSeconds = 30f;
+
             [Header("Down")]
             [Tooltip("A pedestrian at 0 health lies down this long, then walks on elsewhere, out of every player's way.")]
             public float downSeconds = 20f;

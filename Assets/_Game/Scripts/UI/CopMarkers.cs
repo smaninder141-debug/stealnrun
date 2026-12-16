@@ -1,7 +1,9 @@
+using StealAndRun.Heat;
 using StealAndRun.Loot;
 using StealAndRun.Match;
 using StealAndRun.Player;
 using StealAndRun.Vehicles;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace StealAndRun.UI
@@ -9,8 +11,9 @@ namespace StealAndRun.UI
     /// <summary>
     /// What the cops know (GDD §4.3, §5), drawn over the world until the map exists (M11.5): a live marker over
     /// every Spotted robber, a search circle around where each Hunted robber was last known to be (shrinking as
-    /// their heat cools), every tripped robbery alarm, and every hot car (live while a cop sees it, otherwise where
-    /// one last did). Markers off the screen stick to its edge. Cops only;
+    /// their heat cools), every tripped robbery alarm, every recent witness call (the area around the caller, and
+    /// the worst crime reported), and every hot car (live while a cop sees it, otherwise where one last did).
+    /// Markers off the screen stick to its edge. Cops only;
     /// clean robbers (heat 0) never show. Local presentation only.
     /// </summary>
     public sealed class CopMarkers : MonoBehaviour
@@ -20,6 +23,7 @@ namespace StealAndRun.UI
         static readonly Color HuntedColour = new Color(1f, 0.6f, 0.15f);
         static readonly Color AlarmColour = new Color(1f, 0.9f, 0.2f);
         static readonly Color HotCarColour = new Color(1f, 0.4f, 0.85f);
+        static readonly Color WitnessColour = new Color(0.3f, 0.95f, 1f);
 
         GUIStyle _style;
 
@@ -37,6 +41,19 @@ namespace StealAndRun.UI
                 bool flash = Mathf.Repeat(Time.time, 0.8f) < 0.5f;
                 Marker(camera, target.transform.position + Vector3.up * 4f,
                     $"ALARM\n{target.Def.displayName} · tier {target.Def.tier}", flash ? AlarmColour : Color.white, me);
+            }
+
+            var heatSystem = HeatSystem.Instance;
+            var network = NetworkManager.Singleton;
+            if (heatSystem != null && heatSystem.IsSpawned && network != null)
+            {
+                double now = network.ServerTime.Time;
+                foreach (var report in heatSystem.WitnessReports)
+                {
+                    if (report.Until <= now) continue;
+                    Ring(camera, report.At, report.Radius, WitnessColour);
+                    Marker(camera, report.At + Vector3.up * 3f, $"WITNESS CALL\n{Describe((Crime)report.Crime)}", WitnessColour, me);
+                }
             }
 
             foreach (var car in Vehicle.All)
@@ -62,6 +79,22 @@ namespace StealAndRun.UI
                 if (radius <= 0.5f) continue;
                 Ring(camera, heat.LastKnown, radius, HuntedColour);
                 Marker(camera, heat.LastKnown + Vector3.up * 2f, $"? {name} · heat {heat.Level}\nsearch {radius:0} m", HuntedColour, me);
+            }
+        }
+
+        /// <summary>What a witness told the police they saw.</summary>
+        public static string Describe(Crime crime)
+        {
+            switch (crime)
+            {
+                case Crime.WeaponSeen: return "armed person";
+                case Crime.FiredGun: return "shots fired";
+                case Crime.ShotAtPolice: return "shots at police";
+                case Crime.DownedOfficer: return "officer down";
+                case Crime.HitAndRun: return "hit-and-run";
+                case Crime.Carjacking: return "carjacking";
+                case Crime.HotwireAlarm: return "car alarm";
+                default: return "crime";
             }
         }
 
