@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using StealAndRun.AI;
 using StealAndRun.Heat;
 using StealAndRun.Loot;
@@ -51,6 +52,11 @@ namespace StealAndRun.Net
     ///   witness    as a robber (dev.host = cop): a gun out 15 m from a walker (they stop and phone; 4 s later
     ///              this robber has heat 1 and the cops a witness call), then point it at a second one on the
     ///              phone (scared off), then get out of range of a third (call dropped)
+    ///   theft      as a robber (dev.host = theft): hotwire the locked Muscle (alarm quiet) and back it up; hotwire
+    ///              the Compact while the host's cop watches (alarm goes off: heat at once); then stop an AI car by
+    ///              standing in its lane, carjack it, and drive off before the driver's call goes through
+    ///   watchcar   as a cop (dev.host = carjack): the host carjacks an AI car; watch that car on this machine,
+    ///              which owns neither the car nor the robber, as it changes hands (it must not jump anywhere)
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -109,6 +115,8 @@ namespace StealAndRun.Net
                 case "runover": yield return RunOver(); break;
                 case "traffic": yield return Traffic(); break;
                 case "witness": yield return Witnesses(); break;
+                case "theft": yield return Theft(); break;
+                case "watchcar": yield return WatchCarjack(); break;
                 case "idle": break;
                 default: yield return Drive(); break;
             }
@@ -1193,6 +1201,290 @@ namespace StealAndRun.Net
             calls = CallsNear(standing);
             yield return new WaitForSeconds(rules.callSeconds + 1f);
             Log($"{rules.callSeconds + 1f:0} s later: calls on the map from where they stood {calls} -> {CallsNear(standing)}; my heat {_me.Heat.Level}");
+        }
+
+        /// <summary>As a robber, against the host's cop (dev.host = theft): stealing cars (M7.4) as this client sees it.</summary>
+        IEnumerator Theft()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(2f);
+            PlayerAvatar cop = null;
+            yield return FindOther(o => cop = o);
+            var control = _me.GetComponent<PlayerVehicleControl>();
+            var rules = match.Balance;
+
+            // 1. The Muscle, its alarm quiet: hotwire it and back it out of its space.
+            var muscle = LockedCar("vehicle.muscle");
+            if (muscle == null) { Log("no locked Muscle parked; giving up"); yield break; }
+            Log($"{CarTheft.All.Count} stealable cars, {LockedCount()} of them locked; cop {Flat(cop.transform.position, muscle.transform.position):0} m from the Muscle");
+            yield return Hotwire(muscle);
+            var car = muscle.Vehicle;
+            if (_me.CurrentVehicle != car) yield break;
+            Vector3 from = car.transform.position;
+            control.DriveOverride = new Vector2(0f, -1f);
+            yield return new WaitForSeconds(2f);
+            Log($"backing the Muscle out: {car.Motor.SpeedKmh:0} km/h, {Flat(from, car.transform.position):0.0} m so far");
+            control.DriveOverride = Vector2.zero;
+            yield return new WaitForSeconds(2f);
+            control.DriveOverride = null;
+            yield return GetOut(car);
+            Log($"out of the Muscle {Flat(from, car.transform.position):0.0} m from its space; locked={muscle.Locked}, my heat {_me.Heat.Level}");
+
+            // 2. The Compact, with the host's cop watching from 14 m: its alarm goes off.
+            var compact = LockedCar("vehicle.compact");
+            if (compact == null) { Log("no locked Compact parked; giving up"); yield break; }
+            float deadline = Time.time + 20f;
+            while (Flat(cop.transform.position, compact.transform.position) > 20f && Time.time < deadline) yield return null;
+            Log($"the cop is {Flat(cop.transform.position, compact.transform.position):0} m from the Compact");
+            yield return Hotwire(compact);
+            if (_me.CurrentVehicle != compact.Vehicle) yield break;
+            int calling = 0;
+            foreach (var p in Pedestrian.All) if (p.IsCalling) calling++;
+            Log($"in the Compact: heat {_me.Heat.Level} spotted={_me.Heat.Spotted}; {calling} pedestrians on the phone");
+            yield return GetOut(compact.Vehicle);
+
+            // 3. Carjacking: stand in the lane of an AI car on a straight, far from the cop; it stops; pull the driver out.
+            deadline = Time.time + 20f;
+            while (Flat(cop.transform.position, _me.transform.position) < 70f && Time.time < deadline) yield return null;
+            TrafficCar target = null;
+            Vector3 spot = Vector3.zero, along = Vector3.zero;
+            deadline = Time.time + 30f;
+            while (target == null && Time.time < deadline)
+            {
+                target = CarToStop(cop.transform.position, 80f, out spot, out along);
+                yield return null;
+            }
+            if (target == null) { Log("no AI car on a long enough straight; giving up"); yield break; }
+            var theft = target.GetComponent<CarTheft>();
+            _me.TeleportTo(spot + Vector3.up * 0.1f, Quaternion.LookRotation(-along));
+            Log($"standing in the lane of a {target.Vehicle.Def.displayName} coming at {target.Vehicle.Motor.GroundSpeedKmh:0} km/h, "
+                + $"{Flat(spot, target.transform.position):0} m off");
+            bool refusedFast = false;
+            deadline = Time.time + 12f;
+            while (Time.time < deadline && !(target.Vehicle.Motor.GroundSpeedKmh < 0.5f && Flat(target.transform.position, spot) < 12f))
+            {
+                if (Flat(target.transform.position, spot) < 10f && target.Vehicle.Motor.GroundVelocity.magnitude > rules.vehicles.carjackMaxSpeed + 1f
+                    && theft.JobFor(_me) == TheftJob.None) refusedFast = true;
+                yield return null;
+            }
+            float gap = Flat(target.transform.position, spot) - target.Vehicle.Def.size.z * 0.5f;
+            Log($"the car stopped {gap:0.0} m short of me; refused while it was fast={refusedFast}; "
+                + $"offered now={theft.CanInteract(_me, 0f, out _)} \"{theft.Prompt(_me)}\"");
+            if (!theft.CanInteract(_me, 0f, out _))
+            {
+                // It stopped out of reach (a faster car brakes sooner): walk up to just in front of it, still in its lane.
+                Transform body = target.transform;
+                Vector3 front = body.position + body.forward * (target.Vehicle.Def.size.z * 0.5f + 1.5f);
+                _me.TeleportTo(new Vector3(front.x, spot.y + 0.1f, front.z), Quaternion.LookRotation(-body.forward));
+                yield return new WaitForSeconds(0.3f);
+                Log($"walked up to 1.5 m in front of it: offered now={theft.CanInteract(_me, 0f, out _)}, its speed {target.Vehicle.Motor.GroundSpeedKmh:0.0} km/h");
+            }
+            float start = Time.time, fastest = 0f;
+            string samples = "";
+            float nextSample = start + 0.5f;
+            _me.Interactor.Hold(theft, true);
+            while (_me.CurrentVehicle != target.Vehicle && Time.time - start < rules.vehicles.carjackSeconds + 3f)
+            {
+                fastest = Mathf.Max(fastest, target.Vehicle.Motor.GroundSpeedKmh);
+                if (Time.time >= nextSample) { samples += $" {theft.Progress * 100f:0}%"; nextSample += 0.5f; }
+                yield return null;
+            }
+            float took = Time.time - start;
+            _me.Interactor.Hold(theft, false);
+            Log($"carjacking: progress{samples}; at the wheel={_me.CurrentVehicle == target.Vehicle} (seat {_me.SeatIndex}) after {took:0.00} s; "
+                + $"the car went at most {fastest:0.0} km/h meanwhile; AI mode now {target.Mode}");
+            if (_me.CurrentVehicle != target.Vehicle) yield break;
+            deadline = Time.time + 3f;
+            while (!target.Vehicle.IsOwner && Time.time < deadline) yield return null;
+            Pedestrian driver = null;
+            float best = 5f, seenAt = Time.time;
+            deadline = Time.time + 1.5f;
+            while (driver == null && Time.time < deadline)
+            {
+                foreach (var p in Pedestrian.All)
+                {
+                    float d = Flat(p.transform.position, target.Vehicle.ExitPosition(0));
+                    if (d < best) { best = d; driver = p; seenAt = Time.time; }
+                }
+                if (driver == null) yield return null;
+            }
+            var driverPhone = driver != null ? driver.transform.Find("Visual/Phone") : null;
+            bool phoneShown = driverPhone != null && driverPhone.gameObject.activeSelf;
+            Log($"owns the car={target.Vehicle.IsOwner}; the driver: {(driver == null ? "none near the door" : $"{driver.Mood}, {best:0.0} m from the door, seen {seenAt - start - took:0.00} s after I was at the wheel")}; "
+                + $"phone shown={phoneShown}; my heat {_me.Heat.Level}");
+
+            // Straight off before the call goes through.
+            Vector3 pulledOut = target.Vehicle.ExitPosition(0);
+            control.DriveOverride = new Vector2(0f, 1f);
+            float off2 = Time.time;
+            while (Time.time - off2 < 3.5f) yield return null;
+            Log($"driving off: {target.Vehicle.Motor.SpeedKmh:0} km/h, {Flat(pulledOut, target.transform.position):0} m from where the driver got out; "
+                + $"driver {(driver == null ? "-" : driver.Mood.ToString())}");
+            control.DriveOverride = new Vector2(0f, -1f);
+            deadline = Time.time + 6f;
+            while (target.Vehicle.Motor.ForwardSpeed > 0.5f && Time.time < deadline) yield return null;
+            control.DriveOverride = null;
+            yield return new WaitForSeconds(rules.civilians.callSeconds);
+            Log($"stopped {Flat(pulledOut, target.transform.position):0} m on; driver {(driver == null ? "-" : driver.Mood.ToString())}, "
+                + $"my heat {_me.Heat.Level}, witness calls about carjacking {CallsAbout(Crime.Carjacking)}");
+            yield return GetOut(target.Vehicle);
+        }
+
+        /// <summary>
+        /// An AI car driving over 20 km/h with a straight lane 35 m ahead of it, that far point at least
+        /// <paramref name="minDistance"/> from <paramref name="awayFrom"/>: someone standing at <paramref name="spot"/>
+        /// (facing against <paramref name="along"/>) makes it stop in time. Null when there is none now.
+        /// </summary>
+        public static TrafficCar CarToStop(Vector3 awayFrom, float minDistance, out Vector3 spot, out Vector3 along)
+        {
+            spot = along = Vector3.zero;
+            var graph = LaneGraph.Instance;
+            if (graph == null) return null;
+            foreach (var c in TrafficCar.All)
+            {
+                if (c.Mode != TrafficMode.Driving || c.Vehicle.Motor.GroundSpeedKmh < 20f) continue;
+                Vector3 fwd = Flatten(c.transform.forward).normalized;
+                Vector3 ahead = c.transform.position + fwd * 35f;
+                if (!graph.NearestOnRoad(ahead, out int link, out float a, out float off) || off > 1.5f || a < 40f) continue;
+                if (Vector3.Dot(graph.Direction(link), fwd) < 0.97f || graph.Length(link) - a < 25f) continue;
+                if (Flat(ahead, awayFrom) < minDistance) continue;
+                spot = graph.PointOn(link, a);
+                along = fwd;
+                return c;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// As a cop, watch a car the host carjacks from this machine, which owns neither the car nor the robber. While
+        /// an AI drove it, this machine showed it from the AI's poses; afterwards its NetworkTransform places it. The
+        /// host sits still at the wheel for 3 s, so the car should not move at all at first, and then drive off smoothly.
+        /// </summary>
+        IEnumerator WatchCarjack()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Cops);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            Log("watching the traffic for a car the host carjacks");
+            var modes = new Dictionary<TrafficCar, TrafficMode>();
+            TrafficCar taken = null;
+            float deadline = Time.time + 120f;
+            while (taken == null && Time.time < deadline)
+            {
+                foreach (var c in TrafficCar.All)
+                {
+                    if (modes.TryGetValue(c, out var was) && was == TrafficMode.Driving && c.Mode == TrafficMode.None) taken = c;
+                    modes[c] = c.Mode;
+                }
+                if (taken == null) yield return null;
+            }
+            if (taken == null) { Log("no car was carjacked; giving up"); yield break; }
+
+            // This frame it still stands where the AI's last pose put it (the host holds it still): from now on it must stay there.
+            var car = taken.Vehicle;
+            Vector3 at = car.transform.position, last = at;
+            float start = Time.time, maxStep = 0f, maxFrom = 0f, maxFromAt = 0f;
+            int frames = 0;
+            while (Time.time - start < 2.5f)
+            {
+                yield return null;
+                Vector3 p = car.transform.position;
+                frames++;
+                maxStep = Mathf.Max(maxStep, Vector3.Distance(p, last));
+                float from = Vector3.Distance(p, at);
+                if (from > maxFrom) { maxFrom = from; maxFromAt = Time.time - start; }
+                last = p;
+            }
+            Log($"the {car.Def.displayName} changed hands at ({at.x:0.00}, {at.y:0.00}, {at.z:0.00}); in the next 2.5 s ({frames} frames) it was "
+                + $"at most {maxFrom:0.00} m from there ({maxFromAt:0.00} s in), at most {maxStep:0.00} m in one frame; "
+                + $"owner client {car.OwnerClientId}, a driver={car.HasDriver}, AI mode {taken.Mode}");
+
+            // Then the host drives off: it should move smoothly.
+            Vector3 parked = car.transform.position;
+            deadline = Time.time + 8f;
+            while (Vector3.Distance(car.transform.position, parked) < 0.5f && Time.time < deadline) yield return null;
+            last = car.transform.position;
+            start = Time.time;
+            maxStep = 0f;
+            frames = 0;
+            float fastest = 0f;
+            while (Time.time - start < 3f)
+            {
+                yield return null;
+                Vector3 p = car.transform.position;
+                frames++;
+                maxStep = Mathf.Max(maxStep, Vector3.Distance(p, last));
+                fastest = Mathf.Max(fastest, car.Motor.GroundSpeedKmh);
+                last = p;
+            }
+            Log($"driving off: {Flat(parked, car.transform.position):0.0} m in 3 s ({frames} frames), at most {maxStep:0.00} m in one frame, "
+                + $"up to {fastest:0} km/h as this machine measures it");
+        }
+
+        static CarTheft LockedCar(string id)
+        {
+            foreach (var t in CarTheft.All)
+                if (t.Locked && t.Vehicle.Def.id == id) return t;
+            return null;
+        }
+
+        static int LockedCount()
+        {
+            int n = 0;
+            foreach (var t in CarTheft.All) if (t.Locked) n++;
+            return n;
+        }
+
+        static int CallsAbout(Crime crime)
+        {
+            int n = 0;
+            foreach (var r in HeatSystem.Instance.WitnessReports) if (r.Crime == (byte)crime) n++;
+            return n;
+        }
+
+        /// <summary>Stand at the driver's door of a locked car and hold Interact until at the wheel; log what this client saw.</summary>
+        IEnumerator Hotwire(CarTheft theft)
+        {
+            var car = theft.Vehicle;
+            string name = car.Def.displayName;
+            Vector3 door = car.ExitPosition(0);
+            _me.TeleportTo(door, Quaternion.LookRotation(Flatten(car.Centre - door)));
+            yield return new WaitForSeconds(2.5f); // the server checks reach against what it has received
+            Log($"at the {name}'s door: locked={theft.Locked}, E gets in={car.CanInteract(_me, 0f, out _)}, "
+                + $"hotwire offered={ReferenceEquals(_me.Interactor.Current, theft)} \"{theft.Prompt(_me)}\"");
+            var lights = car.transform.Find("Visual/AlarmLights");
+            float seconds = MatchManager.Instance.Balance.vehicles.hotwireSeconds;
+            float start = Time.time, alarmAt = -1f, nextSample = start + 1f;
+            bool lit = false;
+            string samples = "";
+            _me.Interactor.Hold(theft, true);
+            while (_me.CurrentVehicle != car && Time.time - start < seconds + 3f)
+            {
+                if (alarmAt < 0f && theft.AlarmRinging) alarmAt = Time.time - start;
+                lit |= lights != null && lights.gameObject.activeSelf;
+                if (Time.time >= nextSample) { samples += $" {theft.Progress * 100f:0}%"; nextSample += 1f; }
+                yield return null;
+            }
+            float took = Time.time - start;
+            _me.Interactor.Hold(theft, false);
+            Log($"hotwiring the {name}: progress{samples}; at the wheel={_me.CurrentVehicle == car} (seat {_me.SeatIndex}) after {took:0.00} s; "
+                + (alarmAt >= 0f ? $"alarm seen {alarmAt:0.00} s in, lights flashing={lit}, {theft.AlarmLeft:0} s left" : "no alarm")
+                + $"; locked now={theft.Locked}; my heat {_me.Heat.Level} spotted={_me.Heat.Spotted}");
+            float deadline = Time.time + 3f;
+            while (_me.CurrentVehicle == car && !car.IsOwner && Time.time < deadline) yield return null;
+            Log($"owns the {name}={car.IsOwner}");
         }
 
         /// <summary>Stand at <paramref name="spot"/> facing away from <paramref name="walker"/>; give the server a moment to see it.</summary>

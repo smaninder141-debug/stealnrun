@@ -96,6 +96,7 @@ namespace StealAndRun.EditorTools
             var tyre = ProjectSetup.Mat("Grey_Tyre", new Color(0.06f, 0.06f, 0.06f));
             var smokeMat = ProjectSetup.Mat("Grey_Smoke", new Color(0.25f, 0.25f, 0.25f));
             var lightBar = ProjectSetup.Mat("Grey_LightBar", new Color(0.2f, 0.4f, 1f), 0.6f);
+            var alarmLight = ProjectSetup.Mat("Grey_AlarmLight", new Color(1f, 0.7f, 0.1f), 0.6f);
 
             foreach (string name in BuiltNames)
             {
@@ -158,6 +159,22 @@ namespace StealAndRun.EditorTools
                     bar.transform.localScale = new Vector3(size.x * 0.6f, 0.16f, 0.3f);
                 }
 
+                // Everyday cars flash their lights while the car alarm rings (GDD §7; the sound comes in phase C).
+                GameObject alarmLights = null;
+                if (!def.police)
+                {
+                    alarmLights = new GameObject("AlarmLights");
+                    alarmLights.transform.SetParent(visual, false);
+                    float lx = size.x * 0.5f - 0.3f, ly = clearance + lowerHeight * 0.7f, lz = size.z * 0.5f + 0.02f;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var lamp = ProjectSetup.Primitive(PrimitiveType.Cube, "Lamp_" + i, alarmLights.transform, alarmLight, false);
+                        lamp.transform.localPosition = new Vector3(i % 2 == 0 ? -lx : lx, ly, i < 2 ? lz : -lz);
+                        lamp.transform.localScale = new Vector3(0.4f, 0.16f, 0.06f);
+                    }
+                    alarmLights.SetActive(false);
+                }
+
                 var smoke = ProjectSetup.Primitive(PrimitiveType.Sphere, "Smoke", visual, smokeMat, false);
                 smoke.transform.localPosition = new Vector3(0f, clearance + lowerHeight + 0.5f, size.z * 0.38f);
                 smoke.transform.localScale = new Vector3(0.9f, 1.3f, 0.9f);
@@ -213,6 +230,13 @@ namespace StealAndRun.EditorTools
                     ProjectSetup.Set(traffic, "vehicle", vehicle);
                     ProjectSetup.Set(traffic, "motor", motor);
                     ProjectSetup.Set(traffic, "health", health);
+
+                    // ... and can be stolen: hotwired when parked, carjacked when driven (GDD §7).
+                    var theft = root.AddComponent<CarTheft>();
+                    ProjectSetup.Set(theft, "balance", balance);
+                    ProjectSetup.Set(theft, "vehicle", vehicle);
+                    ProjectSetup.Set(theft, "traffic", traffic);
+                    ProjectSetup.Set(theft, "alarmLights", alarmLights);
                 }
 
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath(name));
@@ -221,7 +245,13 @@ namespace StealAndRun.EditorTools
             }
         }
 
-        /// <summary>Adds a VehicleSpawner with four parked cars to the scene being built.</summary>
+        /// <summary>The Sandbox's locked parked cars, for hotwiring (roadmap M7.4).</summary>
+        public static readonly string[] ParkedNames = { "Compact", "SUV", "Pickup", "Muscle" };
+
+        /// <summary>
+        /// Adds a VehicleSpawner to the scene being built: the open dev lot of four cars, and four locked parked
+        /// cars to hotwire.
+        /// </summary>
         public static void AddSandboxVehicles()
         {
             if (!File.Exists(PrefabPath(PrefabNames[0]))) BuildPrefabs();
@@ -230,19 +260,26 @@ namespace StealAndRun.EditorTools
             var spawner = root.AddComponent<VehicleSpawner>();
             var so = new SerializedObject(spawner);
             var entries = so.FindProperty("entries");
-            entries.arraySize = PrefabNames.Length;
+            entries.arraySize = PrefabNames.Length + ParkedNames.Length;
             for (int i = 0; i < PrefabNames.Length; i++)
-            {
-                var point = new GameObject("Park_" + PrefabNames[i]).transform;
-                point.SetParent(root.transform, false);
-                // Side by side on the open ground east of the centre, noses north: 150 m of clear run ahead.
-                point.position = new Vector3(43f + i * 4f, 0.2f, -50f);
-                point.rotation = Quaternion.identity;
-                var entry = entries.GetArrayElementAtIndex(i);
-                entry.FindPropertyRelative("prefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath(PrefabNames[i]));
-                entry.FindPropertyRelative("point").objectReferenceValue = point;
-            }
+                // The dev lot, open: side by side on the open ground east of the centre, noses north, 150 m of clear run ahead.
+                Entry(entries.GetArrayElementAtIndex(i), root.transform, "Park_" + PrefabNames[i], PrefabNames[i], new Vector3(43f + i * 4f, 0.2f, -50f), false);
+            for (int i = 0; i < ParkedNames.Length; i++)
+                // Locked, in a row by the north road's inner sidewalk, where passers-by see them.
+                Entry(entries.GetArrayElementAtIndex(PrefabNames.Length + i), root.transform, "Parked_" + ParkedNames[i], ParkedNames[i],
+                    new Vector3(-34f + i * 4.5f, 0.2f, 46f), true);
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void Entry(SerializedProperty entry, Transform parent, string pointName, string prefab, Vector3 position, bool locked)
+        {
+            var point = new GameObject(pointName).transform;
+            point.SetParent(parent, false);
+            point.position = position;
+            point.rotation = Quaternion.identity;
+            entry.FindPropertyRelative("prefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath(prefab));
+            entry.FindPropertyRelative("point").objectReferenceValue = point;
+            entry.FindPropertyRelative("locked").boolValue = locked;
         }
     }
 }

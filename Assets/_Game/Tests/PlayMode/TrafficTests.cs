@@ -374,9 +374,9 @@ namespace StealAndRun.Tests
                 if (c.Mode == TrafficMode.Driving) { car = c; break; }
             Vehicle parked = null;
             foreach (var v in Vehicle.All)
-                if (!v.Def.police && v.GetComponent<TrafficCar>().Mode == TrafficMode.None) parked = v;
-            Assert.IsFalse(car.Vehicle.CanInteract(avatar, 1000f, out _), "an AI is at the wheel (carjacking comes later)");
-            Assert.IsTrue(parked.CanInteract(avatar, 1000f, out _), "a parked car still can be");
+                if (!v.Def.police && !v.Locked && v.GetComponent<TrafficCar>().Mode == TrafficMode.None) parked = v;
+            Assert.IsFalse(car.Vehicle.CanInteract(avatar, 1000f, out _), "an AI is at the wheel (it can only be carjacked)");
+            Assert.IsTrue(parked.CanInteract(avatar, 1000f, out _), "an open parked car still can be");
 
             car.Vehicle.Health.ApplyDamage(car.Vehicle.Health.Max + 1f);
             yield return WaitUntil(() => car.Mode == TrafficMode.Wrecked, 2f);

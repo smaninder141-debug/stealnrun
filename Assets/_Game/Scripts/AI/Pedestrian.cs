@@ -77,6 +77,7 @@ namespace StealAndRun.AI
         /// <summary>Server: when the current call started.</summary>
         public float CallStarted => _witness.Started;
         public float Health => _health.Value;
+        /// <summary>Goes up each time the server puts this pedestrian somewhere new (back on its feet, or moved): clients snap there.</summary>
         public int Life => _life.Value;
         /// <summary>The colour this pedestrian is shown in: always the civilian one a clean robber wears too.</summary>
         public Color BodyColour { get; private set; }
@@ -109,9 +110,32 @@ namespace StealAndRun.AI
                 _to = _graph.Nearest(position);
                 _target = TargetFor(_to, -1);
             }
+            // Near or far at once, so it can see what happens next to it this very frame (a carjacking).
+            SetFar(NearestPlayer() > balance.civilians.farRange);
             if (agent.enabled) Go(_target, balance.onFoot.walkSpeed);
-            _nextFarCheck = 0f;
+            _nextFarCheck = Time.time + 0.5f;
             SendPose(Time.time, true);
+            unchecked { _life.Value++; } // clients snap to the new place instead of gliding across the map
+        }
+
+        /// <summary>
+        /// Server: a passer-by to play someone who has just appeared (a driver pulled out of their car): the one
+        /// farthest from every player, so nobody sees them vanish from where they were. Never one who is down or on
+        /// the phone. Null if there is none.
+        /// </summary>
+        public static Pedestrian ServerBorrow()
+        {
+            Pedestrian best = null;
+            float bestDistance = -1f;
+            foreach (var p in s_all)
+            {
+                if (!p.IsServer || p.IsDown || p.IsCalling) continue;
+                float d = p.NearestPlayer();
+                if (d <= bestDistance) continue;
+                best = p;
+                bestDistance = d;
+            }
+            return best;
         }
 
         public override void OnNetworkSpawn()

@@ -53,7 +53,7 @@ namespace StealAndRun.Vehicles
         /// </summary>
         public bool CatchesThrowAt(Vector3 worldPoint)
         {
-            if (!CanLoad) return false;
+            if (!CanLoad || vehicle.Locked) return false; // a locked car's trunk is shut (GDD §7)
             Vector3 local = transform.InverseTransformPoint(worldPoint);
             return local.z < def.size.z * (balance.loot.trunkCatchFraction - 0.5f);
         }
@@ -81,7 +81,7 @@ namespace StealAndRun.Vehicles
         public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
         {
             distance = DistanceFrom(who.transform.position + Vector3.up * 0.9f);
-            if (!IsSpawned || !who.Carry.CanHandle) return false;
+            if (!IsSpawned || !who.Carry.CanHandle || vehicle.Locked) return false;
             bool usable = who.Carry.IsCarrying ? CanLoad : !IsEmpty;
             return usable && distance <= balance.loot.trunkRange + rangeSlack;
         }
@@ -99,10 +99,10 @@ namespace StealAndRun.Vehicles
         public void ServerHold(PlayerAvatar who, bool holding) { }
         // ------------------------------------------------------------ server
 
-        /// <summary>Server: put a bag in, from someone's hands or from the air.</summary>
+        /// <summary>Server: put a bag in, from someone's hands or from the air. Not while the car is locked (GDD §7).</summary>
         public bool ServerLoad(LootBag bag)
         {
-            if (!IsServer || bag == null || bag.IsStowed || !CanLoad) return false;
+            if (!IsServer || bag == null || bag.IsStowed || !CanLoad || vehicle.Locked) return false;
             bag.ServerStow(this);
             return true;
         }

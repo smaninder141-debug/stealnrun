@@ -69,6 +69,7 @@ namespace StealAndRun.Tests
             InputSystem.settings.editorInputBehaviorInPlayMode = _savedEditorBehavior;
             StealAndRun.AI.TrafficSpawner.Enabled = true;
             StealAndRun.Heat.Witness.Enabled = true;
+            StealAndRun.Vehicles.CarTheft.ForceAlarm = null;
 
             var network = NetworkManager.Singleton;
             if (network != null)

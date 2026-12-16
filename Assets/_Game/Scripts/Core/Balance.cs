@@ -61,6 +61,18 @@ namespace StealAndRun
             public float enterRange = 3.5f;
             public float flipHoldSeconds = 0.6f;
 
+            [Header("Stealing cars - GDD 7")]
+            [Tooltip("Hold Interact this long at a locked parked car to hotwire it.")]
+            public float hotwireSeconds = 4f;
+            [Tooltip("Share of parked cars whose alarm goes off when hotwiring starts.")]
+            [Range(0f, 1f)] public float alarmChance = 0.4f;
+            [Tooltip("How long a car alarm rings.")]
+            public float alarmSeconds = 30f;
+            [Tooltip("Hold Interact this long at an AI-driven car to pull the driver out.")]
+            public float carjackSeconds = 1.5f;
+            [Tooltip("An AI-driven car going faster than this (m/s) cannot be carjacked.")]
+            public float carjackMaxSpeed = 3f;
+
             [Header("Handling shared by all cars")]
             [Tooltip("Rear tyre grip multiplier while the handbrake is held.")]
             public float handbrakeRearGrip = 0.35f;

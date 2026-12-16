@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using StealAndRun.Heat;
 
@@ -48,6 +49,22 @@ namespace StealAndRun.Tests
             Assert.IsFalse(HeatMath.NeedsWitness(Crime.RobberyAlarm), "an alarm reports itself");
             Assert.IsTrue(HeatMath.NeedsWitness(Crime.FiredGun));
             Assert.IsTrue(HeatMath.NeedsWitness(Crime.HitAndRun));
+        }
+
+        [Test]
+        public void A_crime_reported_again_and_again_under_one_number_counts_once_whoever_sees_it()
+        {
+            var counted = new HashSet<int>();
+            Assert.IsFalse(HeatMath.CountsOnce(7, counted, false), "nobody saw it");
+            Assert.IsFalse(counted.Contains(7), "unseen, it can still count later");
+            Assert.IsTrue(HeatMath.CountsOnce(7, counted, true), "a cop sees it");
+            Assert.IsFalse(HeatMath.CountsOnce(7, counted, true), "seen again a quarter of a second later: already counted");
+            Assert.IsTrue(HeatMath.CountsOnce(8, counted, true), "another crime counts on its own");
+
+            // A civilian's call counted it first (Witness.AfterCall): a cop seeing it afterwards adds nothing.
+            var rules = new Balance.HeatRules();
+            Witness.AfterCall(0, new List<ReportedCrime> { new ReportedCrime(Crime.HotwireAlarm, 9) }, counted, rules, out _);
+            Assert.IsFalse(HeatMath.CountsOnce(9, counted, true));
         }
 
         [Test]

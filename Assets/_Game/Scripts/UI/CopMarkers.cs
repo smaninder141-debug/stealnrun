@@ -11,8 +11,9 @@ namespace StealAndRun.UI
     /// <summary>
     /// What the cops know (GDD §4.3, §5), drawn over the world until the map exists (M11.5): a live marker over
     /// every Spotted robber, a search circle around where each Hunted robber was last known to be (shrinking as
-    /// their heat cools), every tripped robbery alarm, every recent witness call (the area around the caller, and
-    /// the worst crime reported), and every hot car (live while a cop sees it, otherwise where one last did).
+    /// their heat cools), every tripped robbery alarm and ringing car alarm, every recent witness call (the area
+    /// around the caller, and the worst crime reported), and every hot car (live while a cop sees it, otherwise where
+    /// one last did).
     /// Markers off the screen stick to its edge. Cops only;
     /// clean robbers (heat 0) never show. Local presentation only.
     /// </summary>
@@ -41,6 +42,16 @@ namespace StealAndRun.UI
                 bool flash = Mathf.Repeat(Time.time, 0.8f) < 0.5f;
                 Marker(camera, target.transform.position + Vector3.up * 4f,
                     $"ALARM\n{target.Def.displayName} · tier {target.Def.tier}", flash ? AlarmColour : Color.white, me);
+            }
+
+            // A parked car is a tier 1 target (GDD §4.1): its alarm shows where the car is while it rings.
+            foreach (var theft in CarTheft.All)
+            {
+                if (!theft.AlarmRinging) continue;
+                bool flash = Mathf.Repeat(Time.time, 0.8f) < 0.5f;
+                var car = theft.Vehicle;
+                Marker(camera, car.transform.position + Vector3.up * (car.Def.size.y + 1.5f),
+                    $"CAR ALARM\n{car.Def.displayName} · tier 1", flash ? AlarmColour : Color.white, me);
             }
 
             var heatSystem = HeatSystem.Instance;
