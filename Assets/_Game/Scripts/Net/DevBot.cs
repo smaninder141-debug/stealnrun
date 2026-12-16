@@ -65,6 +65,10 @@ namespace StealAndRun.Net
     ///   bust       as a robber against the host's cop (dev.host = cuffer): pick an outfit at the wardrobe without
     ///              changing, fire beside the cop and get cuffed; how it looks on its own screen while cuffed, where
     ///              it is when it gets up, and the clothes it comes back in
+    ///   police     as a robber against AI police (dev.host = police): stand still in the open while the host gives me
+    ///              heat 1, 2 and 3 with an officer put near me, then drops a bag; every second log each officer's
+    ///              poses a second, job, weapon and tracers as this client sees them; log being hit, stunned, cuffed,
+    ///              busted and back the moment it happens, and stand at the same spot again after each bust
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -127,6 +131,7 @@ namespace StealAndRun.Net
                 case "watchcar": yield return WatchCarjack(); break;
                 case "outfits": yield return Outfits(); break;
                 case "bust": yield return Bust(); break;
+                case "police": yield return Police(); break;
                 case "idle": break;
                 default: yield return Drive(); break;
             }
@@ -816,6 +821,206 @@ namespace StealAndRun.Net
             yield return null;
             Log($"now in the {pool.NameOf(mine.Outfit)}, drawn in it on my own screen={WearsOwnOutfit(_me)}, heat {heat.Level}; the wardrobe would offer the {pool.NameOf(mine.WardrobePick)} "
                 + $"(the next after it={mine.WardrobePick == OutfitMath.ChangeInto(mine.Outfit, -1, pool.Count)})");
+        }
+
+        /// <summary>
+        /// Where the robber stands for the police check: in the open in the middle of the block, far outside the
+        /// Safehouse's no-force zone (GDD §8.3), with room all round for an officer to come and look.
+        /// </summary>
+        internal static readonly Vector3 PoliceSpot = new Vector3(0f, 0.1f, -22f);
+
+        /// <summary>
+        /// As a robber (with dev.host = police): AI police on foot as this client sees them (M8.1). Stand still at
+        /// <see cref="PoliceSpot"/> while the host gives this robber heat 1, 2 and 3 in turn with an officer put near it,
+        /// and then drops a bag for one to recover. Every second: each officer's poses received, job, weapon and tracers
+        /// drawn here, this robber's state and the loose bags here. Being hit, stunned, cuffed, busted and back, and an
+        /// officer changing job or weapon, the moment it happens. Back from a bust, stand at the spot again. Ends with Play.
+        /// </summary>
+        IEnumerator Police()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            var health = _me.Health;
+            var heat = _me.Heat;
+            var facing = Quaternion.Euler(0f, 90f, 0f);
+            var officers = SortedOfficers();
+            int blue = 0;
+            foreach (var o in officers) if (o.Look == Look.Plain(TeamColors.Cops)) blue++;
+            var spawns = SpawnPoints.Instance;
+            bool inBase = spawns != null && spawns.NearBase(Team.Robbers, PoliceSpot, match.Balance.police.baseNoForceRadius);
+            Log($"play: me={mine.Team}; {officers.Count} AI officers here, {blue} drawn in police blue; standing still at {PoliceSpot} from now on "
+                + $"(in the Safehouse's no-force zone={inBase})");
+            _me.TeleportTo(PoliceSpot, facing);
+
+            // Per officer: what it had at the last look (poses and tracers at the last sample, job and weapon now), and at the first.
+            var seen = new Dictionary<PoliceUnit, (int poses, int shots, PoliceState state, PoliceWeapon weapon)>();
+            var first = new Dictionary<PoliceUnit, (int poses, int shots, float at)>();
+            bool wasStunned = false, wasDowned = false, wasCuffed = false, wasBusted = false;
+            float lastHealth = health.Current, lowest = health.Current, lastCuff = 0f, lastStunLeft = 0f, moneyAt = -1f;
+            float start = Time.time, sampledAt = start, nextSample = start + 1f, deadline = start + 420f;
+            int hits = 0, stuns = 0, cuffs = 0, busts = 0, bags = LooseBags();
+            while (match.Phase == MatchPhase.Play && Time.time < deadline)
+            {
+                yield return null;
+
+                // 1. An officer changes job or weapon here.
+                foreach (var o in PoliceUnit.All)
+                {
+                    if (o == null) continue;
+                    if (!seen.TryGetValue(o, out var s))
+                    {
+                        seen[o] = (o.PosesReceived, o.ShotsSeen, o.State, o.Weapon);
+                        first[o] = (o.PosesReceived, o.ShotsSeen, Time.time);
+                        continue;
+                    }
+                    if (o.State == s.state && o.Weapon == s.weapon) continue;
+                    Log($"{o.OfficerName}: {s.state}/{s.weapon} -> {o.State}/{o.Weapon}, {Flat(o.transform.position, _me.transform.position):0.0} m from me");
+                    seen[o] = (s.poses, s.shots, o.State, o.Weapon);
+                }
+
+                // 2. What happens to me, the moment it happens.
+                if (!health.IsBusted && health.Current < lastHealth - 0.5f)
+                {
+                    hits++;
+                    lowest = Mathf.Min(lowest, health.Current);
+                    Log($"hit: health {lastHealth:0} -> {health.Current:0}{(health.IsDowned ? ", down" : "")}; {NearestOfficer()}");
+                }
+                lastHealth = health.Current;
+
+                bool stunned = health.IsStunned;
+                if (stunned != wasStunned)
+                {
+                    wasStunned = stunned;
+                    if (stunned) stuns++;
+                    Log(stunned ? $"stunned: {health.StunSecondsLeft:0.0} s left; {NearestOfficer()}" : "no longer stunned" + (health.IsBusted ? " (busted)" : ""));
+                }
+                else if (stunned && health.StunSecondsLeft > lastStunLeft + 0.5f)
+                    Log($"knocked over again: {health.StunSecondsLeft:0.0} s of stun left; {NearestOfficer()}");
+                lastStunLeft = health.StunSecondsLeft;
+
+                if (health.IsDowned != wasDowned)
+                {
+                    wasDowned = health.IsDowned;
+                    Log(wasDowned ? $"downed: {health.DownedSecondsLeft:0} s on the clock; {NearestOfficer()}"
+                        : health.IsBusted ? "no longer down (busted)" : "up again");
+                }
+
+                bool cuffed = health.BeingCuffed;
+                if (cuffed != wasCuffed)
+                {
+                    wasCuffed = cuffed;
+                    if (cuffed) cuffs++;
+                    Log(cuffed ? $"being cuffed ({health.HoldProgress * 100f:0}%): {NearestOfficer()}"
+                        : health.IsBusted ? $"cuffs on (last seen at {lastCuff * 100f:0}%)" : $"the cuffing stopped at {lastCuff * 100f:0}%");
+                }
+                if (cuffed) lastCuff = health.HoldProgress;
+
+                if (health.IsBusted != wasBusted)
+                {
+                    wasBusted = health.IsBusted;
+                    if (wasBusted)
+                    {
+                        busts++;
+                        moneyAt = Time.time + 0.5f; // the rest of the bust arrives with it or just after
+                        Log($"busted: back in {health.BustedSecondsLeft:0.0} s");
+                    }
+                    else
+                    {
+                        match.SpawnFor(mine, out Vector3 home, out _);
+                        Log($"back from the bust: up {Flat(_me.transform.position, home):0.0} m from my spawn point, health {health.Current:0}, heat {heat.Level}; "
+                            + "going back to my spot");
+                        _me.TeleportTo(PoliceSpot, facing);
+                    }
+                }
+                if (moneyAt >= 0f && Time.time >= moneyAt)
+                {
+                    moneyAt = -1f;
+                    Log($"after the bust: heat {heat.Level}, my busts {mine.TimesBusted}, wallet {MoneyMath.Dollars(mine.Wallet)}, Crew Take {MoneyMath.Dollars(match.CrewTake)}");
+                }
+
+                // 3. Loose bags coming and going here.
+                int loose = LooseBags();
+                if (loose != bags)
+                {
+                    Log(loose < bags ? $"a loose bag is gone here: {loose} left{NearestBag()}" : $"another bag lies loose here: {loose} now{NearestBag()}");
+                    bags = loose;
+                }
+
+                // 4. Once a second: every officer as this client sees it, and me.
+                if (Time.time < nextSample) continue;
+                float span = Mathf.Max(0.001f, Time.time - sampledAt);
+                sampledAt = Time.time;
+                nextSample = Time.time + 1f;
+                var parts = new List<string>();
+                foreach (var o in SortedOfficers())
+                {
+                    if (!seen.TryGetValue(o, out var s)) continue;
+                    int tracers = o.ShotsSeen - s.shots;
+                    parts.Add($"{o.OfficerName} {o.State}/{o.Weapon} {Flat(o.transform.position, _me.transform.position):0.0} m, {(o.PosesReceived - s.poses) / span:0.0} poses/s"
+                        + (tracers > 0 ? $", {tracers} tracer(s)" : "") + (o.IsKnocked ? ", knocked over" : ""));
+                    seen[o] = (o.PosesReceived, o.ShotsSeen, s.state, s.weapon);
+                }
+                Log($"{(parts.Count > 0 ? string.Join("; ", parts) : "no officers")} | me: {MyPoliceState()}; {bags} loose bags here{NearestBag()}");
+            }
+
+            var each = new List<string>();
+            foreach (var o in SortedOfficers())
+                if (first.TryGetValue(o, out var f))
+                    each.Add($"{o.OfficerName} {(o.PosesReceived - f.poses) / Mathf.Max(0.001f, Time.time - f.at):0.0} poses/s on average, {o.ShotsSeen - f.shots} tracers");
+            Log($"police check over (phase {match.Phase}) after {Time.time - start:0} s: hit {hits} times (lowest health {lowest:0}), stunned {stuns} times, "
+                + $"cuffed {cuffs} times, busted {busts} times; {string.Join("; ", each)}");
+        }
+
+        /// <summary>Every officer on this machine, by number.</summary>
+        static List<PoliceUnit> SortedOfficers()
+        {
+            var list = new List<PoliceUnit>();
+            foreach (var o in PoliceUnit.All) if (o != null) list.Add(o);
+            list.Sort((a, b) => a.Index.CompareTo(b.Index));
+            return list;
+        }
+
+        static int LooseBags()
+        {
+            int n = 0;
+            foreach (var b in LootBag.All) if (b != null && b.IsLoose) n++;
+            return n;
+        }
+
+        /// <summary>The officer nearest to me as this client draws it, for the log.</summary>
+        string NearestOfficer()
+        {
+            PoliceUnit best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var o in PoliceUnit.All)
+            {
+                if (o == null) continue;
+                float d = Flat(o.transform.position, _me.transform.position);
+                if (d < bestDistance) { best = o; bestDistance = d; }
+            }
+            return best == null ? "no officer here" : $"{best.OfficerName} ({best.State}/{best.Weapon}) {bestDistance:0.0} m away";
+        }
+
+        string NearestBag()
+        {
+            float best = float.MaxValue;
+            foreach (var b in LootBag.All)
+                if (b != null && b.IsLoose) best = Mathf.Min(best, Flat(b.transform.position, _me.transform.position));
+            return best < float.MaxValue ? $", the nearest {best:0.0} m from me" : "";
+        }
+
+        string MyPoliceState()
+        {
+            var h = _me.Health;
+            return $"health {h.Current:0}, stunned={h.IsStunned} downed={h.IsDowned} cuffed={h.BeingCuffed}" + (h.BeingCuffed ? $" {h.HoldProgress * 100f:0}%" : "")
+                + $" busted={h.IsBusted}, heat {_me.Heat.Level} spotted={_me.Heat.Spotted}";
         }
 
         IEnumerator Outfits()

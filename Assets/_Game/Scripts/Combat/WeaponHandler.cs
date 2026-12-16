@@ -14,10 +14,6 @@ namespace StealAndRun.Combat
     public sealed class WeaponHandler : NetworkBehaviour
     {
         public const byte Holstered = byte.MaxValue;
-        // Solid things plus body hitboxes (which are triggers on their own layer).
-        const int ShotMask = (1 << 0) | (1 << Layers.World) | (1 << Layers.VisionBlocker) | (1 << Layers.Vehicle)
-                             | (1 << Layers.Hitbox);
-        const int CoverMask = (1 << 0) | (1 << Layers.World) | (1 << Layers.VisionBlocker);
 
         [SerializeField] Balance balance;
         [SerializeField] WeaponCatalog catalog;
@@ -47,7 +43,6 @@ namespace StealAndRun.Combat
         double _serverReloadEndsAt = -1;
         int _serverReloadingWeapon = -1;
 
-        readonly RaycastHit[] _hits = new RaycastHit[16];
         MaterialPropertyBlock _block;
 
         public WeaponCatalog Catalog => catalog;
@@ -312,22 +307,11 @@ namespace StealAndRun.Combat
             return true;
         }
 
-        /// <summary>Nearest thing on the line that is not the shooter or the car they sit in.</summary>
+        /// <summary>Nearest thing on the line that is not the shooter or the car they sit in (<see cref="ShotRay"/>).</summary>
         bool Cast(Vector3 origin, Vector3 direction, float distance, out RaycastHit nearest)
         {
-            int count = Physics.RaycastNonAlloc(origin, direction, _hits, distance, ShotMask, QueryTriggerInteraction.Collide);
-            nearest = default;
-            float best = float.MaxValue;
             Transform ownCar = avatar.CurrentVehicle != null ? avatar.CurrentVehicle.transform : null;
-            for (int i = 0; i < count; i++)
-            {
-                var hitCollider = _hits[i].collider;
-                if (hitCollider.isTrigger && hitCollider.gameObject.layer != Layers.Hitbox) continue;
-                var t = hitCollider.transform;
-                if (t.IsChildOf(transform) || (ownCar != null && t.IsChildOf(ownCar))) continue;
-                if (_hits[i].distance < best) { best = _hits[i].distance; nearest = _hits[i]; }
-            }
-            return best < float.MaxValue;
+            return ShotRay.Cast(origin, direction, distance, transform, ownCar, out nearest);
         }
 
         [Rpc(SendTo.Owner)]
@@ -397,7 +381,7 @@ namespace StealAndRun.Combat
                 // Rough line of sight against the static world only; stop a little short of the target.
                 Vector3 toTarget = point - origin;
                 float reach = toTarget.magnitude - 1f;
-                if (reach > 0f && Physics.Raycast(origin, toTarget.normalized, reach, CoverMask, QueryTriggerInteraction.Ignore)) continue;
+                if (reach > 0f && Physics.Raycast(origin, toTarget.normalized, reach, ShotRay.CoverMask, QueryTriggerInteraction.Ignore)) continue;
 
                 bool downed = target.TakeHit(def.DamageAt(distance), OwnerClientId, pellets[i].HitSpacePoint, out bool critical);
                 if (def.stunSeconds > 0f && target is PlayerHealth struck) struck.ServerStun(def.stunSeconds, OwnerClientId);

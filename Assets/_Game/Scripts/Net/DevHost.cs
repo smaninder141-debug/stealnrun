@@ -37,6 +37,10 @@ namespace StealAndRun.Net
     ///           were phoning it in (their calls are dropped at the bust); then watch it every frame until it is up
     ///           again: when the bust ran out, when the server had it at the Safehouse, when it got up, how it was
     ///           drawn here meanwhile, and its heat all along (the bot's "bust")
+    ///   police  take the cops; once the match is on turn robber (dev only: no human cop's eyes count) and wait in a far
+    ///           corner. For heat 1, 2 and 3 in turn put an AI officer 15 m from the bot's robber in plain view and give
+    ///           the robber that heat; log every second what the officers and the robber do, and a summary per stage;
+    ///           then drop a bag in front of an officer and log until it is recovered; then end Play (the bot's "police")
     /// </summary>
     public sealed class DevHost : MonoBehaviour
     {
@@ -83,6 +87,7 @@ namespace StealAndRun.Net
             else if (Mode == "carjack") yield return CarjackSide(me);
             else if (Mode == "dresser") yield return DresserSide(me);
             else if (Mode == "cuffer") yield return CufferSide(me);
+            else if (Mode == "police") yield return PoliceSide(me);
         }
 
         /// <summary>The host carjacks an AI car while the bot's cop watches it change hands from its own machine.</summary>
@@ -473,6 +478,317 @@ namespace StealAndRun.Net
             foreach (var p in AI.Pedestrian.All) if (p.CallingAbout == robber.OwnerClientId) n++;
             return n;
         }
+
+        // The police check (server): the darts and shots the AI officers have fired in the current stage.
+        int _darts, _shots;
+
+        /// <summary>Where the host waits during the police check: a far corner, out of the line of fire and well beyond the officers' sight of the robber.</summary>
+        static readonly Vector3 PoliceCorner = new Vector3(90f, 0.1f, 90f);
+
+        /// <summary>
+        /// AI police on foot against the bot's robber, who stands still in the open (M8.1). The host turns robber too (dev
+        /// only), so no human cop's eyes count, and waits in a far corner. For heat 1, 2 and 3 in turn an officer is put
+        /// 15 m from the robber in plain view and the robber is given that heat; every second, what each officer and the
+        /// robber are doing, until the bust or the stage's time; then a summary. Last, a bag is dropped in front of an
+        /// officer until it is recovered. Ends Play, so the bot's log ends too.
+        /// </summary>
+        IEnumerator PoliceSide(PlayerAvatar me)
+        {
+            PlayerAvatar robber = null;
+            while (robber == null)
+            {
+                foreach (var avatar in PlayerAvatar.All) if (avatar != me) robber = avatar;
+                yield return null;
+            }
+            var match = MatchManager.Instance;
+            me.Match.ServerSetTeam(Team.Robbers); // dev only: no human cop's eyes in this check
+            me.TeleportTo(PoliceCorner, Quaternion.LookRotation(new Vector3(-PoliceCorner.x, 0f, -PoliceCorner.z)));
+            yield return new WaitForSeconds(1f);
+            if (AI.PoliceUnit.All.Count == 0)
+            {
+                Debug.Log("[Host] no AI officers this session: set dev.bot to \"police\" too (DevAutoHost keeps them away for any other check)");
+                yield break;
+            }
+            // Something to take bail and the bust's share of the wallet from: as if the robber had sold a bag (dev only).
+            match.ServerFenced(robber.Match, 10000);
+            Debug.Log($"[Host] on the {me.Match.Team} myself now (dev), in the far corner {Flat(me.transform.position, DevBot.PoliceSpot):0} m from the robber's spot; "
+                + $"{AI.PoliceUnit.All.Count} officers (m to the robber): {Officers(robber.transform.position, robber)}; "
+                + $"seeded the Crew Take {MoneyMath.Dollars(match.CrewTake)} and the robber's wallet {MoneyMath.Dollars(robber.Match.Wallet)}");
+
+            AI.PoliceUnit.Fired += OnOfficerFired;
+            try
+            {
+                for (int level = 1; level <= 3 && robber != null; level++) yield return PoliceStage(robber, level);
+                if (robber != null) yield return BagStage(robber);
+            }
+            finally
+            {
+                AI.PoliceUnit.Fired -= OnOfficerFired;
+            }
+            yield return new WaitForSeconds(2f);
+            Debug.Log("[Host] the police check is done: ending Play, so the bot stops too");
+            match.ServerSkipPhase();
+        }
+
+        void OnOfficerFired(AI.PoliceUnit officer, Vector3 muzzle)
+        {
+            if (officer != null && officer.Weapon == AI.PoliceWeapon.Taser) _darts++;
+            else _shots++;
+        }
+
+        /// <summary>
+        /// One stage of the police check: an officer 15 m from the robber in plain view, and the robber given
+        /// <paramref name="level"/> heat. Logs every second until the bust or the stage's time, then a summary; after a
+        /// bust, waits until the robber is up again.
+        /// </summary>
+        IEnumerator PoliceStage(PlayerAvatar robber, int level)
+        {
+            yield return WaitForRobberAtSpot(robber);
+            if (robber == null) yield break;
+            var match = MatchManager.Instance;
+            var rules = match.Balance;
+            var p = rules.police;
+            var health = robber.Health;
+            var officer = StageOfficer(robber, out Vector3 spot);
+            if (officer == null)
+            {
+                Debug.Log($"[Host] heat {level}: no officer on its feet, or no spot 15 m from the robber from which one sees it; skipped");
+                yield break;
+            }
+            Vector3 look = robber.transform.position - spot;
+            look.y = 0f;
+            officer.ServerTeleport(spot, Quaternion.LookRotation(look));
+            Heat.HeatSystem.Instance.ServerSetLevel(robber, level, robber.transform.position);
+            string force = level >= p.gunsFromHeat ? "guns" : level >= p.taserFromHeat ? "taser and tackle" : "watch";
+            int take = match.CrewTake, wallet = robber.Match.Wallet, budget = match.DepartmentBudget, busts = robber.Match.TimesBusted, arrests = Arrests();
+            Debug.Log($"[Host] heat {level} ({force}): {officer.OfficerName} put {Flat(spot, robber.transform.position):0.0} m from the robber in plain view; "
+                + $"the robber's heat {robber.Heat.Level}");
+
+            _darts = _shots = 0;
+            float seconds = level >= p.taserFromHeat ? 25f : 20f;
+            float start = Time.time, nextLog = start;
+            float fired = -1f, stunnedAt = -1f, downedAt = -1f, cuffedAt = -1f, bustedAt = -1f, lowest = health.Current;
+            float nearest = float.MaxValue, farthest = 0f;
+            int stuns = 0, mostAfter = 0;
+            bool wasStunned = false;
+            string cuffedBy = "nobody";
+            while (robber != null && Time.time - start < seconds)
+            {
+                float t = Time.time - start;
+                if (fired < 0f && _darts + _shots > 0) fired = t;
+                if (health.IsStunned && !wasStunned)
+                {
+                    stuns++;
+                    if (stunnedAt < 0f) stunnedAt = t;
+                }
+                wasStunned = health.IsStunned;
+                if (downedAt < 0f && health.IsDowned) downedAt = t;
+                if (health.BeingCuffed)
+                {
+                    if (cuffedAt < 0f) cuffedAt = t;
+                    var by = health.CuffingOfficer;
+                    if (by != null) cuffedBy = by.OfficerName;
+                }
+                if (health.IsBusted)
+                {
+                    bustedAt = t;
+                    break;
+                }
+                lowest = Mathf.Min(lowest, health.Current);
+
+                // At watch heat: how many officers are after it, and how far the nearest of them keeps.
+                int after = 0;
+                float closest = float.MaxValue;
+                foreach (var o in AI.PoliceUnit.All)
+                {
+                    if (o == null || o.State != AI.PoliceState.Pursue || o.Target != robber) continue;
+                    after++;
+                    closest = Mathf.Min(closest, Flat(o.transform.position, robber.transform.position));
+                }
+                mostAfter = Mathf.Max(mostAfter, after);
+                if (after > 0 && t >= 5f)
+                {
+                    nearest = Mathf.Min(nearest, closest);
+                    farthest = Mathf.Max(farthest, closest);
+                }
+
+                if (Time.time >= nextLog)
+                {
+                    nextLog += 1f;
+                    Debug.Log($"[Host] heat {level} +{t:0} s: {Officers(robber.transform.position, robber)} | {RobberState(robber)}");
+                }
+                yield return null;
+            }
+            if (robber == null)
+            {
+                Debug.Log("[Host] the robber left; the police check stops");
+                yield break;
+            }
+
+            string what = bustedAt >= 0f ? $"busted after {bustedAt:0.0} s, cuffed by {cuffedBy}" : $"not busted in {seconds:0} s";
+            string follow = level >= p.taserFromHeat ? ""
+                : $"; at most {mostAfter} officer(s) after it at once; from 5 s on the nearest of them kept "
+                  + (nearest < float.MaxValue ? $"{nearest:0.0} to {farthest:0.0} m away" : "nowhere (none after it)")
+                  + $" (follows at {p.followDistance:0} m, walks until {p.followDistance + p.followSlack:0} m)";
+            Debug.Log($"[Host] heat {level} summary: {what}; {_darts} darts and {_shots} shots fired (the first after {Secs(fired)}); "
+                + $"stunned {stuns} times (first after {Secs(stunnedAt)}), downed after {Secs(downedAt)}, cuffs on from {Secs(cuffedAt)}; lowest health {lowest:0}{follow}");
+            if (bustedAt < 0f)
+            {
+                Heat.HeatSystem.Instance.ServerClear(robber);
+                Debug.Log($"[Host] heat {level}: the robber's heat cleared for the next stage");
+                yield break;
+            }
+
+            int bail = MoneyMath.Bail(level, rules.economy.bailPerHeat);
+            Debug.Log($"[Host] heat {level} bust: Crew Take {MoneyMath.Dollars(take)} -> {MoneyMath.Dollars(match.CrewTake)} "
+                + $"(bail {MoneyMath.Dollars(bail)}: expected {MoneyMath.Dollars(MoneyMath.TakeAfterBail(take, bail))}), wallet {MoneyMath.Dollars(wallet)} -> {MoneyMath.Dollars(robber.Match.Wallet)}, "
+                + $"department budget {MoneyMath.Dollars(budget)} -> {MoneyMath.Dollars(match.DepartmentBudget)} (an AI arrest pays nothing), "
+                + $"the robber's busts {busts} -> {robber.Match.TimesBusted}, player arrests {arrests} -> {Arrests()}; heat now {robber.Heat.Level}");
+            yield return new WaitForSeconds(1f);
+            if (robber == null) yield break;
+            Debug.Log($"[Host] heat {level}, 1 s after the bust: {Officers(robber.transform.position, robber)}");
+            float deadline = Time.time + rules.match.robberRespawnSeconds * 2f + 10f;
+            while (robber != null && robber.Health.IsBusted && Time.time < deadline) yield return null;
+            if (robber != null)
+                Debug.Log($"[Host] the robber is up again {Time.time - start - bustedAt:0.0} s after the bust (busted={robber.Health.IsBusted}), "
+                    + $"{Flat(robber.transform.position, DevBot.PoliceSpot):0} m from its spot, heat {robber.Heat.Level}");
+        }
+
+        /// <summary>The last part of the police check: a practice bag dropped in front of an officer, who recovers it for no pay.</summary>
+        static IEnumerator BagStage(PlayerAvatar robber)
+        {
+            yield return WaitForRobberAtSpot(robber);
+            if (robber == null) yield break;
+            var match = MatchManager.Instance;
+            LootBag bag = null;
+            foreach (var b in LootBag.All)
+                if (b != null && b.IsLoose && b.Source == null) { bag = b; break; }
+            var officer = StageOfficer(robber, out Vector3 spot);
+            if (bag == null || officer == null)
+            {
+                Debug.Log($"[Host] bag: a practice bag lying loose={bag != null}, an officer on its feet with a spot={officer != null}; skipped");
+                yield break;
+            }
+            Vector3 toRobber = robber.transform.position - spot;
+            toRobber.y = 0f;
+            officer.ServerTeleport(spot, Quaternion.LookRotation(toRobber));
+            Vector3 drop = spot + toRobber.normalized * 5f + Vector3.up * 0.4f;
+            bag.ServerRelease(drop, Vector3.zero);
+            var recovery = bag.GetComponent<BagRecovery>();
+            string label = $"the {bag.Category} ${bag.Value:N0} bag";
+            int take = match.CrewTake, budget = match.DepartmentBudget, recovered = Recovered();
+            Debug.Log($"[Host] bag: dropped {label} 5 m in front of {officer.OfficerName}, {Flat(drop, robber.transform.position):0.0} m from the robber; "
+                + $"a practice bag at home={bag.IsPracticeAtHome}");
+
+            float start = Time.time, nextLog = start, heldAt = -1f;
+            string by = "nobody";
+            while (bag != null && bag.IsSpawned && Time.time - start < 30f)
+            {
+                if (recovery != null && recovery.Held)
+                {
+                    if (heldAt < 0f) heldAt = Time.time - start;
+                    var o = recovery.Officer;
+                    if (o != null) by = o.OfficerName;
+                }
+                if (Time.time >= nextLog)
+                {
+                    nextLog += 1f;
+                    string progress = recovery != null && recovery.Held ? $"recovering {recovery.Progress * 100f:0}%" : "nobody recovering it";
+                    Debug.Log($"[Host] bag +{Time.time - start:0} s: officers (m to the bag): {Officers(bag.transform.position, null)} | {label} loose={bag.IsLoose}, {progress}");
+                }
+                yield return null;
+            }
+            bool gone = bag == null || !bag.IsSpawned;
+            Debug.Log("[Host] bag summary: "
+                + (gone ? $"{label} recovered by {by} after {Time.time - start:0.0} s (recovering from {Secs(heldAt)})" : $"{label} still here after 30 s (recovering: {by})")
+                + $"; department budget {MoneyMath.Dollars(budget)} -> {MoneyMath.Dollars(match.DepartmentBudget)}, Crew Take {MoneyMath.Dollars(take)} -> {MoneyMath.Dollars(match.CrewTake)}, "
+                + $"cops' recoveries {recovered} -> {Recovered()} (an AI recovery pays nothing)");
+            yield return new WaitForSeconds(1f);
+            if (robber != null) Debug.Log($"[Host] bag, 1 s later: {Officers(robber.transform.position, robber)}");
+        }
+
+        /// <summary>Until the robber stands at its spot, up and clean (back from a bust, say), or a minute has gone; then a moment to settle.</summary>
+        static IEnumerator WaitForRobberAtSpot(PlayerAvatar robber)
+        {
+            float deadline = Time.time + 60f;
+            while (robber != null && Time.time < deadline
+                   && !(Flat(robber.transform.position, DevBot.PoliceSpot) < 3f && robber.Health.CanAct && robber.Heat.Level == 0))
+                yield return null;
+            if (robber == null) yield break;
+            if (Time.time >= deadline)
+                Debug.Log($"[Host] the robber is not standing clean at its spot after 60 s ({Flat(robber.transform.position, DevBot.PoliceSpot):0} m from it, "
+                    + $"heat {robber.Heat.Level}, busted={robber.Health.IsBusted}): going on anyway");
+            yield return new WaitForSeconds(1.5f); // the server has the robber where it stands
+        }
+
+        /// <summary>
+        /// The lowest-numbered officer on its feet, and a spot on the NavMesh 15 m from <paramref name="robber"/> (east
+        /// first, then round) from which its eyes would see them.
+        /// </summary>
+        static AI.PoliceUnit StageOfficer(PlayerAvatar robber, out Vector3 spot)
+        {
+            spot = default;
+            AI.PoliceUnit officer = null;
+            foreach (var o in AI.PoliceUnit.All)
+                if (o != null && o.CanAct && (officer == null || o.Index < officer.Index)) officer = o;
+            if (officer == null) return null;
+            var rules = MatchManager.Instance.Balance;
+            float eye = rules.onFoot.standHeight * rules.combat.eyeHeightFraction;
+            Vector3 at = robber.transform.position;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 away = Quaternion.Euler(0f, 90f + i * 45f, 0f) * Vector3.forward;
+                if (!UnityEngine.AI.NavMesh.SamplePosition(at + away * 15f, out var hit, 1.5f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                if (!Heat.HeatSystem.LineOfSight(hit.position + Vector3.up * eye, robber, rules.heat.spotRange)) continue;
+                spot = hit.position;
+                return officer;
+            }
+            return null;
+        }
+
+        /// <summary>Each officer's job, weapon and flat distance to <paramref name="from"/> as the server has them; whether it sees <paramref name="robber"/>.</summary>
+        static string Officers(Vector3 from, PlayerAvatar robber)
+        {
+            var rules = MatchManager.Instance.Balance;
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var o in AI.PoliceUnit.All)
+            {
+                if (o == null) continue;
+                string flags = (robber != null && o.CanSee && Heat.HeatSystem.LineOfSight(o.EyePosition, robber, rules.heat.spotRange) ? ", sees it" : "")
+                    + (o.IsKnocked ? ", knocked over" : "") + (o.IsFar ? ", far" : "") + (o.Health < rules.police.health ? $", health {o.Health:0}" : "");
+                parts.Add($"{o.OfficerName} {o.State}/{o.Weapon} {Flat(o.transform.position, from):0.0} m{flags}");
+            }
+            return parts.Count > 0 ? string.Join("; ", parts) : "no officers";
+        }
+
+        static string RobberState(PlayerAvatar robber)
+        {
+            var h = robber.Health;
+            string cuffed = "False";
+            if (h.BeingCuffed)
+            {
+                var by = h.CuffingOfficer;
+                cuffed = $"True ({h.HoldProgress * 100f:0}%, {(by != null ? by.OfficerName : "a player")})";
+            }
+            return $"the robber: health {h.Current:0}, stunned={h.IsStunned} downed={h.IsDowned} cuffed={cuffed} busted={h.IsBusted}, "
+                + $"heat {robber.Heat.Level} spotted={robber.Heat.Spotted}";
+        }
+
+        static int Arrests()
+        {
+            int n = 0;
+            foreach (var player in MatchPlayer.All) n += player.Arrests;
+            return n;
+        }
+
+        static int Recovered()
+        {
+            int n = 0;
+            foreach (var player in MatchPlayer.All) n += player.Recovered;
+            return n;
+        }
+
+        static string Secs(float t) => t < 0f ? "never" : $"{t:0.0} s";
 
         static IEnumerator TargetSide(PlayerAvatar me)
         {

@@ -1,4 +1,5 @@
 using StealAndRun.AI;
+using StealAndRun.Combat;
 using StealAndRun.Match;
 using Unity.Netcode;
 using UnityEditor;
@@ -8,17 +9,27 @@ using UnityEngine.AI;
 namespace StealAndRun.EditorTools
 {
     /// <summary>
-    /// The living city's people (GDD §9.1): the pedestrian prefab, built to look exactly like a player's body, and
-    /// for the Sandbox the sidewalks along the road loop, the graph pedestrians walk and the spawner.
+    /// The living city's people (GDD §9.1, §9.3): the pedestrian and AI police officer prefabs, built to look exactly
+    /// like a player's body, and for the Sandbox the sidewalks along the road loop, the graph pedestrians walk, their
+    /// spawner and the officers' spawner at the Station.
     /// </summary>
     public static class AISetup
     {
         const string PrefabDir = ProjectSetup.Root + "/Prefabs/AI";
         const string PedestrianPath = PrefabDir + "/Pedestrian.prefab";
+        const string PolicePath = PrefabDir + "/PoliceUnit.prefab";
         const string BalancePath = ProjectSetup.Root + "/Data/Balance.asset";
+        // The players' tracer material, made by ProjectSetup.BuildPlayerPrefab. Only ever loaded here: ProjectSetup.Mat
+        // sets the colour of the material it is given, so calling it again could recolour every tracer.
+        const string TracerPath = ProjectSetup.Root + "/Art/Materials/Grey_Tracer.mat";
 
         // The Sandbox road loop is 120 m square and 10 m wide (ProjectSetup): a 3 m sidewalk on each side of it.
         const float InnerRing = 53.5f, OuterRing = 66.5f, SidewalkWidth = 3f, RoadEdgeInner = 55f;
+
+        // The Station pad is centred (47, 0, 12) facing west, with the human cops' points at x 47, z 9/12/15
+        // (ProjectSetup): the AI officers' points stand in a row beside them, on the pad's east half.
+        const float PoliceSpawnX = 49.5f, PoliceSpawnYaw = 270f;
+        static readonly float[] PoliceSpawnZ = { 8f, 11f, 14f, 17f };
 
         [MenuItem("Steal and Run/Setup/Pedestrian Prefab", priority = 47)]
         public static GameObject BuildPedestrianPrefab()
@@ -79,6 +90,94 @@ namespace StealAndRun.EditorTools
             ProjectSetup.RegisterNetworkPrefab(prefab);
             AssetDatabase.SaveAssets();
             return prefab;
+        }
+
+        /// <summary>
+        /// An AI police officer on foot (GDD §9.3): the same body as a player's and a pedestrian's, dressed in plain police
+        /// blue at run time, moved by a NavMeshAgent the server turns on near players, with a greybox taser and pistol in
+        /// the right hand that are shown only while drawn (a drawn weapon panics pedestrians, GDD §9.1).
+        /// </summary>
+        [MenuItem("Steal and Run/Setup/Police Unit Prefab", priority = 48)]
+        public static PoliceUnit BuildPoliceUnitPrefab()
+        {
+            var balance = ProjectSetup.CreateBalance();
+            var f = balance.onFoot;
+            var catalog = AssetDatabase.LoadAssetAtPath<WeaponCatalog>(WeaponSetup.CatalogPath);
+            if (catalog == null) catalog = WeaponSetup.CreateDefs();
+            var tracer = AssetDatabase.LoadAssetAtPath<Material>(TracerPath);
+            if (tracer == null)
+            {
+                ProjectSetup.BuildPlayerPrefab(); // makes the tracer material
+                tracer = AssetDatabase.LoadAssetAtPath<Material>(TracerPath);
+            }
+            ProjectSetup.EnsureFolder(PrefabDir);
+
+            var root = new GameObject("PoliceUnit") { layer = Layers.AI };
+            var agent = root.AddComponent<NavMeshAgent>();
+            agent.radius = f.radius;
+            agent.height = f.standHeight;
+            agent.speed = f.walkSpeed;
+            agent.acceleration = 12f;
+            agent.angularSpeed = 540f;
+            agent.stoppingDistance = 0.2f;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
+            agent.enabled = false; // the server turns it on near players
+
+            var capsule = root.AddComponent<CapsuleCollider>();
+            capsule.radius = f.radius;
+            capsule.height = f.standHeight;
+            capsule.center = new Vector3(0f, f.standHeight * 0.5f, 0f);
+            var rb = root.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.useGravity = false;
+
+            // Exactly the player's greybox body (ProjectSetup.BuildBody); PoliceUnit shows it in police blue at run time.
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root.transform, false);
+            var outfitView = ProjectSetup.BuildBody(visual, balance);
+            // Where a player holds a gun, sized like the weapon; PoliceUnit shows the one drawn, if any.
+            var taser = HandModel("Taser", visual, ProjectSetup.Mat("Grey_PoliceTaser", new Color(0.98f, 0.9f, 0.2f), 0.4f),
+                catalog.Get(catalog.IndexOf("weapon.taser")), f);
+            var pistol = HandModel("Pistol", visual, ProjectSetup.Mat("Grey_PolicePistol", new Color(0.16f, 0.16f, 0.18f), 0.4f),
+                catalog.Get(catalog.IndexOf("weapon.pistol")), f);
+
+            var hitboxObject = new GameObject("Hitbox") { layer = Layers.Hitbox };
+            hitboxObject.transform.SetParent(root.transform, false);
+            var hitbox = hitboxObject.AddComponent<CapsuleCollider>();
+            hitbox.isTrigger = true;
+            hitbox.radius = f.radius;
+            hitbox.height = f.standHeight;
+            hitbox.center = new Vector3(0f, f.standHeight * 0.5f, 0f);
+
+            root.AddComponent<NetworkObject>();
+            var unit = root.AddComponent<PoliceUnit>();
+            ProjectSetup.Set(unit, "balance", balance);
+            ProjectSetup.Set(unit, "agent", agent);
+            ProjectSetup.Set(unit, "body", capsule);
+            ProjectSetup.Set(unit, "hitbox", hitbox);
+            ProjectSetup.Set(unit, "visual", visual);
+            ProjectSetup.Set(unit, "outfitView", outfitView);
+            ProjectSetup.Set(unit, "taserModel", taser);
+            ProjectSetup.Set(unit, "pistolModel", pistol);
+            ProjectSetup.Set(unit, "catalog", catalog);
+            ProjectSetup.Set(unit, "tracerMaterial", tracer);
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PolicePath);
+            Object.DestroyImmediate(root);
+            ProjectSetup.RegisterNetworkPrefab(prefab);
+            AssetDatabase.SaveAssets();
+            return prefab.GetComponent<PoliceUnit>();
+        }
+
+        /// <summary>A greybox weapon in the right hand, where the player's gun sits (ProjectSetup.BuildPlayerPrefab), hidden.</summary>
+        static GameObject HandModel(string name, Transform visual, Material material, WeaponDef def, Balance.OnFoot f)
+        {
+            var model = ProjectSetup.Primitive(PrimitiveType.Cube, name, visual, material, false);
+            model.transform.localPosition = new Vector3(f.radius + 0.05f, f.standHeight * 0.72f, 0.32f);
+            if (def != null) model.transform.localScale = def.modelSize;
+            else Debug.LogError($"[Setup] No weapon def for the police {name}: run Weapon Definitions first.");
+            model.SetActive(false);
+            return model;
         }
 
         /// <summary>Sidewalks either side of the Sandbox road loop, a crossing in the middle of each side, and the walkers.</summary>
@@ -143,6 +242,36 @@ namespace StealAndRun.EditorTools
             ProjectSetup.Set(spawner, "balance", balance);
             ProjectSetup.Set(spawner, "prefab", prefab.GetComponent<Pedestrian>());
             ProjectSetup.Set(spawner, "graph", graph);
+        }
+
+        /// <summary>
+        /// The AI officers' spawner for the Sandbox (GDD §9.3): four Station points beside the human cops' own, on which
+        /// it puts police.footUnits officers once the server is listening.
+        /// </summary>
+        internal static void AddSandboxPolice()
+        {
+            var prefab = BuildPoliceUnitPrefab();
+            var balance = ProjectSetup.CreateBalance();
+
+            var spawnerObject = new GameObject("PoliceSpawner");
+            var spawner = spawnerObject.AddComponent<PoliceSpawner>();
+            var points = new Transform[PoliceSpawnZ.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                var p = new GameObject($"Police_Spawn_{i + 1}").transform;
+                p.SetParent(spawnerObject.transform, false);
+                p.SetPositionAndRotation(new Vector3(PoliceSpawnX, 0.05f, PoliceSpawnZ[i]), Quaternion.Euler(0f, PoliceSpawnYaw, 0f));
+                points[i] = p;
+            }
+
+            ProjectSetup.Set(spawner, "balance", balance);
+            ProjectSetup.Set(spawner, "prefab", prefab);
+            var so = new SerializedObject(spawner);
+            var pointArray = so.FindProperty("points");
+            if (pointArray == null) throw new System.InvalidOperationException("PoliceSpawner has no serialized field 'points'");
+            pointArray.arraySize = points.Length;
+            for (int i = 0; i < points.Length; i++) pointArray.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }

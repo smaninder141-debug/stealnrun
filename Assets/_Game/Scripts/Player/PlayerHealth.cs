@@ -1,4 +1,5 @@
 using System;
+using StealAndRun.AI;
 using StealAndRun.Combat;
 using StealAndRun.Match;
 using Unity.Netcode;
@@ -13,6 +14,8 @@ namespace StealAndRun.Player
     public sealed class PlayerHealth : NetworkBehaviour, IDamageable, IInteractable
     {
         public const ulong NoOne = ulong.MaxValue;
+        /// <summary>Stands in the helper's place while an AI officer cuffs this player (GDD §9.3); not a client id.</summary>
+        public const ulong OfficerHolds = ulong.MaxValue - 1;
 
         /// <summary>What holding Interact next to another player does.</summary>
         public enum HoldKind : byte { None = 0, Revive = 1, Cuff = 2 }
@@ -40,6 +43,9 @@ namespace StealAndRun.Player
         bool _sentBack;
         Vector3 _sentBackTo;
 
+        // Server: the AI officer holding the cuffs while the helper is OfficerHolds, else null (GDD §9.3).
+        PoliceUnit _officer;
+
         double _lastDamageTime = double.NegativeInfinity;
         double _lastCarHitTime = double.NegativeInfinity;
         Vector3 _lastPosition;
@@ -61,6 +67,19 @@ namespace StealAndRun.Player
         /// <summary>0..1 while someone is reviving or cuffing this player.</summary>
         public float HoldProgress => BeingHeld == HoldKind.None ? 0f
             : Mathf.Clamp01(1f - (float)(_holdEndsAt.Value - ServerNow) / HoldSeconds(_holdKind.Value));
+        /// <summary>The player holding Interact on this one (a team-mate reviving, a cop cuffing), or null: nobody, or an AI officer.</summary>
+        public PlayerAvatar Holder
+        {
+            get
+            {
+                ulong helper = _helper.Value;
+                return helper == NoOne || helper == OfficerHolds ? null : PlayerAvatar.Find(helper);
+            }
+        }
+        /// <summary>Server: the AI officer cuffing this player, or null (GDD §9.3).</summary>
+        public PoliceUnit CuffingOfficer => _officer;
+        /// <summary>How long the stun (a taser dart, a tackle, a knock from a car) has left; 0 when not stunned.</summary>
+        public float StunSecondsLeft => IsStunned ? Mathf.Max(0f, (float)(_stunnedUntil.Value - ServerNow)) : 0f;
         public float Speed { get; private set; }
 
         /// <summary>Server: (victim, attacker client id or <see cref="NoOne"/>).</summary>
@@ -104,12 +123,31 @@ namespace StealAndRun.Player
             Team mine = avatar.Match.Team, theirs = helper.Match.Team;
             HoldKind kind = HoldKind.None;
             if (IsDowned && mine == theirs) kind = HoldKind.Revive;
-            else if (theirs == Team.Cops && mine == Team.Robbers && (IsDowned || IsStunned) && MatchManager.CombatAllowedNow)
-                kind = HoldKind.Cuff;
+            else if (theirs == Team.Cops && Cuffable) kind = HoldKind.Cuff;
             if (kind == HoldKind.None) return kind;
 
             float range = kind == HoldKind.Cuff ? balance.match.cuffRange : balance.combat.reviveRange;
             return Vector3.Distance(helper.transform.position, transform.position) <= range + rangeSlack ? kind : HoldKind.None;
+        }
+
+        /// <summary>
+        /// Whether anyone may cuff this player now, a cop or an AI officer (GDD §4.5, §5, §9.3): a robber, not busted,
+        /// on foot, downed or stunned, while combat is allowed. Who cuffs, and from how far, the callers check.
+        /// </summary>
+        bool Cuffable => avatar.Match.Team == Team.Robbers && !IsBusted && avatar.CurrentVehicle == null
+                         && (IsDowned || IsStunned) && MatchManager.CombatAllowedNow;
+
+        /// <summary>
+        /// Server: whether AI <paramref name="officer"/> may cuff this player now (GDD §9.3): the officer up and not
+        /// knocked over, the match being played, this player cuffable as for a cop (<see cref="HoldFor"/>), and the
+        /// officer within cuffing range plus <paramref name="rangeSlack"/>, and this player outside the robbers' base (asked
+        /// every frame of a hold, so a robber who crawls into the base is let go at once, not at the officer's next think).
+        /// </summary>
+        public bool CuffableBy(PoliceUnit officer, float rangeSlack)
+        {
+            if (officer == null || !officer.CanAct || !MatchManager.PlayingNow || !Cuffable) return false;
+            if (officer.InRobberBase(transform.position)) return false;
+            return Vector3.Distance(officer.transform.position, transform.position) <= balance.match.cuffRange + rangeSlack;
         }
 
         void Update()
@@ -145,12 +183,24 @@ namespace StealAndRun.Player
 
             if (_helper.Value != NoOne)
             {
+                // An AI officer's cuffs first: no player has that id, so the player check below would let go at once.
+                if (_helper.Value == OfficerHolds)
+                {
+                    var officer = _officer;
+                    if (officer == null || !CuffableBy(officer, balance.network.interactRangeSlack)) ClearHold();
+                    else if (now >= _holdEndsAt.Value)
+                    {
+                        ClearHold();
+                        ServerOut(NoOne, officer);
+                    }
+                    return;
+                }
                 ulong helperId = _helper.Value;
                 var kind = _holdKind.Value;
-                if (HoldFor(PlayerAvatar.Find(helperId), balance.network.interactRangeSlack) != kind) _helper.Value = NoOne;
+                if (HoldFor(PlayerAvatar.Find(helperId), balance.network.interactRangeSlack) != kind) ClearHold();
                 else if (now >= _holdEndsAt.Value)
                 {
-                    _helper.Value = NoOne;
+                    ClearHold();
                     if (kind == HoldKind.Revive) GetUp(c.reviveHealth);
                     else ServerOut(helperId);
                 }
@@ -171,12 +221,19 @@ namespace StealAndRun.Player
         // The server sees other players a moment late, so it is a little generous with reach.
 
 
-        /// <summary>Cuffed, or left on the ground too long: hand over to the team rules.</summary>
-        void ServerOut(ulong copClientId)
+        /// <summary>Cuffed (by a cop, or by AI <paramref name="officer"/>), or left on the ground too long: hand over to the team rules.</summary>
+        void ServerOut(ulong copClientId, PoliceUnit officer = null)
         {
             var match = MatchManager.Instance;
-            if (match != null) match.ServerPlayerOut(this, copClientId);
+            if (match != null) match.ServerPlayerOut(this, copClientId, officer);
             else ServerRespawn();
+        }
+
+        /// <summary>Server: nobody is holding this player any more (a revive or a cuffing finished or broke off).</summary>
+        void ClearHold()
+        {
+            _helper.Value = NoOne;
+            _officer = null;
         }
 
         /// <summary>Server: plain damage from any source. Returns true if this put the player down.</summary>
@@ -201,7 +258,7 @@ namespace StealAndRun.Player
             // A cop who is not revived is back at the Station sooner than a robber is busted (GDD §5).
             float seconds = avatar.Match.Team == Team.Cops ? balance.match.copDownedSeconds : balance.combat.downedSeconds;
             _downedUntil.Value = ServerNow + seconds;
-            _helper.Value = NoOne;
+            ClearHold();
             WentDown?.Invoke(this, attackerClientId);
         }
 
@@ -209,7 +266,7 @@ namespace StealAndRun.Player
         {
             _downed.Value = false;
             _busted.Value = false;
-            _helper.Value = NoOne;
+            ClearHold();
             _health.Value = health;
             _lastDamageTime = ServerNow;
         }
@@ -221,7 +278,7 @@ namespace StealAndRun.Player
             _sentBack = false;
             avatar.Carry.ServerDrop(Vector3.zero); // GDD §4.5: bags dropped
             _downed.Value = false;
-            _helper.Value = NoOne;
+            ClearHold();
             _stunnedUntil.Value = 0;
             _health.Value = 0f;
             _bustedUntil.Value = ServerNow + seconds;
@@ -351,16 +408,43 @@ namespace StealAndRun.Player
             ulong helper = who.OwnerClientId;
             if (!holding)
             {
-                if (_helper.Value == helper) _helper.Value = NoOne;
+                if (_helper.Value == helper) ClearHold();
                 return;
             }
-            if (_helper.Value != NoOne) return;
+            if (_helper.Value != NoOne) return; // one at a time: a team-mate, a cop or an AI officer
             var kind = HoldFor(who, balance.network.interactRangeSlack);
             if (kind == HoldKind.None) return;
             _holdKind.Value = kind;
             _holdEndsAt.Value = ServerNow + HoldSeconds(kind);
             _helper.Value = helper;
         }
+
+        /// <summary>
+        /// Server: AI <paramref name="officer"/> starts (<paramref name="holding"/>) or stops cuffing this player
+        /// (GDD §9.3). Safe to call every think: holding on while it already holds the cuffs changes nothing (the cuff
+        /// time runs on), and stopping lets go only of this officer's own hold. Starting is refused while anyone else
+        /// holds this player, or when <see cref="CuffableBy"/> says no. Returns whether this officer holds the cuffs now.
+        /// The cuffing then runs in <see cref="ServerTick"/>: it breaks as a player's does, and at the end the robber is
+        /// busted with nobody credited (<see cref="MatchManager.ServerPlayerOut"/>).
+        /// </summary>
+        public bool ServerCuffByOfficer(PoliceUnit officer, bool holding)
+        {
+            if (!IsServer || officer == null) return false;
+            bool mine = _helper.Value == OfficerHolds && _officer == officer;
+            if (!holding)
+            {
+                if (mine) ClearHold();
+                return false;
+            }
+            if (mine) return true;
+            if (_helper.Value != NoOne || !CuffableBy(officer, 0f)) return false;
+            _officer = officer;
+            _holdKind.Value = HoldKind.Cuff;
+            _holdEndsAt.Value = ServerNow + balance.match.cuffSeconds;
+            _helper.Value = OfficerHolds;
+            return true;
+        }
+
         // ------------------------------------------------------------ IDamageable
 
         public bool CanBeHit => IsSpawned && !_downed.Value && !_busted.Value && avatar.CurrentVehicle == null;

@@ -119,6 +119,7 @@ Reference pace: a competent crew should reach about 110 % of the target in 15 mi
 - A dropped bag stays in the world for 90 s, then returns to its source (no payout for anyone).
 - **Cops recover** a bag by holding Interact on it for 2 s: it is removed and the department earns 25 % of its value.
   - Only a bag lying loose (not carried, not in a trunk), within 2 m, on foot, one cop at a time per bag, and only while the match is being played. Walking out of reach stops it.
+  - AI officers recover bags the same way, but the department earns nothing for them (section 9.3).
 
 ### 4.3 Heat (the wanted level)
 Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
@@ -133,7 +134,7 @@ Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
 | Downing an officer | +1 (max 5) |
 
 - **Witnessed** means a cop (player or AI) has line of sight to the robber when it happens, or the victim is the officer, or a civilian who saw it phones it in (section 9.1).
-- **Hit-and-run** is a car hitting a player or a civilian hard enough to hurt them.
+- **Hit-and-run** is a car hitting a player, an AI officer or a civilian hard enough to hurt them.
 - **Shooting at police** is a shot that hits an officer; a miss is just firing a gun. Downing that officer adds its +1 on top, so shooting a cop down from heat 0 gives heat 4.
 - **Carjacking** and **hotwire with alarm** follow section 7: the carjacked driver sees the carjacking, and hotwire with alarm is being at or in a car while its alarm rings. A car alarm is not a robbery alarm and gives no heat of its own. Both, and a weapon out, are phoned in by civilians (section 9.1); a cop who sees a weapon out exposes the robber instead (section 5).
 
@@ -175,7 +176,7 @@ Loot only counts when sold.
 ### 4.5 Getting busted
 - At 0 health a robber is **Downed** for 20 s: can crawl, cannot act.
 - A teammate **revives** in 4 s (back at 40 health).
-- A cop **cuffs** in 2 s, from within 2.2 m, by holding Interact. A tased robber (stunned 4 s) can be cuffed without being shot. The cuffing stops if the robber gets up, or the cop moves away, is downed or stunned.
+- A cop **cuffs** in 2 s, from within 2.2 m, by holding Interact. A tased robber (stunned 4 s) can be cuffed without being shot. The cuffing stops if the robber gets up, or the cop moves away, is downed or stunned. AI officers cuff by the same rule and also tackle (section 9.3).
 - While busted the robber lies where they were caught and cannot move, act or be hurt. They lie in robber colours, never in their outfit, though their heat is 0.
 - Cuffed, or the timer runs out → **Busted**: bags dropped, 30 % of wallet lost, bail off the Crew Take, respawn at the Safehouse after 15 s with heat 0, in other clothes: the outfit the fewest other robbers wear, never the one they were caught in. They get up only once they are at the Safehouse, so the cop who caught them never sees what they come back in.
 
@@ -194,12 +195,12 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
   - On a cop's screen a clean robber wears their outfit, drawn exactly like a pedestrian in the same clothes; once they have heat they wear the robbers' orange, head to foot. Robbers always see each other in orange, and a robber sees themselves as the cops see them. Cops wear police blue. In the Lobby everyone wears their team colour.
   - "Looking at" means the same line of sight as being Spotted (a cop who is up, within 60 m, nothing solid between); which way the cop faces does not matter. The second must be unbroken. Exposed this way, or by a search, the robber is also Spotted.
   - A trunk search needs a cop on foot at the back of the car, the car going slower than **5 km/h**, and the match being played; one cop at a time per car. It takes nothing out; the cop learns how many bags are inside. Bags in an empty car give nobody heat.
-- **Rules of engagement:** damaging a civilian or a clean player costs the department $500 and locks the cop's weapons for 5 s. Cops must be sure before they shoot.
+- **Rules of engagement:** damaging a civilian or a clean player costs the department $500 and locks the cop's weapons for 5 s. Cops must be sure before they shoot. AI officers are never fined: they hold fire unless only the robber they are after can be hit (section 9.3).
   - A clean player is a robber at heat 0. A cop's bullet, taser dart or car counts. The taser does no damage, but it still counts as a shot at someone. Hitting another cop does not count.
   - One fine per lock: all the pellets of one shotgun blast, or a second hit while the weapons are already locked, cost $500 once.
   - Locked weapons are put away and none can be drawn, the taser included. The cop's HUD shows "WEAPONS LOCKED" with the seconds left.
   - Only while the match is being played. The fine may take the budget below $0; the HUD shows a debt as "-$500".
-- **Arrest pay:** `$500 + $300 × heat` to the budget. Recovered bag: 25 % of its value. Paid only for a cuff during play (a robber whose downed timer runs out pays nothing). The budget starts each match at $0.
+- **Arrest pay:** `$500 + $300 × heat` to the budget. Recovered bag: 25 % of its value. Paid only for a cuff during play (a robber whose downed timer runs out pays nothing). The budget starts each match at $0. AI officers' arrests and recoveries pay nothing (section 9.3).
 - **Downed cops** are revived by a teammate (4 s) or respawn at the Station after 10 s. No other penalty; whoever downed them gains heat.
 - **Tools:** taser, pistol, siren (AI traffic pulls over; civilians clear the way), spike strip (2 charges, shreds tires), radio ping (mark a spot for the team), request roadblock (AI blocks one bridge or avenue for 45 s, 90 s cooldown).
 
@@ -337,7 +338,7 @@ Team spawn points. Safehouse: change clothes (clear heat, another outfit), free 
   - Beyond **120 m** from every player, traffic slides along its lanes without physics, still keeping to lights and queues. A wrecked traffic car is cleared once no player is within **60 m**, and another car takes its place at least **60 m** from every player (or as far as the roads allow). A car stuck or off the road for **10 s** is put back on a lane the same way.
   - Nobody can get into a car while an AI is driving it, except by carjacking (section 7).
 - **Witnesses:** a civilian who sees a crime within 25 m stops, takes out a phone, and reports after 4 s. The report raises heat and puts a marker on the cop map. Scaring them off, breaking line of sight, or being gone before the call ends prevents it. This is the core stealth interaction.
-  - **Seeing a crime:** a pedestrian sees a robber within **25 m** with nothing solid between their eyes. Which way either of them faces does not matter, and the robber's own car does not block it. The crimes are: a weapon out (just holding one counts), firing a gun, shooting or downing an officer, running someone over, carjacking, and being at or in a car whose alarm is ringing (section 7). A crime a cop also witnessed is still phoned in (the call shows on the map), but it counts once. Cops commit no crimes: a cop's drawn gun or shot only panics pedestrians, as above, and so does a robber's shot heard but not seen. A pedestrian who is panicking, down, or already on the phone about another robber starts no call.
+  - **Seeing a crime:** a pedestrian sees a robber within **25 m** with nothing solid between their eyes. Which way either of them faces does not matter, and the robber's own car does not block it. The crimes are: a weapon out (just holding one counts), firing a gun, shooting or downing an officer, running someone over, carjacking, and being at or in a car whose alarm is ringing (section 7). A crime a cop also witnessed is still phoned in (the call shows on the map), but it counts once. Cops commit no crimes: a cop's (or an AI officer's) drawn gun or shot only panics pedestrians, as above, and so does a robber's shot heard but not seen. A pedestrian who is panicking, down, or already on the phone about another robber starts no call.
   - **The call:** the witness stops where they are with a phone to their ear, which everyone can see. Crimes the same robber commits while the call is on are added to it. After **4 s** the call goes through: its crimes count as witnessed (section 4.3), and the robber's last known position becomes where the witness last saw them. The cops' map shows a witness call for **30 s**: the area within 25 m of the witness, and the worst crime reported. Then the witness runs from the robber as if panicked. Several witnesses can phone in the same crime, but it counts once.
   - **Stopping it:** the call is dropped if, at any moment before it goes through, the robber is out of the witness's sight or farther than 25 m away. A call about a robber stops once they are busted, and nobody starts one while they lie cuffed: they come back with heat 0 (section 4.5). It is also dropped if the witness is scared off: hurt, a robber's gun pointed at them, or a shot within 40 m by anyone but the robber they are reporting (a cop's drawn gun does not scare them). Pointing a gun means the hold-up rule of section 4.1: a robber with a weapon out, within **8 m**, facing them within **25°**. A scared witness panics and runs. A gun pointed at a pedestrian who is not calling scares them off before they can start.
 - Clerks and residents are special civilians tied to targets (section 4.1).
@@ -372,6 +373,32 @@ AI units patrol on foot and in cruisers and respond to heat. They are the baseli
 
 - Global cap: `12 − 2 × human cops` AI units alive at once.
 - AI cops arrest downed robbers, recover bags, and can be outrun, outsmarted and hidden from — they obey the same Spotted/Hunted rules as players.
+
+**Officers on foot**
+- Until the dispatcher sends units by the table above, **2** officers on foot start at the Station and work the whole city.
+- **Eyes:** an officer sees like a cop (section 4.3: within 60 m, nothing solid between, any direction), and everything an officer sees counts as a cop seeing it: being Spotted, crimes witnessed, evidence, hot cars, the wardrobe and the fences. A downed officer sees nothing.
+- **What they know:** what the cops' map shows (Spotted robbers live, Hunted robbers' search circles) and what they see themselves. They go after robbers with heat only: a clean robber looks like anyone else.
+- **What they do,** decided 5 times a second, the first that applies:
+  1. Finish a cuff or a recovery they have started.
+  2. **Cuff** a downed or stunned robber with heat whom they see, by the player cops' rule (2 s from within 2.2 m; it stops if the robber gets up or into a car, or the officer gets away or goes down). They follow a robber who crawls. They leave a robber someone else is cuffing.
+  3. **Pursue** a Spotted robber (below).
+  4. **Recover** a loose bag they can see within **30 m**, by the player cops' rule (2 s within 2 m, only while the match is being played).
+  5. **Search** a Hunted robber's circle: run to the last known position, then walk from one random spot inside the circle to another until the robber is Spotted or the circle is gone.
+  6. **Patrol** the sidewalks at walking pace, never within 20 m of the robbers' spawn.
+- **Which robber:** first one they see themselves (the one calling for more force, then the one they were already after, then the nearer); then the one they were already after; then Spotted robbers, higher heat first, then nearer; then search circles the same way. At heat 1 one officer goes to look: a heat-1 robber another officer is already after is left to that officer. From heat 2 any number go.
+- **Speed:** they walk at 2.2 m/s and run at 5 m/s, the players' paces, and never sprint. A sprinting robber gets away from them; one carrying a bag does not.
+- **Force, by the robber's heat** (none at all outside the match being played):
+  - **Heat 1 — watch.** They keep the robber in sight from **12 m** behind, walking, and run once the robber is more than **15 m** away. A robber an officer keeps in sight stays Spotted: no cooling, no fence, no wardrobe until they shake it off — sprint and cover, or a car.
+  - **Heat 2 — taser and tackle.** They run at the robber and fire the taser from **6 m** (one dart, ready again 3 s later, as a player's taser). A tackle reaches **1.5 m** and knocks the robber over for **3 s** (cuffable, like the taser); each officer tackles at most once every **5 s**.
+  - **Heat 3 and up — they shoot.** Pistol from **25 m**, closing in to **10 m**, a shot every **0.7 s** (12 rounds, then the 1.4 s reload), aimed at the chest (**60 %** of the robber's height), straying up to **2.5°**. They tackle too. A robber in a car: their shots hit the car. On foot they do not chase a car going faster than they run.
+  - The first dart, shot or tackle comes **0.5 s** after they see the robber, or after the robber's heat reaches a new force.
+  - **Holding fire:** they fire only when the robber is the first thing in the line of fire and nobody else (a pedestrian, another player, another officer) is near that line out to the weapon's reach, nor a car between them and the robber. Crowds are cover. They are never fined: they never aim at anyone but a robber with heat or that robber's car.
+  - Their weapon is out only while they chase a robber at heat 2+ whom they can see (a drawn officer weapon panics pedestrians, section 9.1).
+  - They use no force at all on a robber within **20 m** of the robbers' spawn (section 8.3), and do not cuff one there.
+  - If a robber is reviving a downed robber in front of them, they use the reviver's force on the reviver (if the reviver has heat 2+), then cuff.
+- **AI arrests and recoveries:** an officer's cuff busts the robber like any cuff (bags dropped, wallet loss, bail, other clothes), but pays no arrest pay and counts for no player. A bag an officer recovers is removed and pays nothing. The department budget is the human cops' own.
+- **Harm:** **100** health. Bullets and cars hurt them as they hurt a player (a car can knock one over for the same 1.5 s: it still sees, but does nothing). Hitting one with a shot is shooting at police, downing one is downing an officer, running one over is a hit-and-run, each witnessed by that officer; downing one counts as a down for the robber. A downed officer lies **10 s**, then is back at the Station, whole. A player cop's taser does nothing to them, and nobody revives them. They dodge cars as pedestrians do.
+- In the Lobby and at Prep they are back at the Station.
 
 ## 10. The map — Brightwater
 
