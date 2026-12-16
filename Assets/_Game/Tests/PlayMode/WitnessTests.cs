@@ -254,6 +254,63 @@ namespace StealAndRun.Tests
         }
 
         [UnityTest]
+        public IEnumerator A_call_about_a_robber_who_is_busted_is_dropped_and_they_come_back_with_heat_0()
+        {
+            yield return StartPlay();
+            var avatar = PlayerAvatar.Local;
+            var health = avatar.Health;
+            var heat = HeatSystem.Instance;
+            var rules = Rules;
+            var c = rules.civilians;
+            var witness = Pedestrian.All[0];
+            ClearTheArea(witness);
+            yield return Place(Here, West, witness, Here + new Vector3(15f, -0.1f, 0f));
+            // The bust outlasts the call by 2 s: without the rule, the call would go through while they lie cuffed.
+            float savedRespawn = rules.match.robberRespawnSeconds;
+            rules.match.robberRespawnSeconds = c.callSeconds + 2f;
+            try
+            {
+                Assert.IsFalse(heat.ServerReportCrime(avatar, Crime.FiredGun, avatar.transform.position), "no cop saw the shot");
+                yield return null;
+                Assert.IsTrue(witness.IsCalling, "but the passer-by did, and phones it in");
+                Assert.AreEqual(avatar.OwnerClientId, witness.CallingAbout);
+                float callEnds = witness.CallStarted + c.callSeconds;
+
+                yield return new WaitForSeconds(1f);
+                Assert.IsTrue(witness.IsCalling);
+                MatchManager.Instance.ServerPlayerOut(health, PlayerHealth.NoOne);
+                yield return null;
+                Assert.IsTrue(health.IsBusted);
+                Assert.AreEqual(0, avatar.Heat.Level, "heat 0 once busted");
+
+                yield return WaitUntil(() => !witness.IsCalling, c.senseInterval + 0.2f);
+                Assert.AreEqual(PedestrianMood.Walking, witness.Mood, "the call about a busted robber is dropped");
+                Assert.AreEqual(Witness.NoOne, witness.CallingAbout);
+
+                int highest = 0;
+                float deadline = Time.time + rules.match.robberRespawnSeconds + 5f;
+                while (health.IsBusted && Time.time < deadline)
+                {
+                    highest = Mathf.Max(highest, avatar.Heat.Level);
+                    yield return null;
+                }
+                Assert.IsFalse(health.IsBusted, "back up at the Safehouse");
+                Assert.Greater(Time.time, callEnds + 1f, "the bust lasted past when the call would have gone through");
+                Assert.AreEqual(0, highest, "heat 0 all through the bust");
+                Assert.AreEqual(0, heat.WitnessReports.Count, "no witness call reached the cops");
+
+                yield return new WaitForSeconds(c.senseInterval * 2f);
+                Assert.AreEqual(0, avatar.Heat.Level, "back with heat 0 (GDD §4.5)");
+                foreach (var p in Pedestrian.All)
+                    Assert.AreEqual(Witness.NoOne, p.CallingAbout, $"{p.name} is not phoning them in");
+            }
+            finally
+            {
+                rules.match.robberRespawnSeconds = savedRespawn;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator A_cops_drawn_gun_only_panics_pedestrians()
         {
             yield return StartPlay();

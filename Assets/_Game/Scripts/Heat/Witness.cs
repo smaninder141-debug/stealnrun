@@ -42,11 +42,12 @@ namespace StealAndRun.Heat
 
         /// <summary>
         /// Saw <paramref name="robber"/> commit <paramref name="crime"/>: starts a call, or adds it to the call about the
-        /// same robber. False when already on the phone about someone else (nothing changes).
+        /// same robber. False when already on the phone about someone else, or the robber is busted (GDD §4.5: they come
+        /// back with heat 0, so nobody phones them in meanwhile); nothing changes then.
         /// </summary>
-        public bool See(ulong robber, Crime crime, int id, Vector3 seenAt, float now)
+        public bool See(ulong robber, bool robberBusted, Crime crime, int id, Vector3 seenAt, float now)
         {
-            if (robber == NoOne || (Calling && robber != Robber)) return false;
+            if (robber == NoOne || robberBusted || (Calling && robber != Robber)) return false;
             if (!Calling)
             {
                 Robber = robber;
@@ -61,12 +62,13 @@ namespace StealAndRun.Heat
         }
 
         /// <summary>
-        /// Check the call now. Dropped the moment the robber is out of sight (or out of range); through once it has
-        /// lasted <paramref name="callSeconds"/> with them still in sight. The caller ends the call either way.
+        /// Check the call now. Dropped the moment the robber is out of sight (or out of range) or busted (GDD §4.5: they
+        /// come back with heat 0); through once it has lasted <paramref name="callSeconds"/> with them still in sight
+        /// and not busted. The caller ends the call either way.
         /// </summary>
-        public Outcome Tick(bool robberInSight, Vector3 seenAt, float now, float callSeconds)
+        public Outcome Tick(bool robberInSight, bool robberBusted, Vector3 seenAt, float now, float callSeconds)
         {
-            if (!Calling || !robberInSight) return Outcome.Dropped;
+            if (!Calling || robberBusted || !robberInSight) return Outcome.Dropped;
             LastSeen = seenAt;
             return now - Started >= callSeconds ? Outcome.Through : Outcome.Calling;
         }

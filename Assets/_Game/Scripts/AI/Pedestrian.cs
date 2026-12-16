@@ -429,13 +429,14 @@ namespace StealAndRun.AI
 
         /// <summary>
         /// Saw <paramref name="robber"/> commit <paramref name="crime"/>: start a phone call, or add it to the call about
-        /// them. False when this pedestrian cannot: panicking, down, far, or on the phone about someone else.
+        /// them. False when this pedestrian cannot: panicking, down, far, or on the phone about someone else; or when
+        /// the robber is busted.
         /// </summary>
         bool SeeCrime(PlayerAvatar robber, Crime crime, int id)
         {
             if (IsDown || IsFar || IsPanicked) return false;
             bool fresh = !_witness.Calling;
-            if (!_witness.See(robber.OwnerClientId, crime, id, robber.transform.position, Time.time)) return false;
+            if (!_witness.See(robber.OwnerClientId, robber.Health.IsBusted, crime, id, robber.transform.position, Time.time)) return false;
             if (fresh) Debug.Log($"[Witness] {name}: calling the police about {robber.PlayerName.Value} ({crime})");
             if (Mood == PedestrianMood.Walking) StartCalling();
             return true;
@@ -451,16 +452,20 @@ namespace StealAndRun.AI
             agent.updateRotation = false;
         }
 
-        /// <summary>The call goes through after a while with the robber in sight all along; out of sight, it is dropped.</summary>
+        /// <summary>
+        /// The call goes through after a while with the robber in sight all along; out of sight, it is dropped, and so it
+        /// is once they are busted.
+        /// </summary>
         void CheckCall(float now, Vector3 eye, Balance.Civilians c)
         {
             var robber = PlayerAvatar.Find(_witness.Robber);
             bool inSight = robber != null && robber.Match.Team == Team.Robbers && HeatSystem.LineOfSight(eye, robber, c.witnessRange);
-            var outcome = _witness.Tick(inSight, inSight ? robber.transform.position : _witness.LastSeen, now, c.callSeconds);
+            bool busted = robber != null && robber.Health.IsBusted;
+            var outcome = _witness.Tick(inSight, busted, inSight ? robber.transform.position : _witness.LastSeen, now, c.callSeconds);
             if (outcome == Witness.Outcome.Calling) return;
             if (outcome == Witness.Outcome.Dropped)
             {
-                Debug.Log($"[Witness] {name}: call dropped, the robber is out of sight");
+                Debug.Log($"[Witness] {name}: call dropped, the robber is " + (busted ? "busted" : "out of sight"));
                 _witness.Clear();
                 if (IsCalling) Calm();
                 return;
