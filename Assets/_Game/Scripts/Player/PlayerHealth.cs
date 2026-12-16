@@ -35,6 +35,11 @@ namespace StealAndRun.Player
         readonly NetworkVariable<bool> _busted = new NetworkVariable<bool>(false);
         readonly NetworkVariable<double> _bustedUntil = new NetworkVariable<double>(0);
 
+        // Server: the bust is over and the owner was sent to this spawn point; the robber gets up once the server sees
+        // them there (ServerEndBust).
+        bool _sentBack;
+        Vector3 _sentBackTo;
+
         double _lastDamageTime = double.NegativeInfinity;
         double _lastCarHitTime = double.NegativeInfinity;
         Vector3 _lastPosition;
@@ -134,7 +139,7 @@ namespace StealAndRun.Player
 
             if (_busted.Value)
             {
-                if (now >= _bustedUntil.Value) ServerRespawn();
+                if (now >= _bustedUntil.Value) ServerEndBust(now);
                 return;
             }
 
@@ -213,6 +218,7 @@ namespace StealAndRun.Player
         public void ServerBust(float seconds)
         {
             if (!IsServer) return;
+            _sentBack = false;
             avatar.Carry.ServerDrop(Vector3.zero); // GDD §4.5: bags dropped
             _downed.Value = false;
             _helper.Value = NoOne;
@@ -230,10 +236,38 @@ namespace StealAndRun.Player
             if (attackerClientId != NoOne) Stunned?.Invoke(this, attackerClientId);
         }
 
+        /// <summary>
+        /// Server, the bust over: send the robber to their spawn point still cuffed, and let them up only once the
+        /// server has them there. The owner moves them, so the server passes the move on to every other machine
+        /// before it lets them up: nobody sees them get up, clean, where they were caught (GDD §4.5, §5). If they have
+        /// not arrived after as long again (a spawn point they cannot stand on), they get up wherever they are.
+        /// </summary>
+        void ServerEndBust(double now)
+        {
+            var match = MatchManager.Instance;
+            if (match == null) { ServerRespawn(); return; }
+            if (!_sentBack)
+            {
+                match.SpawnFor(avatar.Match, out _sentBackTo, out Quaternion rotation);
+                _sentBack = true;
+                RespawnOwnerRpc(_sentBackTo, rotation);
+                return;
+            }
+            float slack = balance.network.interactRangeSlack;
+            bool there = (transform.position - _sentBackTo).sqrMagnitude <= slack * slack;
+            if (!there && now < _bustedUntil.Value + balance.match.robberRespawnSeconds) return;
+            if (!there) Debug.LogWarning($"[Health] {avatar.PlayerName.Value} never reached their spawn point: up where they are");
+            _sentBack = false;
+            GetUp(balance.combat.maxHealth);
+            _armor.Value = 0f;
+            _stunnedUntil.Value = 0;
+        }
+
         /// <summary>Server: whole again, at the spawn point the match gives this player.</summary>
         public void ServerRespawn()
         {
             if (!IsServer) return;
+            _sentBack = false;
             GetUp(balance.combat.maxHealth);
             _armor.Value = 0f;
             _stunnedUntil.Value = 0;

@@ -16,8 +16,8 @@ namespace StealAndRun.UI
     public sealed class GameHud : MonoBehaviour
     {
         const int Marks = 5;
-        static readonly Color Gold = new Color(1f, 0.82f, 0.25f);
-        static readonly Color HeatRed = new Color(1f, 0.25f, 0.2f);
+        static readonly Color Gold = ReservedColours.Gold;
+        static readonly Color HeatRed = ReservedColours.HeatRed;
         static readonly Color HuntedOrange = new Color(1f, 0.6f, 0.2f);
         static readonly Color Dim = new Color(1f, 1f, 1f, 0.18f);
         static readonly Color Backing = new Color(0f, 0f, 0f, 0.55f);
@@ -105,6 +105,10 @@ namespace StealAndRun.UI
             // Lower middle: the interaction prompt.
             _promptBox = Panel(canvas, "Prompt", new Vector2(0.5f, 0.38f), Vector2.zero, new Vector2(900f, 40f), Backing);
             _prompt = Text((RectTransform)_promptBox.transform, "Text", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 40f), 22f, TextAlignmentOptions.Center);
+            // Long prompts (the wardrobe names an outfit) shrink to fit the box rather than spill out of it.
+            _prompt.enableAutoSizing = true;
+            _prompt.fontSizeMin = 14f;
+            _prompt.fontSizeMax = 22f;
         }
 
         static GameObject Panel(RectTransform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color colour)

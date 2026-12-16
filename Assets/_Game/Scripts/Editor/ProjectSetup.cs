@@ -37,6 +37,7 @@ namespace StealAndRun.EditorTools
         {
             SetupLayers();
             CreateBalance();
+            OutfitSetup.CreateDefs();
             VehicleSetup.CreateDefs();
             VehicleSetup.BuildPrefabs();
             BuildPlayerPrefab();
@@ -125,14 +126,7 @@ namespace StealAndRun.EditorTools
 
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
-
-            var body = Primitive(PrimitiveType.Capsule, "Body", visual, Mat("Grey_Player", new Color(0.95f, 0.55f, 0.15f)), false);
-            body.transform.localPosition = new Vector3(0f, f.standHeight * 0.5f, 0f);
-            body.transform.localScale = new Vector3(f.radius * 2f, f.standHeight * 0.5f, f.radius * 2f);
-
-            var nose = Primitive(PrimitiveType.Cube, "Facing", visual, Mat("Grey_Dark", new Color(0.12f, 0.12f, 0.14f)), false);
-            nose.transform.localPosition = new Vector3(0f, f.standHeight * 0.85f, f.radius);
-            nose.transform.localScale = new Vector3(0.3f, 0.12f, 0.25f);
+            var outfitView = BuildBody(visual, balance);
 
             var tagObject = new GameObject("NameTag");
             tagObject.transform.SetParent(root.transform, false);
@@ -218,8 +212,9 @@ namespace StealAndRun.EditorTools
             Set(interactor, "input", input);
             Set(avatar, "heat", heat);
             Set(heat, "balance", balance);
-            Set(avatar, "bodyRenderer", body.GetComponent<Renderer>());
+            Set(avatar, "outfitView", outfitView);
             Set(matchPlayer, "avatar", avatar);
+            Set(matchPlayer, "outfits", OutfitSetup.CreateDefs());
             Set(health, "balance", balance);
             Set(health, "avatar", avatar);
             Set(health, "motor", motor);
@@ -245,7 +240,42 @@ namespace StealAndRun.EditorTools
             EnsureFolder(Path.GetDirectoryName(PlayerPrefabPath));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             Object.DestroyImmediate(root);
+            // As RegisterNetworkPrefab does for the others (the player prefab is not in the list): save the prefab's own
+            // network id and flags, not the ones it had as a scene object.
+            EditorUtility.SetDirty(prefab.GetComponent<NetworkObject>());
+            AssetDatabase.SaveAssets();
             return prefab;
+        }
+
+        /// <summary>
+        /// The greybox body every person in the city has, players and pedestrians alike, under their Visual: a capsule for
+        /// the top (upper body and head), a cylinder for the trousers and the dark facing marker. One builder, so a clean
+        /// robber and a pedestrian in the same outfit are the same shape (GDD §9.2). Every part is tinted per body at run
+        /// time by the <see cref="OutfitView"/> it returns, so the shared material is a plain grey.
+        /// </summary>
+        internal static OutfitView BuildBody(Transform visual, Balance balance)
+        {
+            var f = balance.onFoot;
+            var cloth = Mat("Grey_Player", new Color(0.5f, 0.5f, 0.5f));
+
+            var top = Primitive(PrimitiveType.Capsule, "Body", visual, cloth, false);
+            top.transform.localPosition = new Vector3(0f, f.standHeight * 0.5f, 0f);
+            top.transform.localScale = new Vector3(f.radius * 2f, f.standHeight * 0.5f, f.radius * 2f);
+
+            // Trousers: from the ground to just below the waist, a touch wider than the body so they cover it.
+            float legsHeight = f.standHeight * 0.47f, legsWidth = f.radius * 2f + 0.02f;
+            var legs = Primitive(PrimitiveType.Cylinder, "Legs", visual, cloth, false);
+            legs.transform.localPosition = new Vector3(0f, legsHeight * 0.5f, 0f);
+            legs.transform.localScale = new Vector3(legsWidth, legsHeight * 0.5f, legsWidth);
+
+            var nose = Primitive(PrimitiveType.Cube, "Facing", visual, Mat("Grey_Dark", new Color(0.12f, 0.12f, 0.14f)), false);
+            nose.transform.localPosition = new Vector3(0f, f.standHeight * 0.85f, f.radius);
+            nose.transform.localScale = new Vector3(0.3f, 0.12f, 0.25f);
+
+            var view = visual.gameObject.AddComponent<OutfitView>();
+            Set(view, "top", top.GetComponent<Renderer>());
+            Set(view, "legs", legs.GetComponent<Renderer>());
+            return view;
         }
 
         /// <summary>A duffel bag (GDD §4.2): a box with physics, owned by the server.</summary>

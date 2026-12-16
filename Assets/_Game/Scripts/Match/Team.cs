@@ -19,23 +19,32 @@ namespace StealAndRun.Match
         Results = 3,
     }
 
-    /// <summary>Greybox team colours. Replaced by outfits in the art pass.</summary>
+    /// <summary>
+    /// Greybox team colours (GDD §12): robbers' orange and police blue, worn head to foot. A clean robber shows their
+    /// outfit to the cops instead (<see cref="OutfitMath.SeenBy"/>).
+    /// </summary>
     public static class TeamColors
     {
         public static readonly Color Robbers = new Color(0.95f, 0.55f, 0.15f);
         public static readonly Color Cops = new Color(0.25f, 0.5f, 0.95f);
         public static readonly Color Unassigned = new Color(0.7f, 0.7f, 0.7f);
-        /// <summary>What a clean robber looks like to the cops (GDD §5, §12); AI civilians wear it too (M7).</summary>
-        public static readonly Color Civilian = new Color(0.55f, 0.62f, 0.5f);
 
         public static Color Of(Team team) => team == Team.Cops ? Cops : team == Team.Robbers ? Robbers : Unassigned;
-
-        /// <summary>
-        /// A player's body colour as seen by someone on <paramref name="viewer"/>: a robber with no heat looks like a
-        /// civilian to the cops (GDD §5: clean robbers are invisible); everyone else wears their team colour.
-        /// </summary>
-        public static Color SeenBy(Team viewer, Team team, int heat) =>
-            TeamMath.LooksClean(viewer, team, heat) ? Civilian : Of(team);
         public static string Name(Team team) => team == Team.Cops ? "Cops" : team == Team.Robbers ? "Robbers" : "—";
+    }
+
+    /// <summary>
+    /// GDD §12: colours that mean something, which outfits keep clear of (in shade and in sun; EditMode-tested). The
+    /// team colours are <see cref="TeamColors"/>'; bags have their own per category (<c>LootColors</c>).
+    /// </summary>
+    public static class ReservedColours
+    {
+        /// <summary>Loot and money on the HUD.</summary>
+        public static readonly Color Gold = new Color(1f, 0.82f, 0.25f);
+        public static readonly Color HeatRed = new Color(1f, 0.25f, 0.2f);
+        /// <summary>The outline of things you can use.</summary>
+        public static readonly Color Interactable = Color.white;
+        /// <summary>A witness's phone at their ear (GDD §9.1): it must stand out against any top.</summary>
+        public static readonly Color Phone = new Color(0.3f, 0.95f, 1f);
     }
 }

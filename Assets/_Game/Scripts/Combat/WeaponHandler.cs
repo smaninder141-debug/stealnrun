@@ -189,8 +189,9 @@ namespace StealAndRun.Combat
                 int slot = input.SlotPressed;
                 if (slot >= 0) Equip(slot == EquippedIndex ? -1 : slot);
                 else if (input.HolsterPressed) Equip(-1);
-                else if (input.NextWeaponPressed) Cycle(1);
-                else if (input.PreviousWeaponPressed) Cycle(-1);
+                // At the wardrobe, next / previous pick an outfit instead (GDD §4.3, §6.1).
+                else if (!avatar.Interactor.TakesNextPrevious && input.NextWeaponPressed) Cycle(1);
+                else if (!avatar.Interactor.TakesNextPrevious && input.PreviousWeaponPressed) Cycle(-1);
                 def = Equipped;
             }
 

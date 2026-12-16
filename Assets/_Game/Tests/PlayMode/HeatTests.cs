@@ -81,16 +81,19 @@ namespace StealAndRun.Tests
             Assert.AreEqual(3, avatar.Heat.Level);
             Assert.IsFalse(avatar.Heat.Spotted);
             Assert.IsTrue(ReferenceEquals(wardrobe, avatar.Interactor.Current), "a hunted robber at the wardrobe is offered a change");
-            Assert.AreEqual("Hold E — change clothes (clears heat 3)", wardrobe.Prompt(avatar));
+            string into = avatar.Match.Outfits.NameOf(avatar.Match.WardrobePick);
+            Assert.AreNotEqual(avatar.Match.Outfit, avatar.Match.WardrobePick, "never into the outfit worn");
+            Assert.AreEqual($"Hold E — change into the {into} (clears heat 3) · scroll for other clothes", wardrobe.Prompt(avatar));
 
             avatar.Interactor.Hold(wardrobe, true);
             yield return new WaitForSeconds(1.5f);
             Assert.Greater(wardrobe.Progress, 0.3f);
-            StringAssert.StartsWith("Changing clothes…", wardrobe.Prompt(avatar));
+            StringAssert.StartsWith($"Changing into the {into}…", wardrobe.Prompt(avatar));
             Assert.AreEqual(3, avatar.Heat.Level, "not done after 1.5 s");
             yield return new WaitForSeconds(2f);
             avatar.Interactor.Hold(wardrobe, false);
             Assert.AreEqual(0, avatar.Heat.Level, "all heat gone after 3 s");
+            Assert.AreEqual(into, avatar.Match.Outfits.NameOf(avatar.Match.Outfit), "out in the outfit the prompt named");
             Assert.AreEqual(0f, wardrobe.Progress);
             Assert.IsFalse(wardrobe.CanInteract(avatar, 0f, out _));
 
@@ -109,7 +112,8 @@ namespace StealAndRun.Tests
             yield return WaitUntil(() => Vehicle.All.Count >= 4 && LootBag.All.Count >= 4);
             yield return StartPlay();
             var avatar = PlayerAvatar.Local;
-            Assert.AreEqual(TeamColors.Robbers, avatar.BodyColour, "a robber sees themself in robber colours");
+            var worn = avatar.Match.Outfits.Get(avatar.Match.Outfit).Look;
+            Assert.AreEqual(worn, avatar.Look, "a clean robber sees themself as the cops do: in their outfit");
             Vehicle car = null;
             foreach (var v in Vehicle.All) if (v.Def.id == "vehicle.sedan") car = v;
             var search = car.GetComponent<TrunkSearch>();
@@ -124,7 +128,7 @@ namespace StealAndRun.Tests
 
             avatar.Match.ServerSetTeam(Team.Cops);
             yield return new WaitForSeconds(0.3f);
-            Assert.AreEqual(TeamColors.Cops, avatar.BodyColour);
+            Assert.AreEqual(Look.Plain(TeamColors.Cops), avatar.Look, "cops wear blue, head to foot");
             Assert.IsTrue(ReferenceEquals(search, avatar.Interactor.Current), "a cop at the back of a stopped car is offered the search");
             StringAssert.Contains("search the Sedan's trunk", search.Prompt(avatar));
 

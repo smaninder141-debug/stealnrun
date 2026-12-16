@@ -27,19 +27,6 @@ namespace StealAndRun.Tests
         }
 
         [Test]
-        public void A_clean_robber_looks_like_a_civilian_to_cops_only()
-        {
-            Assert.AreEqual(TeamColors.Civilian, TeamColors.SeenBy(Team.Cops, Team.Robbers, 0), "clean robber, seen by a cop");
-            Assert.AreEqual(TeamColors.Robbers, TeamColors.SeenBy(Team.Cops, Team.Robbers, 1), "heat 1: the cover is blown");
-            Assert.AreEqual(TeamColors.Robbers, TeamColors.SeenBy(Team.Robbers, Team.Robbers, 0), "robbers know each other");
-            Assert.AreEqual(TeamColors.Cops, TeamColors.SeenBy(Team.Cops, Team.Cops, 0));
-            Assert.AreEqual(TeamColors.Cops, TeamColors.SeenBy(Team.Robbers, Team.Cops, 0));
-            Assert.AreEqual(TeamColors.Robbers, TeamColors.SeenBy(Team.None, Team.Robbers, 0), "the lobby has no secrets");
-            Assert.AreNotEqual(TeamColors.Robbers, TeamColors.Civilian);
-            Assert.AreNotEqual(TeamColors.Cops, TeamColors.Civilian);
-        }
-
-        [Test]
         public void Only_a_robber_with_no_heat_looks_clean_and_only_to_cops()
         {
             Assert.IsTrue(TeamMath.LooksClean(Team.Cops, Team.Robbers, 0), "hurting one breaks the rules of engagement");

@@ -146,6 +146,7 @@ namespace StealAndRun.Match
                     _matchNumber.Value++;
                     _winner.Value = Team.None;
                     TeamManager.AssignTeams(MatchPlayer.All, m.copsByPlayerCount);
+                    ServerDealOutfits();
                     foreach (var player in MatchPlayer.All) player.ServerResetScore();
                     _crewTake.Value = 0;
                     _budget.Value = 0;
@@ -201,6 +202,23 @@ namespace StealAndRun.Match
             _budget.Value += pay;
             cop.ServerAddRecovered();
             Debug.Log($"[Match] {cop.Avatar.PlayerName.Value} recovered a ${value:N0} bag: +${pay:N0}, budget ${DepartmentBudget:N0}");
+        }
+
+        /// <summary>
+        /// GDD §3.1, §9.2: every robber starts the match in an outfit from the civilians' pool, dealt so that as few
+        /// robbers as possible share one. Nobody could see it in the Lobby (nobody is disguised there).
+        /// </summary>
+        void ServerDealOutfits()
+        {
+            var counts = new int[MatchPlayer.CountOutfits(null).Length];
+            foreach (var player in MatchPlayer.All)
+            {
+                if (player.Team != Team.Robbers) continue;
+                int outfit = OutfitMath.LeastWorn(counts, -1, UnityEngine.Random.value);
+                if (outfit < 0) continue;
+                player.ServerSetOutfit(outfit);
+                counts[outfit]++;
+            }
         }
 
         /// <summary>Cars back where they were parked, every player whole and at their spawn point.</summary>
@@ -268,6 +286,9 @@ namespace StealAndRun.Match
                 if (cop != null) _budget.Value += MoneyMath.ArrestPay(heat, e.arrestPayBase, e.arrestPayPerHeat);
             }
             player.ServerSetWallet(MoneyMath.WalletAfterBust(player.Wallet, e.bustWalletLoss));
+            // GDD §4.5, §9.2: they come back in other clothes, the outfit the fewest other robbers wear. Nobody sees it
+            // before then: a busted robber lies in robber colours and only gets up at the Safehouse (PlayerHealth).
+            player.ServerSetOutfit(OutfitMath.LeastWorn(MatchPlayer.CountOutfits(player, Team.Robbers), player.Outfit, UnityEngine.Random.value));
             victim.ServerBust(balance.match.robberRespawnSeconds);
             Debug.Log($"[Match] {player.Avatar.PlayerName.Value} busted" + (cop != null ? $" by {cop.Avatar.PlayerName.Value}" : " (time ran out)"));
             Busted?.Invoke(player, cop);

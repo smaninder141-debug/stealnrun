@@ -8,10 +8,11 @@ namespace StealAndRun.Heat
     /// <summary>
     /// The Safehouse wardrobe (GDD §4.3, §8.3): a robber with heat holds Interact here for 3 s to change clothes,
     /// and all their heat is gone (<see cref="HeatSystem.ServerChangeClothes"/>). Not while Spotted: being seen stops
-    /// the change. One robber at a time; only while the match is being played. Which outfits there are comes with
-    /// the civilians' outfit pool (M7.5).
+    /// the change. One robber at a time; only while the match is being played. They come out in another outfit from
+    /// the civilians' pool (GDD §9.2), picked beforehand with next / previous (<see cref="IChoice"/>; the pick lives on
+    /// <see cref="MatchPlayer"/>), never the one they went in with.
     /// </summary>
-    public sealed class Wardrobe : NetworkBehaviour, IInteractable
+    public sealed class Wardrobe : NetworkBehaviour, IInteractable, IChoice
     {
         public const ulong NoOne = ulong.MaxValue;
 
@@ -46,10 +47,26 @@ namespace StealAndRun.Heat
             return distance <= balance.heat.wardrobeRange + rangeSlack;
         }
 
-        public string Prompt(PlayerAvatar who) =>
-            _user.Value == who.OwnerClientId
-                ? $"Changing clothes… {Progress * 100f:0}%"
-                : $"Hold E — change clothes (clears heat {HeatSystem.LevelOf(who)})";
+        public string Prompt(PlayerAvatar who)
+        {
+            string outfit = OutfitName(who);
+            return _user.Value == who.OwnerClientId
+                ? $"Changing into the {outfit}… {Progress * 100f:0}%"
+                : $"Hold E — change into the {outfit} (clears heat {HeatSystem.LevelOf(who)}) · scroll for other clothes";
+        }
+
+        /// <summary>Owner: the name of the outfit this wardrobe would put on <paramref name="who"/> now.</summary>
+        public static string OutfitName(PlayerAvatar who)
+        {
+            var pool = who.Match.Outfits;
+            return pool != null ? pool.NameOf(who.Match.WardrobePick) : "—";
+        }
+
+        /// <summary>Owner: next / previous outfit to change into (GDD §4.3).</summary>
+        public void Step(PlayerAvatar who, int step)
+        {
+            if (who != null && who.IsOwner) who.Match.StepWardrobePick(step);
+        }
 
         public void ServerInteract(PlayerAvatar who) { }
 
@@ -81,7 +98,14 @@ namespace StealAndRun.Heat
             _progress.Value = Mathf.Min(1f, _progress.Value + Time.deltaTime / Mathf.Max(0.01f, balance.heat.changeClothesSeconds));
             if (_progress.Value < 1f) return;
             Stop();
-            if (HeatSystem.Instance != null) HeatSystem.Instance.ServerChangeClothes(robber);
+            // Heat cleared (HeatSystem's), then the new clothes: the outfit the robber picked, never the old one.
+            if (HeatSystem.Instance != null && HeatSystem.Instance.ServerChangeClothes(robber))
+            {
+                int was = robber.Match.Outfit, now = robber.Match.ServerWardrobePick;
+                robber.Match.ServerSetOutfit(now);
+                var pool = robber.Match.Outfits;
+                if (pool != null) Debug.Log($"[Outfit] {robber.PlayerName.Value} changed from the {pool.NameOf(was)} into the {pool.NameOf(now)}");
+            }
         }
     }
 }

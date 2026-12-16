@@ -48,6 +48,17 @@ namespace StealAndRun.Player
         void ServerHold(PlayerAvatar who, bool holding);
     }
 
+    /// <summary>
+    /// An interactable that offers a choice before it is used (the Safehouse wardrobe's outfits, GDD §4.3): while it is
+    /// the one offered and not being held, next / previous (scroll, D-pad left / right) steps through the choice instead
+    /// of switching weapons (<see cref="PlayerInteractor.TakesNextPrevious"/>).
+    /// </summary>
+    public interface IChoice
+    {
+        /// <summary>Owner only: move the choice one step (+1 next, -1 previous) for <paramref name="who"/>.</summary>
+        void Step(PlayerAvatar who, int step);
+    }
+
     /// <summary>Every interactable that is spawned on this machine.</summary>
     public static class Interactables
     {
