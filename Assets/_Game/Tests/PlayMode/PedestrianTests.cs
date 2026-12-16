@@ -16,6 +16,9 @@ namespace StealAndRun.Tests
     /// </summary>
     public class PedestrianTests : SandboxTestBase
     {
+        // Panic and witnessing go together (GDD §9.1): a gun pointed at a pedestrian from close by scares them.
+        protected override bool WithWitnesses => true;
+
         static Balance Rules => MatchManager.Instance.Balance;
 
         IEnumerator WaitForPedestrians()
@@ -52,6 +55,34 @@ namespace StealAndRun.Tests
 
         /// <summary>Two pedestrians, picked so a test does not depend on where the rest are walking.</summary>
         static Pedestrian Pick(int index) => Pedestrian.All[index];
+
+        /// <summary>Everyone but <paramref name="keep"/> within 20 m of <paramref name="here"/> to a sidewalk point 60 m away
+        /// or more, so nobody walks into a shot meant for someone else.</summary>
+        static void ClearAround(Vector3 here, Pedestrian keep)
+        {
+            var graph = SidewalkGraph.Instance;
+            int next = 0;
+            foreach (var p in Pedestrian.All)
+            {
+                if (p == keep || p.IsDown || Flat(p.transform.position, here) >= 20f) continue;
+                for (int tries = 0; tries < graph.Count; tries++)
+                {
+                    Vector3 point = graph.Point(next);
+                    next = (next + 5) % graph.Count;
+                    if (Flat(point, here) < 60f) continue;
+                    p.ServerTeleport(point);
+                    break;
+                }
+            }
+        }
+
+        static string HurtBystanders(Pedestrian keep)
+        {
+            string names = "";
+            foreach (var p in Pedestrian.All)
+                if (p != keep && p.Health < Rules.civilians.health) names += $" {p.name} ({p.Health:0}, {Flat(p.transform.position, keep.transform.position):0.0} m from the target)";
+            return names.Length > 0 ? names : " none";
+        }
 
         [UnityTest]
         public IEnumerator Forty_pedestrians_walk_the_sidewalks_dressed_like_clean_robbers()
@@ -171,6 +202,7 @@ namespace StealAndRun.Tests
                 yield return new WaitForSeconds(0.3f);
                 avatar.Motor.Teleport(here, Quaternion.Euler(0f, 90f, 0f));
                 civilian.ServerTeleport(here + new Vector3(5f, -0.1f, 0f));
+                ClearAround(here, civilian);
                 yield return new WaitForSeconds(0.6f);
                 int budget = match.DepartmentBudget;
                 float health = civilian.Health;
@@ -181,7 +213,7 @@ namespace StealAndRun.Tests
                 Assert.IsTrue(weapons.TryFire(aim, true));
                 yield return WaitUntil(() => civilian.Health < health, 1f);
                 Assert.Less(civilian.Health, health, $"the shot hits (round {round}: me {avatar.transform.position}, aim {aim}, "
-                    + $"accepted {weapons.ServerShotsAccepted}, rejected {weapons.ServerShotsRejected}, {civilian.Mood})");
+                    + $"accepted {weapons.ServerShotsAccepted}, rejected {weapons.ServerShotsRejected}, {civilian.Mood}; hurt bystanders:{HurtBystanders(civilian)})");
                 yield return null;
                 if (!cop)
                 {

@@ -54,6 +54,11 @@ namespace StealAndRun.EditorTools
             var nose = ProjectSetup.Primitive(PrimitiveType.Cube, "Facing", visual, ProjectSetup.Mat("Grey_Dark", new Color(0.12f, 0.12f, 0.14f)), false);
             nose.transform.localPosition = new Vector3(0f, f.standHeight * 0.85f, f.radius);
             nose.transform.localScale = new Vector3(0.3f, 0.12f, 0.25f);
+            // On the phone to the police (GDD §9.1): a bright handset at the right ear, shown only then.
+            var phone = ProjectSetup.Primitive(PrimitiveType.Cube, "Phone", visual, ProjectSetup.Mat("Grey_Phone", new Color(0.3f, 0.95f, 1f)), false);
+            phone.transform.localPosition = new Vector3(f.radius + 0.03f, f.standHeight * 0.86f, 0.02f);
+            phone.transform.localScale = new Vector3(0.08f, 0.22f, 0.12f);
+            phone.SetActive(false);
 
             var hitboxObject = new GameObject("Hitbox") { layer = Layers.Hitbox };
             hitboxObject.transform.SetParent(root.transform, false);
@@ -70,6 +75,7 @@ namespace StealAndRun.EditorTools
             ProjectSetup.Set(pedestrian, "body", capsule);
             ProjectSetup.Set(pedestrian, "visual", visual);
             ProjectSetup.Set(pedestrian, "bodyRenderer", body.GetComponent<Renderer>());
+            ProjectSetup.Set(pedestrian, "phone", phone);
 
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PedestrianPath);
             Object.DestroyImmediate(root);

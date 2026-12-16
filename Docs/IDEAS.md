@@ -11,6 +11,7 @@ Things that are **not** in the GDD. Nothing here gets built until it is moved in
 - Second map.
 - Spectator mode for late joiners.
 - Drive-by "getaway contracts": AI crews paying robbers to be their driver.
+- A robber's HUD warning while a civilian is phoning them in (M7.3 shows only the phone at the witness's ear), and a sound for it in phase C.
 
 ## Map ideas (2026-12-15)
 
