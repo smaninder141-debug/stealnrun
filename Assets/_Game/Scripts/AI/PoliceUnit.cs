@@ -28,7 +28,9 @@ namespace StealAndRun.AI
     /// shot, run over and downed, and comes back whole at the Station. Near players a <see cref="NavMeshAgent"/> walks
     /// it; beyond <c>farRange</c> of every player it slides along a NavMesh path (TECH §2: far mode). Everyone else sees
     /// its pose sent 10 times a second and smooths between them, as for a pedestrian. One enum state machine with
-    /// Enter / Tick / Exit (TECH §6.6).
+    /// Enter / Tick / Exit (TECH §6.6). An officer with a cruiser (<see cref="PoliceCruiser"/>) chooses its job the same
+    /// way, but does it by car while seated (<see cref="TickInCar"/>): it gets out near the job and walks back to the car
+    /// once the job is better done by car (GDD §9.3). Seated it is hidden, and nothing hits it.
     /// </summary>
     public sealed class PoliceUnit : NetworkBehaviour, IDamageable, ICarVictim
     {
@@ -78,6 +80,8 @@ namespace StealAndRun.AI
         readonly NetworkVariable<float> _health = new NetworkVariable<float>(); // police.health, written at spawn
         // Server time until which a car has knocked it over.
         readonly NetworkVariable<double> _knockedUntil = new NetworkVariable<double>(0);
+        // In its cruiser: hidden, and in nobody's way.
+        readonly NetworkVariable<bool> _inCar = new NetworkVariable<bool>(false);
 
         // Server: who it is, and the Station point it starts from and comes back to.
         int _startIndex;
@@ -112,6 +116,16 @@ namespace StealAndRun.AI
         // Near: the destination last handed to the agent. A target that creeps (a crawling or walking robber) moves under
         // half a metre per think, so each new request is compared with this, not with the previous request.
         Vector3 _agentFor;
+        // Server: its cruiser (GDD §9.3), the spawner that makes it again and its place at the Station.
+        PoliceSpawner _spawner;
+        int _cruiserSlot = -1;
+        PoliceCruiser _cruiser;
+        // Server, in the car: since when the robber's car it chases has stood still (-1: moving); how close it has come
+        // to where it drives and when it last came closer.
+        Vehicle _stillCar;
+        float _carStillSince = -1f, _carBestGap = float.PositiveInfinity, _carProgressAt;
+        Vector3 _carGoal;
+
         // Server: the bags it gave up on (out of reach, or no way there) and where each lay then: left alone while they lie
         // there, every one of them, so two such bags in sight cannot keep it going from one to the other.
         readonly Dictionary<LootBag, Vector3> _unreachable = new Dictionary<LootBag, Vector3>();
@@ -139,6 +153,10 @@ namespace StealAndRun.AI
         public bool IsDown => State == PoliceState.Down;
         /// <summary>Knocked over by a car (GDD §6.3), on every machine: it stands still, uses no force and cuffs nobody, but still sees.</summary>
         public bool IsKnocked => IsSpawned && ServerNow < _knockedUntil.Value;
+        /// <summary>In its cruiser, on every machine (GDD §9.3): hidden, nothing hits it, it sees from the driver's seat.</summary>
+        public bool InCar => IsSpawned && _inCar.Value;
+        /// <summary>Server: its own cruiser, if it has one (GDD §9.3).</summary>
+        public PoliceCruiser Cruiser => _cruiser;
         /// <summary>Its eyes count as a cop's (GDD §4.3, §9.3): spawned and not down.</summary>
         public bool CanSee => IsSpawned && !IsDown;
         /// <summary>May cuff, recover and use force (GDD §9.3): it sees and is on its feet.</summary>
@@ -156,7 +174,8 @@ namespace StealAndRun.AI
         /// <summary>The body's clothes.</summary>
         public OutfitView OutfitView => outfitView;
         /// <summary>Where it sees and shoots from (GDD §4.3): eye height on a standing body.</summary>
-        public Vector3 EyePosition => transform.position + Vector3.up * (balance.onFoot.standHeight * balance.combat.eyeHeightFraction);
+        public Vector3 EyePosition => InCar && _cruiser != null ? SeatEye(_cruiser.Vehicle)
+            : transform.position + Vector3.up * (balance.onFoot.standHeight * balance.combat.eyeHeightFraction);
         /// <summary>Server: beyond every player's far range, sliding along a NavMesh path.</summary>
         public bool IsFar { get; private set; }
         /// <summary>Server: the robber it is after (pursuing, searching for or cuffing), else null.</summary>
@@ -189,6 +208,7 @@ namespace StealAndRun.AI
         public void ServerTeleport(Vector3 position, Quaternion rotation)
         {
             if (!IsServer || !IsSpawned || IsDown) return;
+            if (InCar) SetInCar(false);
             transform.SetPositionAndRotation(position, rotation);
             if (agent.enabled) agent.Warp(position);
             _dodgeUntil = 0f;
@@ -212,6 +232,7 @@ namespace StealAndRun.AI
         {
             if (!IsServer || !IsSpawned) return;
             bool wasDown = IsDown;
+            if (InCar) SetInCar(false);
             _health.Value = balance.police.health;
             _knockedUntil.Value = 0;
             _taser.Refill();
@@ -231,8 +252,250 @@ namespace StealAndRun.AI
             _nextThink = 0f;
             _wakeAt = float.PositiveInfinity;
             unchecked { _life.Value++; }
+            // With its cruiser, at the wheel on the Station road (a new car if the old one burned or is gone).
+            if (_spawner != null)
+            {
+                _cruiser = _spawner.ServerCruiserFor(this, _cruiserSlot, _cruiser);
+                if (_cruiser != null) Mount();
+            }
             SendPose(Time.time, true);
-            Debug.Log($"[Police] {OfficerName}: " + (wasDown ? "back on its feet at the Station" : "back at the Station"));
+            Debug.Log($"[Police] {OfficerName}: " + (wasDown ? "back on its feet at the Station" : "back at the Station")
+                      + (InCar ? ", in its cruiser" : ""));
+        }
+
+        // ------------------------------------------------------------ server: the cruiser (GDD §9.3)
+
+        /// <summary>Server, once spawned: this officer drives cruiser <paramref name="slot"/> of <paramref name="spawner"/>, starting at the wheel.</summary>
+        internal void ServerGiveCruiser(PoliceSpawner spawner, int slot)
+        {
+            if (!IsServer || !IsSpawned) return;
+            _spawner = spawner;
+            _cruiserSlot = slot;
+            _cruiser = spawner.ServerCruiserFor(this, slot, null);
+            if (_cruiser != null) Mount();
+        }
+
+        /// <summary>Server: its cruiser left the world (cleared at a match reset). Seated, it is on foot where the car was.</summary>
+        internal void ServerCarGone(PoliceCruiser car)
+        {
+            if (!IsServer || car != _cruiser) return;
+            if (InCar && IsSpawned) LeaveCar(false, "its cruiser is gone");
+            _cruiser = null;
+        }
+
+        /// <summary>Server: a shot hurt its cruiser (GDD §9.3): with the officer in it, that is shooting at police.</summary>
+        internal void ServerShotInCar(PoliceCruiser car, ulong attackerClientId)
+        {
+            if (!IsServer || car != _cruiser || !InCar || IsDown || attackerClientId == NoOne) return;
+            Shot?.Invoke(this, attackerClientId);
+        }
+
+        /// <summary>Into the driver's seat: hidden, out of everyone's way, its job done by car from the next think.</summary>
+        void Mount()
+        {
+            if (_cruiser == null || InCar) return;
+            if (agent.enabled)
+            {
+                if (agent.isOnNavMesh) agent.ResetPath();
+                agent.enabled = false;
+            }
+            Hold();
+            Velocity = Vector3.zero;
+            _dodgeUntil = 0f;
+            ShowWeapon(PoliceWeapon.None);
+            SetInCar(true);
+            SitInCar();
+            _carStillSince = -1f;
+            _carBestGap = float.PositiveInfinity;
+            _nextThink = 0f;
+            _wakeAt = float.PositiveInfinity;
+            SendPose(Time.time, true);
+            Debug.Log($"[Police] {OfficerName}: in its cruiser");
+        }
+
+        /// <summary>
+        /// Out of the car beside the driver's door (the other door when there is no ground there), parking it: an officer
+        /// on foot again. <paramref name="park"/>: the car stays put (not when it is gone).
+        /// </summary>
+        void LeaveCar(bool park, string why)
+        {
+            var car = _cruiser;
+            SetInCar(false);
+            if (car != null && car.IsSpawned)
+            {
+                transform.SetPositionAndRotation(Door(car.Vehicle), Quaternion.Euler(0f, car.transform.eulerAngles.y, 0f));
+                if (park) car.ServerOrder(CruiserOrder.Park);
+            }
+            else if (NavMesh.SamplePosition(transform.position, out var hit, 6f, NavMesh.AllAreas)) transform.position = hit.position;
+            SetFar(NearestPlayer() > balance.civilians.farRange); // the agent back on, near players
+            _nextFarCheck = Time.time + 0.5f;
+            _farDirty = true;
+            _agentDirty = true;
+            _nextThink = 0f;
+            SendPose(Time.time, true);
+            Debug.Log($"[Police] {OfficerName}: out of its cruiser ({why})");
+        }
+
+        void SetInCar(bool seated)
+        {
+            if (_inCar.Value != seated) _inCar.Value = seated;
+            ApplyBody();
+        }
+
+        void SitInCar()
+        {
+            var car = _cruiser.Vehicle;
+            transform.SetPositionAndRotation(car.transform.position, Quaternion.Euler(0f, car.transform.eulerAngles.y, 0f));
+        }
+
+        /// <summary>The driver's eyes: left of the middle, high in the cabin.</summary>
+        static Vector3 SeatEye(Vehicle car)
+        {
+            Vector3 size = car.Def.size;
+            return car.Centre - car.transform.right * (size.x * 0.25f) + car.transform.up * (size.y * 0.3f);
+        }
+
+        /// <summary>A spot on walkable ground beside the driver's door, or the passenger's, or the nearest to the car.</summary>
+        static Vector3 Door(Vehicle car)
+        {
+            float side = car.Def.size.x * 0.5f + 0.7f;
+            Vector3 middle = car.transform.position;
+            Vector3 right = car.transform.right;
+            foreach (float s in new[] { -1f, 1f })
+                if (NavMesh.SamplePosition(middle + right * (side * s), out var hit, 1f, NavMesh.AllAreas)) return hit.position;
+            if (NavMesh.SamplePosition(middle, out var near, 6f, NavMesh.AllAreas)) return near.position;
+            return middle - right * side;
+        }
+
+        /// <summary>
+        /// GDD §9.3, every think in the car: its job done by car. Patrol: the lanes. A robber in a car: follow at heat 1,
+        /// ram from heat 2, and get out once that car has stood still within <c>dismountRange</c>. Anything else (a robber
+        /// on foot, a cuff, a bag, a search): drive there and get out within <c>dismountRange</c>, or once the car gets no
+        /// closer near it. A burning car puts it out on foot.
+        /// </summary>
+        void TickInCar(float now)
+        {
+            var car = _cruiser;
+            ShowWeapon(PoliceWeapon.None);
+            if (car == null || !car.IsSpawned) { SetInCar(false); return; }
+            if (car.Wrecked) { LeaveCar(false, "its cruiser is burning"); return; }
+            var p = balance.police;
+            var robber = Target;
+            var force = PoliceForce.Watch;
+            Vehicle theirs = null;
+            if (robber != null && (State == PoliceState.Pursue || State == PoliceState.Cuff))
+            {
+                force = PoliceMath.ForceFor(HeatSystem.LevelOf(robber), p.taserFromHeat, p.gunsFromHeat);
+                UpdateReaction(robber, HeatSystem.LineOfSight(EyePosition, robber, balance.heat.spotRange), force, now);
+                if (NoForceOn(robber) || CuffedByOther(robber)) force = PoliceForce.Watch;
+                if (State == PoliceState.Pursue) theirs = robber.CurrentVehicle;
+            }
+
+            Vector3 goal;
+            bool siren;
+            switch (State)
+            {
+                case PoliceState.Pursue when robber != null:
+                    goal = theirs != null ? theirs.transform.position : robber.transform.position;
+                    siren = force != PoliceForce.Watch;
+                    break;
+                case PoliceState.Cuff when robber != null:
+                    goal = robber.transform.position;
+                    siren = force != PoliceForce.Watch;
+                    break;
+                case PoliceState.Recover when BagTarget != null:
+                    goal = BagTarget.transform.position;
+                    siren = false;
+                    break;
+                case PoliceState.Search when robber != null && robber.Heat != null:
+                    goal = robber.Heat.LastKnown;
+                    siren = false;
+                    break;
+                default:
+                    car.ServerOrder(CruiserOrder.Patrol);
+                    _carBestGap = float.PositiveInfinity;
+                    return;
+            }
+
+            // At heat 1 it only follows: a car that stops is followed still, from the car.
+            bool stoodStill = force != PoliceForce.Watch && StoodStill(car, theirs, now);
+            if (!PoliceMath.GetsOutFor(State, theirs != null, stoodStill))
+            {
+                if (force == PoliceForce.Watch) car.ServerOrder(CruiserOrder.Follow, quarry: theirs, distance: p.carFollowDistance);
+                else car.ServerOrder(CruiserOrder.Ram, quarry: theirs, emergency: true);
+                _carBestGap = float.PositiveInfinity;
+                return;
+            }
+
+            float gap = PoliceMath.Flat(car.transform.position, goal);
+            if ((goal - _carGoal).sqrMagnitude > 100f) _carBestGap = float.PositiveInfinity; // somewhere else now
+            _carGoal = goal;
+            if (gap < _carBestGap - 1f)
+            {
+                _carBestGap = gap;
+                _carProgressAt = now;
+            }
+            // Near it and no closer for a while (in the way of something, or no road there): the rest on foot.
+            bool noCloser = now - _carProgressAt > 4f && gap <= p.remountRange;
+            if (gap <= p.dismountRange || noCloser)
+            {
+                car.ServerOrder(CruiserOrder.Park, emergency: siren);
+                if (car.Stopped) LeaveCar(true, theirs != null ? "the car stopped" : "near enough");
+                return;
+            }
+            car.ServerOrder(CruiserOrder.Head, goal, stopShort: p.dismountRange * 0.5f, emergency: siren);
+        }
+
+        /// <summary>The robber's car it chases has stood still for <c>stoppedCarSeconds</c> within <c>dismountRange</c> of the cruiser.</summary>
+        bool StoodStill(PoliceCruiser car, Vehicle theirs, float now)
+        {
+            if (theirs != _stillCar)
+            {
+                _stillCar = theirs;
+                _carStillSince = -1f;
+            }
+            if (theirs == null) return false;
+            bool near = PoliceMath.Flat(car.transform.position, theirs.transform.position) <= balance.police.dismountRange;
+            if (!near || theirs.Motor.GroundVelocity.magnitude >= 1f) _carStillSince = -1f;
+            else if (_carStillSince < 0f) _carStillSince = now;
+            return _carStillSince >= 0f && now - _carStillSince >= balance.police.stoppedCarSeconds;
+        }
+
+        /// <summary>
+        /// GDD §9.3, every think on foot with a cruiser that can drive: back to it once the job is better done by car
+        /// (<see cref="PoliceMath.BackToCar"/>). It goes to the driver's door, and gets in beside it.
+        /// </summary>
+        void MaybeBackToCar(float now)
+        {
+            var car = _cruiser;
+            if (car == null || !car.IsSpawned || car.Wrecked || IsKnocked || IsDown) return;
+            var p = balance.police;
+            var robber = Target;
+            Vector3 me = transform.position;
+            float distance = 0f;
+            bool drivingOff = false;
+            switch (State)
+            {
+                case PoliceState.Pursue:
+                    if (robber == null) return;
+                    distance = PoliceMath.Flat(me, robber.transform.position);
+                    var theirs = robber.CurrentVehicle;
+                    drivingOff = theirs != null && theirs.Motor.GroundVelocity.magnitude > p.runSpeed;
+                    break;
+                case PoliceState.Search:
+                    if (robber == null || robber.Heat == null) return;
+                    distance = Mathf.Max(0f, PoliceMath.Flat(me, robber.Heat.LastKnown) - robber.Heat.SearchRadius);
+                    break;
+            }
+            if (!PoliceMath.BackToCar(State, distance, drivingOff, p.remountRange)) return;
+            float toCar = car.Vehicle.DistanceFrom(me + Vector3.up * 0.8f);
+            // Beside it; or as near as the way goes, or no way at all (nobody near enough to see it get in).
+            if (toCar <= 2f || (toCar <= 5f && Stuck(now)) || FarFailed)
+            {
+                Mount();
+                return;
+            }
+            Go(Door(car.Vehicle), State == PoliceState.Patrol ? balance.onFoot.walkSpeed : p.runSpeed);
         }
 
         /// <summary>Server, tests and dev tools: the taser is not ready for <paramref name="seconds"/>.</summary>
@@ -250,6 +513,7 @@ namespace StealAndRun.AI
             _state.OnValueChanged += OnStateChanged;
             _weapon.OnValueChanged += OnWeaponChanged;
             _knockedUntil.OnValueChanged += OnKnockedChanged;
+            _inCar.OnValueChanged += OnInCarChanged;
 
             if (IsServer)
             {
@@ -293,6 +557,7 @@ namespace StealAndRun.AI
             _state.OnValueChanged -= OnStateChanged;
             _weapon.OnValueChanged -= OnWeaponChanged;
             _knockedUntil.OnValueChanged -= OnKnockedChanged;
+            _inCar.OnValueChanged -= OnInCarChanged;
             _pose.OnValueChanged -= OnPose;
             _life.OnValueChanged -= OnLife;
             if (!IsServer || NetworkManager == null || NetworkManager.ShutdownInProgress) return;
@@ -323,6 +588,18 @@ namespace StealAndRun.AI
             if (IsDown)
             {
                 Tick(now);
+                SendPose(now, false);
+                return;
+            }
+            if (InCar)
+            {
+                // Seated: it goes where the car goes, and thinks as ever.
+                if (_cruiser != null && _cruiser.IsSpawned) SitInCar();
+                if (now >= _nextThink)
+                {
+                    _nextThink = now + Mathf.Max(0.02f, balance.police.thinkSeconds);
+                    Think(now);
+                }
                 SendPose(now, false);
                 return;
             }
@@ -388,7 +665,13 @@ namespace StealAndRun.AI
                 return;
             }
             Choose();
+            if (InCar)
+            {
+                TickInCar(now);
+                return;
+            }
             Tick(now);
+            MaybeBackToCar(now);
         }
 
         /// <summary>
@@ -1122,7 +1405,7 @@ namespace StealAndRun.AI
             }
             foreach (var officer in s_all)
             {
-                if (officer == null || officer == this || officer.IsDown) continue;
+                if (officer == null || officer == this || officer.IsDown || officer.InCar) continue; // seated: its car is a car
                 if (PoliceMath.InDangerCone(origin, dir, officer.transform.position + middle, r, maxRange, spread)) return true;
             }
             foreach (var car in Vehicle.All)
@@ -1502,7 +1785,7 @@ namespace StealAndRun.AI
         /// </summary>
         public void HitByCar(Vector3 carVelocity, ulong driverClientId)
         {
-            if (!IsServer || !IsSpawned || IsDown || Time.time - _lastCarHit < 1f) return;
+            if (!IsServer || !IsSpawned || IsDown || InCar || Time.time - _lastCarHit < 1f) return;
             var cb = balance.combat;
             var outcome = WeaponMath.CarHitOutcome(carVelocity.magnitude * 3.6f, cb.carHitMinKmh, cb.carHitDownKmh, cb.carHitMaxDamage, out float damage);
             if (outcome == WeaponMath.CarHit.None) return;
@@ -1531,6 +1814,7 @@ namespace StealAndRun.AI
         /// <summary>GDD §9.3: drops what it was doing and lies down; back at the Station, whole, after <c>copDownedSeconds</c>.</summary>
         void GoDown(ulong attackerClientId)
         {
+            if (InCar) LeaveCar(false, "down");
             _health.Value = 0f;
             _knockedUntil.Value = 0;
             SetState(PoliceState.Down);
@@ -1542,7 +1826,7 @@ namespace StealAndRun.AI
         // ------------------------------------------------------------ IDamageable (bullets)
 
         /// <summary>Up and in the world: shots and cars can hurt it.</summary>
-        public bool CanBeHit => IsSpawned && !IsDown;
+        public bool CanBeHit => IsSpawned && !IsDown && !InCar;
 
         public float Speed => IsServer ? Velocity.magnitude : 0f;
 
@@ -1617,21 +1901,25 @@ namespace StealAndRun.AI
 
         void OnKnockedChanged(double previous, double current) => ApplyBody();
 
+        void OnInCarChanged(bool previous, bool current) => ApplyBody();
+
         void OnWeaponChanged(byte previous, byte current) => ApplyWeapon();
 
         /// <summary>
         /// Greybox, every machine: an officer down or knocked over lies on the ground; one who is down is in nobody's way
-        /// and cannot be hit.
+        /// and cannot be hit; one in its cruiser is not drawn, in nobody's way and cannot be hit.
         /// </summary>
         void ApplyBody()
         {
             bool down = IsDown;
             bool flat = down || IsKnocked;
+            bool seated = _inCar.Value;
             _shownFlat = flat;
             visual.localRotation = flat ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.identity;
             visual.localPosition = flat ? new Vector3(0f, balance.onFoot.radius, 0f) : Vector3.zero;
-            body.enabled = !down;
-            hitbox.enabled = !down;
+            if (visual.gameObject.activeSelf == seated) visual.gameObject.SetActive(!seated);
+            body.enabled = !down && !seated;
+            hitbox.enabled = !down && !seated;
         }
 
         /// <summary>Every machine: the weapon drawn, in the hand.</summary>

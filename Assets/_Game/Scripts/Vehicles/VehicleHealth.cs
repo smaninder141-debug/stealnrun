@@ -96,6 +96,14 @@ namespace StealAndRun.Vehicles
                 HitOnFoot(collision);
                 return;
             }
+            // An AI cruiser ramming this car, simulated on the server: the server passes its rams on, crash damage and all
+            // (Vehicle.ServerShove). What touches here is the picture of it, a moment late.
+            var cruiser = collision.collider.GetComponentInParent<StealAndRun.AI.PoliceCruiser>();
+            if (cruiser != null && cruiser.Rams(vehicle) && collision.rigidbody != null && collision.rigidbody.isKinematic) return;
+            // And the cruiser's own side of that ram, on the server: the copy is no wall, and the cruiser works the blow out.
+            var mine = GetComponent<StealAndRun.AI.PoliceCruiser>();
+            if (mine != null && collision.rigidbody != null && collision.rigidbody.isKinematic
+                && mine.Rams(collision.collider.GetComponentInParent<Vehicle>())) return;
             float deltaV = collision.impulse.magnitude / motor.Body.mass;
             if (deltaV <= balance.vehicles.crashMinDeltaV) return;
             if (Time.time - _lastCrashReport < 0.2f) return;
@@ -203,6 +211,8 @@ namespace StealAndRun.Vehicles
             int wheel = WheelAt(hitSpacePoint);
             critical = wheel >= 0 && !IsTireFlat(wheel);
             if (critical) PopTire(wheel);
+            // GDD §9.3: a shot that hits an AI cruiser with its officer in it is shooting at police.
+            if (damage > 0f && !IsDead) GetComponent<StealAndRun.AI.PoliceCruiser>()?.ServerShotAt(attackerClientId);
             bool wasDead = IsDead;
             ApplyDamage(damage);
             return IsDead && !wasDead;
@@ -212,6 +222,14 @@ namespace StealAndRun.Vehicles
         void ReportCrashRpc(float deltaV, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
+            ServerCrash(deltaV);
+        }
+
+        /// <summary>Server: a crash of <paramref name="deltaV"/> (m/s) hurts the body as crashes do (GDD §7): a reported one,
+        /// or a ram from a car the server simulates into one it does not (<see cref="Vehicle.ServerShove"/>).</summary>
+        public void ServerCrash(float deltaV)
+        {
+            if (!IsServer) return;
             var v = balance.vehicles;
             deltaV = Mathf.Min(deltaV, def.TopSpeed * 1.5f);
             ApplyDamage(VehicleMath.CrashDamage(deltaV, v.crashMinDeltaV, v.crashDamagePerMs, v.crashMaxDamage));

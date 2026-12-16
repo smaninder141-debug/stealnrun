@@ -81,7 +81,7 @@ namespace StealAndRun.Vehicles
         public bool CanInteract(PlayerAvatar who, float rangeSlack, out float distance)
         {
             distance = DistanceFrom(who.transform.position + Vector3.up * 0.9f);
-            if (!IsSpawned || !who.Carry.CanHandle || vehicle.Locked) return false;
+            if (!IsSpawned || !who.Carry.CanHandle || vehicle.Locked || vehicle.AiPolice) return false;
             bool usable = who.Carry.IsCarrying ? CanLoad : !IsEmpty;
             return usable && distance <= balance.loot.trunkRange + rangeSlack;
         }

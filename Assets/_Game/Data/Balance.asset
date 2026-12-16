@@ -201,6 +201,14 @@ MonoBehaviour:
     tackleCooldownSeconds: 5
     bagSightRange: 30
     baseNoForceRadius: 20
+    cruiserUnits: 1
+    dismountRange: 15
+    carFollowDistance: 25
+    pitMinKmh: 30
+    pitSpin: 120
+    ramClosingKmh: 15
+    stoppedCarSeconds: 2
+    remountRange: 40
   network:
     port: 7777
     maxPlayers: 8

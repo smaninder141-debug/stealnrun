@@ -221,6 +221,21 @@ namespace StealAndRun.EditorTools
                     var siren = root.AddComponent<Siren>();
                     ProjectSetup.Set(siren, "vehicle", vehicle);
                     ProjectSetup.Set(siren, "lightBar", bar.GetComponent<Renderer>());
+
+                    // An AI officer may have it as its own cruiser (GDD §9.3): the lanes driver for patrol, and the
+                    // officer's own driving for the rest. A player's police car has neither switched on.
+                    var traffic = root.AddComponent<StealAndRun.AI.TrafficCar>();
+                    ProjectSetup.Set(traffic, "balance", balance);
+                    ProjectSetup.Set(traffic, "vehicle", vehicle);
+                    ProjectSetup.Set(traffic, "motor", motor);
+                    ProjectSetup.Set(traffic, "health", health);
+                    var cruiser = root.AddComponent<StealAndRun.AI.PoliceCruiser>();
+                    ProjectSetup.Set(cruiser, "balance", balance);
+                    ProjectSetup.Set(cruiser, "vehicle", vehicle);
+                    ProjectSetup.Set(cruiser, "motor", motor);
+                    ProjectSetup.Set(cruiser, "health", health);
+                    ProjectSetup.Set(cruiser, "traffic", traffic);
+                    ProjectSetup.Set(cruiser, "siren", siren);
                 }
                 else
                 {

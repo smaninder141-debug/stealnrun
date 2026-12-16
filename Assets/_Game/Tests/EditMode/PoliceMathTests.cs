@@ -5,7 +5,8 @@ using UnityEngine;
 
 namespace StealAndRun.Tests
 {
-    /// <summary>AI officers' rules (GDD §9.3): force by heat, which robber to go after, following, searching, holding fire, weapon timing.</summary>
+    /// <summary>AI officers' rules (GDD §9.3): force by heat, which robber to go after, following, searching, holding fire,
+    /// weapon timing, and officers in cruisers (PIT or ram, getting out, back to the car).</summary>
     public class PoliceMathTests
     {
         const int Taser = 2, Guns = 3;
@@ -169,6 +170,99 @@ namespace StealAndRun.Tests
             Assert.IsFalse(PoliceMath.Reacted(10f, 9.7f, 0.5f), "just seen");
             Assert.IsTrue(PoliceMath.Reacted(10f, 9.5f, 0.5f));
             Assert.IsTrue(PoliceMath.Reacted(10f, 2f, 0.5f));
+        }
+
+        // ------------------------------------------------------------ cruisers
+
+        [Test]
+        public void A_cruiser_PITs_from_beside_the_rear_quarter_only()
+        {
+            // A 4.5 m long, 1.9 m wide car; the cruiser's bumper, in that car's frame (x right, z forward, from its middle).
+            const float half = 2.25f, side = 0.95f, mine = 0.975f;
+            Assert.IsTrue(PoliceMath.InPitWindow(2.2f, -1.5f, half, side, mine), "beside the right rear quarter");
+            Assert.IsTrue(PoliceMath.InPitWindow(-2.2f, -1.5f, half, side, mine), "beside the left rear quarter");
+            Assert.IsTrue(PoliceMath.InPitWindow(2.2f, -1.7f, half, side, mine), "level with the rear wheel");
+            Assert.IsFalse(PoliceMath.InPitWindow(2.2f, -2.6f, half, side, mine), "level with the tail: it would turn in behind the car");
+            Assert.IsFalse(PoliceMath.InPitWindow(2.2f, 0.5f, half, side, mine), "past its middle: a shove, not a PIT");
+            Assert.IsFalse(PoliceMath.InPitWindow(2.2f, -3.5f, half, side, mine), "still behind it");
+            Assert.IsFalse(PoliceMath.InPitWindow(1.0f, -1.5f, half, side, mine), "overlapping it");
+            Assert.IsFalse(PoliceMath.InPitWindow(5f, -1.5f, half, side, mine), "a lane away");
+        }
+
+        [Test]
+        public void A_cruiser_PITs_a_fast_car_and_rams_a_slow_one()
+        {
+            Assert.IsTrue(PoliceMath.Pits(30f, 30f), "at 30 km/h");
+            Assert.IsTrue(PoliceMath.Pits(80f, 30f));
+            Assert.IsFalse(PoliceMath.Pits(29.9f, 30f), "slower: head on");
+            Assert.IsFalse(PoliceMath.Pits(0f, 30f), "standing still: head on");
+        }
+
+        [Test]
+        public void A_ram_is_the_blow_between_two_free_cars()
+        {
+            // Equal 1500 kg cars at 4 m/s, no bounce: the hit one takes 3000 N s and ends at 2 m/s, the hitter at 2 m/s too.
+            Assert.AreEqual(3000f, PoliceMath.RamImpulse(1500f, 1500f, 4f, 0f), 1e-2f);
+            Assert.AreEqual(3600f, PoliceMath.RamImpulse(1500f, 1500f, 4f, 0.2f), 1e-2f, "a little bounce");
+            Assert.AreEqual(1.2f * 1500f * 1300f / 2800f * 10f, PoliceMath.RamImpulse(1500f, 1300f, 10f, 0.2f), 1e-1f, "a cruiser into a sedan");
+            Assert.AreEqual(0f, PoliceMath.RamImpulse(1500f, 1300f, -2f, 0.2f), "drawing apart: no blow");
+            Assert.AreEqual(0f, PoliceMath.RamImpulse(1500f, 0f, 5f, 0.2f), "no mass: no blow");
+        }
+
+        [Test]
+        public void A_PIT_is_a_touch_on_the_side_of_the_rear_quarter()
+        {
+            // A sedan 4.4 m long and 1.8 m wide: half 2.2 by 0.9.
+            Assert.IsTrue(PoliceMath.IsPitTouch(-0.9f, -1.5f, 2.2f, 0.9f), "left side, by the rear wheel");
+            Assert.IsTrue(PoliceMath.IsPitTouch(0.85f, -2.2f, 2.2f, 0.9f), "right rear corner");
+            Assert.IsFalse(PoliceMath.IsPitTouch(0.2f, -2.2f, 2.2f, 0.9f), "the back bumper: a shove from behind");
+            Assert.IsFalse(PoliceMath.IsPitTouch(0.9f, 1.2f, 2.2f, 0.9f), "the front half");
+        }
+
+        [Test]
+        public void A_PIT_push_is_the_one_that_gives_the_turn()
+        {
+            // 2500 kg m² turning at 2 rad/s from 2 m out: 2500 N s.
+            Assert.AreEqual(2500f, PoliceMath.PitImpulse(2f, 2500f, 2f), 1e-2f);
+            Assert.AreEqual(5000f, PoliceMath.PitImpulse(2f, 2500f, 1f), 1e-2f, "closer in takes more");
+            Assert.AreEqual(0f, PoliceMath.PitImpulse(2f, 2500f, 0.2f), "at the middle it would only shove the car");
+            Assert.AreEqual(0f, PoliceMath.PitImpulse(0f, 2500f, 2f));
+        }
+
+        [Test]
+        public void A_pressed_car_takes_its_share_of_the_push_by_mass()
+        {
+            Assert.AreEqual(0.5f, PoliceMath.PressShare(1500f, 1500f), 1e-4f, "equal cars share it");
+            Assert.AreEqual(1300f / 2800f, PoliceMath.PressShare(1500f, 1300f), 1e-4f, "a lighter car than the cruiser");
+            Assert.Greater(PoliceMath.PressShare(1500f, 2100f), 0.5f, "a heavier car takes more of it");
+            Assert.AreEqual(0f, PoliceMath.PressShare(0f, 0f), "no mass: no push");
+        }
+
+        [Test]
+        public void An_officer_in_a_cruiser_gets_out_for_jobs_on_foot()
+        {
+            Assert.IsFalse(PoliceMath.GetsOutFor(PoliceState.Patrol, false, false), "patrol is driven");
+            Assert.IsTrue(PoliceMath.GetsOutFor(PoliceState.Pursue, false, false), "a robber on foot");
+            Assert.IsFalse(PoliceMath.GetsOutFor(PoliceState.Pursue, true, false), "a robber in a moving car is chased by car");
+            Assert.IsTrue(PoliceMath.GetsOutFor(PoliceState.Pursue, true, true), "a robber's car that stood still");
+            Assert.IsTrue(PoliceMath.GetsOutFor(PoliceState.Cuff, false, false));
+            Assert.IsTrue(PoliceMath.GetsOutFor(PoliceState.Recover, false, false));
+            Assert.IsTrue(PoliceMath.GetsOutFor(PoliceState.Search, false, false));
+            Assert.IsFalse(PoliceMath.GetsOutFor(PoliceState.Down, false, false));
+        }
+
+        [Test]
+        public void An_officer_on_foot_goes_back_to_its_cruiser_when_the_job_is_better_done_by_car()
+        {
+            const float range = 40f;
+            Assert.IsTrue(PoliceMath.BackToCar(PoliceState.Patrol, 0f, false, range), "nothing to do on foot");
+            Assert.IsFalse(PoliceMath.BackToCar(PoliceState.Pursue, 20f, false, range), "a robber close by on foot");
+            Assert.IsTrue(PoliceMath.BackToCar(PoliceState.Pursue, 41f, false, range), "the robber got away on foot");
+            Assert.IsTrue(PoliceMath.BackToCar(PoliceState.Pursue, 10f, true, range), "the robber drives off");
+            Assert.IsFalse(PoliceMath.BackToCar(PoliceState.Search, 30f, false, range), "the search circle is near");
+            Assert.IsTrue(PoliceMath.BackToCar(PoliceState.Search, 45f, false, range), "the search circle is far");
+            Assert.IsFalse(PoliceMath.BackToCar(PoliceState.Cuff, 100f, true, range), "a cuff is finished on foot");
+            Assert.IsFalse(PoliceMath.BackToCar(PoliceState.Recover, 100f, false, range), "so is a recovery");
         }
     }
 }

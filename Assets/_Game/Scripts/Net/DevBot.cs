@@ -69,6 +69,10 @@ namespace StealAndRun.Net
     ///              heat 1, 2 and 3 with an officer put near me, then drops a bag; every second log each officer's
     ///              poses a second, job, weapon and tracers as this client sees them; log being hit, stunned, cuffed,
     ///              busted and back the moment it happens, and stand at the same spot again after each bust
+    ///   cruiser    as a robber in the sedan against an AI cruiser (dev.host = cruiser): put the sedan on the north lane
+    ///              of the ring road east of the Station and wait; at heat 2 drive north at 38 km/h keeping to the lane
+    ///              until spun or rammed off it, then hands off; log every second the cruiser as this client sees it
+    ///              (siren, gap, poses) and this car (speed, heading, health, rams pushing it), and each hit at once
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -132,6 +136,7 @@ namespace StealAndRun.Net
                 case "outfits": yield return Outfits(); break;
                 case "bust": yield return Bust(); break;
                 case "police": yield return Police(); break;
+                case "cruiser": yield return CruiserChase(); break;
                 case "idle": break;
                 default: yield return Drive(); break;
             }
@@ -976,6 +981,132 @@ namespace StealAndRun.Net
                     each.Add($"{o.OfficerName} {(o.PosesReceived - f.poses) / Mathf.Max(0.001f, Time.time - f.at):0.0} poses/s on average, {o.ShotsSeen - f.shots} tracers");
             Log($"police check over (phase {match.Phase}) after {Time.time - start:0} s: hit {hits} times (lowest health {lowest:0}), stunned {stuns} times, "
                 + $"cuffed {cuffs} times, busted {busts} times; {string.Join("; ", each)}");
+        }
+
+        /// <summary>The cruiser check's lane: link 84 of the Sandbox ring road, north at x 62.5; the sedan starts this far along it.</summary>
+        internal const int CruiserLane = 84;
+        internal const float CruiserStart = 14f;
+        /// <summary>How fast the bot drives in the cruiser check: over PIT speed, slow enough to be caught on a 105 m lane.</summary>
+        internal const float CruiserKmh = 38f;
+
+        /// <summary>
+        /// The bot's "cruiser": the robber in the sedan the host's AI cruiser chases (DevHost "cruiser"). Waits on the north
+        /// lane; at heat 2 drives north at <see cref="CruiserKmh"/> until the car is spun or knocked off its heading, then lets go. Every
+        /// second: the cruiser as this client draws it, and this car; a hit on this car or a ram pushing it, at once.
+        /// </summary>
+        IEnumerator CruiserChase()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+
+            // The dev lot's sedan: traffic has sedans too, with an AI at the wheel.
+            Vehicle car = null;
+            while (car == null)
+            {
+                foreach (var v in Vehicle.All)
+                    if (v != null && v.Def.id == "vehicle.sedan" && !v.HasDriver && (v.GetComponent<TrafficCar>() is var t && (t == null || !t.Driving)))
+                        car = v;
+                yield return null;
+            }
+            yield return Enter(car);
+            if (_me.CurrentVehicle != car || !car.IsOwner) { Log("not at the wheel of the sedan: cruiser check over"); yield break; }
+            var graph = LaneGraph.Instance;
+            Vector3 start = graph.PointOn(CruiserLane, CruiserStart) + Vector3.up * 0.3f;
+            float laneX = start.x, laneEnd = graph.PointOn(CruiserLane, graph.Length(CruiserLane) - 8f).z;
+            yield return MoveCar(car, start, Quaternion.identity);
+            Log($"play: in the sedan on the north lane at {car.transform.position}; heat {_me.Heat.Level}; waiting for heat 2");
+
+            var control = _me.GetComponent<PlayerVehicleControl>();
+            var heat = _me.Heat;
+            PoliceCruiser cruiser = null;
+            bool driving = false, spun = false;
+            float spunAt = -1f, hp = car.Health.Current, firstHp = hp, fastest = 0f, closest = float.MaxValue;
+            int shoves = car.ShovesReceived, cruiserPoses = 0;
+            float sampleAt = Time.time + 1f, deadline = Time.time + 150f, posesFrom = Time.time;
+            var cruiserTraffic = (TrafficCar)null;
+            while (match.Phase == MatchPhase.Play && Time.time < deadline)
+            {
+                yield return null;
+                if (cruiser == null)
+                    foreach (var c in PoliceCruiser.All)
+                        if (c != null && c.IsAI) { cruiser = c; cruiserTraffic = c.GetComponent<TrafficCar>(); cruiserPoses = cruiserTraffic.PosesReceived; posesFrom = Time.time; }
+
+                float yaw = Mathf.DeltaAngle(0f, car.transform.eulerAngles.y);
+                if (!driving && heat.Level >= 2)
+                {
+                    driving = true;
+                    Log($"heat {heat.Level}: driving north at {CruiserKmh:0} km/h" + (cruiser != null ? $", the cruiser {Flat(cruiser.transform.position, car.transform.position):0.0} m away, siren {cruiser.Siren.IsOn}" : ""));
+                }
+                if (driving && !spun)
+                {
+                    if (Mathf.Abs(yaw) > 30f)
+                    {
+                        spun = true;
+                        spunAt = Time.time;
+                        control.DriveOverride = Vector2.zero;
+                        Log($"spun: heading {yaw:0} deg at {car.Motor.SpeedKmh:0} km/h, {car.ShovesReceived} ram pushes so far; hands off");
+                    }
+                    else if (car.transform.position.z > laneEnd)
+                    {
+                        spun = true;
+                        spunAt = Time.time;
+                        control.DriveOverride = new Vector2(0f, -1f);
+                        Log($"the end of the lane, not spun: braking ({car.ShovesReceived} ram pushes so far)");
+                    }
+                    else
+                    {
+                        float want = Mathf.Clamp(-(car.transform.position.x - laneX) * 6f, -12f, 12f);
+                        float steer = Mathf.Clamp((want - yaw) / 10f, -1f, 1f);
+                        control.DriveOverride = new Vector2(steer, car.Motor.SpeedKmh < CruiserKmh ? 1f : 0f);
+                    }
+                    fastest = Mathf.Max(fastest, car.Motor.SpeedKmh);
+                }
+                if (spun && Time.time - spunAt > 2f && control.DriveOverride != Vector2.zero) control.DriveOverride = Vector2.zero;
+                if (cruiser != null) closest = Mathf.Min(closest, Flat(cruiser.transform.position, car.transform.position));
+
+                if (car.ShovesReceived != shoves && shoves == 0) Log($"first ram push here at {car.Motor.SpeedKmh:0} km/h, heading {yaw:0} deg");
+                shoves = car.ShovesReceived;
+                if (car.Health.Current < hp - 0.5f)
+                {
+                    Log($"car hit: health {hp:0} -> {car.Health.Current:0}, the cruiser {(cruiser != null ? Flat(cruiser.transform.position, car.transform.position) : -1f):0.0} m away");
+                    hp = car.Health.Current;
+                }
+
+                if (Time.time >= sampleAt)
+                {
+                    sampleAt = Time.time + 1f;
+                    string cop = cruiser == null ? "no AI cruiser here" :
+                        $"cruiser {Flat(cruiser.transform.position, car.transform.position):0.0} m, siren {cruiser.Siren.IsOn}, "
+                        + $"{(cruiserTraffic.PosesReceived - cruiserPoses) / Mathf.Max(0.001f, Time.time - posesFrom):0.0} poses/s, its officer "
+                        + OfficerOf(cruiser);
+                    Log($"{cop} | me: {car.Motor.SpeedKmh:0} km/h heading {yaw:0} deg, health {car.Health.Current:0}, {car.ShovesReceived} ram pushes ({car.ShoveImpulseReceived:0} N s), {car.PitsReceived} PITs, turning {car.Motor.Body.angularVelocity.y * Mathf.Rad2Deg:0} deg/s, heat {heat.Level}");
+                }
+                if (spun && Time.time - spunAt > 12f) break;
+            }
+            control.DriveOverride = null;
+            Log($"cruiser check over: fastest {fastest:0} km/h, closest the cruiser came {closest:0.0} m, {car.ShovesReceived} ram pushes taken here, "
+                + $"health {firstHp:0} -> {car.Health.Current:0}, spun={spun}");
+        }
+
+        /// <summary>The AI officer nearest the cruiser as this machine has it: in the car (hidden) or out and where.</summary>
+        static string OfficerOf(PoliceCruiser cruiser)
+        {
+            PoliceUnit best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var o in PoliceUnit.All)
+            {
+                if (o == null) continue;
+                float d = Flat(o.transform.position, cruiser.transform.position);
+                if (d < bestDistance) { best = o; bestDistance = d; }
+            }
+            return best == null ? "none" : best.InCar ? $"{best.OfficerName} in the car ({best.State})" : $"{best.OfficerName} on foot {bestDistance:0.0} m from it ({best.State}/{best.Weapon})";
         }
 
         /// <summary>Every officer on this machine, by number.</summary>

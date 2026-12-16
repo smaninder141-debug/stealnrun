@@ -12,6 +12,8 @@ Things that are **not** in the GDD. Nothing here gets built until it is moved in
 - Spectator mode for late joiners.
 - Drive-by "getaway contracts": AI crews paying robbers to be their driver.
 - A robber's HUD warning while a civilian is phoning them in (M7.3 shows only the phone at the witness's ear), and a sound for it in phase C.
+- AI officers shooting from a cruiser at heat 3+ (M8.2 officers get out to use force), and two officers to a cruiser (a driver and a shooter).
+- Player-driven rams that spin a car simulated on another machine: M8.2 makes the server work out an AI cruiser's ram and PIT and send them to the rammed car's owner; between two players' cars each machine still sees the other as a kinematic copy, so a player's PIT on another player does not land the same way.
 
 ## Map ideas (2026-12-15)
 

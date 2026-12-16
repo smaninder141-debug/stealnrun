@@ -122,6 +122,15 @@ namespace StealAndRun.AI
         struct Snapshot { public double time; public Vector3 position; public Quaternion rotation; }
         readonly List<Snapshot> _snaps = new List<Snapshot>(10);
 
+        /// <summary>
+        /// Server: another driver has the wheel (an AI cruiser's chase, GDD §9.3): this component neither senses nor
+        /// steers, but still keeps the car's poses going out and wrecks it at 0 health.
+        /// </summary>
+        public bool Piloted { get; private set; }
+        /// <summary>Server: siren on (an AI cruiser, GDD §9.3): it drives through red lights and gives way to nobody, but
+        /// still stops for whatever is in its lane.</summary>
+        public bool Emergency { get; set; }
+
         public TrafficMode Mode => _mode.Value;
         /// <summary>An AI is at the wheel: the car is not free to get into.</summary>
         public bool Driving => IsSpawned && _mode.Value == TrafficMode.Driving;
@@ -275,6 +284,43 @@ namespace StealAndRun.AI
             _nextSense = 0f;
         }
 
+        /// <summary>
+        /// Server: drive on along <paramref name="link"/> from <paramref name="along"/> metres in, from wherever the car is
+        /// now and at its speed now (an AI cruiser back on the road after a chase), without moving it there.
+        /// </summary>
+        public void ServerJoin(int link, float along)
+        {
+            if (!IsServer || _graph == null) return;
+            _route.Clear();
+            _route.Add(link);
+            _along = along;
+            _linkStart = 0f;
+            _passedStop = float.NegativeInfinity;
+            _insideMovement = _approachMovement = -1;
+            _approachGo = false;
+            _pullingOver = false;
+            _heldStill = false;
+            _sirenUntil = _offset = 0f;
+            _stuckFor = _offRoadFor = _flippedFor = 0f;
+            _stopOdo = _obstacleOdo = float.PositiveInfinity;
+            _bends.Clear();
+            _nextSense = 0f;
+            EnsureRoute(60f);
+        }
+
+        /// <summary>Server: hand the wheel to another driver, or take it back (<see cref="Piloted"/>).</summary>
+        public void ServerSetPiloted(bool piloted)
+        {
+            if (!IsServer || Piloted == piloted) return;
+            Piloted = piloted;
+            if (piloted)
+            {
+                SetFar(false);
+                _insideMovement = _approachMovement = -1;
+            }
+            motor.ClearInput();
+        }
+
         // ------------------------------------------------------------ server: every frame
 
         void Update()
@@ -291,6 +337,7 @@ namespace StealAndRun.AI
             if (_mode.Value == TrafficMode.Driving)
             {
                 if (health != null && health.IsDead) Wreck();
+                else if (Piloted) SetFar(false); // its pilot drives with physics, near or not
                 else
                 {
                     if (now >= _nextFarCheck)
@@ -311,7 +358,7 @@ namespace StealAndRun.AI
 
         void FixedUpdate()
         {
-            if (!IsServer || !IsSpawned || _mode.Value != TrafficMode.Driving || _graph == null) return;
+            if (!IsServer || !IsSpawned || _mode.Value != TrafficMode.Driving || _graph == null || Piloted) return;
             if (IsFar)
             {
                 FarStep(Time.fixedDeltaTime);
@@ -590,7 +637,7 @@ namespace StealAndRun.AI
             }
             foreach (var officer in PoliceUnit.All)
             {
-                if (officer == null) continue;
+                if (officer == null || officer.InCar) continue; // in a car: that car is in Vehicle.All
                 float radius = officer.IsDown ? 1f : 0.4f;
                 Person(officer.transform.position, radius, me, reach2, halfWidth);
                 Vector3 heading = officer.Velocity;
@@ -661,7 +708,7 @@ namespace StealAndRun.AI
                 toLine = Mathf.Max(0f, toLine); // only nosed over it: still waiting at it
 
                 var light = _graph.LightAt(stop);
-                bool go = light == TrafficLight.Green ||
+                bool go = Emergency || light == TrafficLight.Green ||
                           (light == TrafficLight.Amber && TrafficMath.GoesOnAmber(toLine, v, t.comfortBrake));
                 var why = TrafficHold.Light;
                 _approachMovement = movement;
@@ -670,7 +717,7 @@ namespace StealAndRun.AI
                 if (go && close && movement >= 0)
                 {
                     float exit = line + _graph.Movements[movement].length;
-                    if (MustYield(movement)) { go = false; why = TrafficHold.Yield; }
+                    if (!Emergency && MustYield(movement)) { go = false; why = TrafficHold.Yield; }
                     else if (_obstacleOdo < exit + HalfLength * 2f + t.followGap && _obstacleSpeed < 2f)
                     {
                         go = false; // the road beyond is full: do not stop inside the junction
@@ -720,6 +767,7 @@ namespace StealAndRun.AI
         void ScanSirens(float now, float v)
         {
             var t = balance.traffic;
+            if (vehicle.Def.police) { _pullingOver = false; return; } // a police car does not pull over for another
             Vector3 me = transform.position;
             foreach (var siren in Siren.All)
             {

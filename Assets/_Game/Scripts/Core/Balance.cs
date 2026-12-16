@@ -405,6 +405,24 @@ namespace StealAndRun
             public float bagSightRange = 30f;
             [Tooltip("GDD 8.3: officers use no force on a robber this close to a robbers' spawn point, and do not patrol there (m).")]
             public float baseNoForceRadius = 20f;
+
+            [Header("AI police in cruisers - GDD 9.3")]
+            [Tooltip("Cruisers, each with one officer at the wheel, from the road by the Station (until the dispatcher, M8.3).")]
+            [Range(0, 12)] public int cruiserUnits = 1;
+            [Tooltip("An officer in a cruiser stops and gets out this close to a robber on foot, a robber to cuff, a bag to recover or a robber's car standing still (m).")]
+            public float dismountRange = 15f;
+            [Tooltip("At heat 1 a cruiser follows a robber's car this far behind, siren off (m).")]
+            public float carFollowDistance = 25f;
+            [Tooltip("From taser heat, a cruiser alongside a robber's car going faster than this steers into its rear quarter (a PIT); a slower car it rams head on (km/h).")]
+            public float pitMinKmh = 30f;
+            [Tooltip("A PIT: a cruiser's touch on the side of a robber's car's rear quarter sets that car turning this fast, its tail away from the cruiser (deg/s).")]
+            public float pitSpin = 120f;
+            [Tooltip("A cruiser rams a slower robber's car head on at this much more than that car's speed (km/h).")]
+            public float ramClosingKmh = 15f;
+            [Tooltip("A robber's car standing still this long within dismountRange: the officer gets out (s).")]
+            public float stoppedCarSeconds = 2f;
+            [Tooltip("On foot, an officer with a cruiser walks back to it once the robber it is after, or its search, is farther than this, the robber is in a car, or it has nothing to do (m).")]
+            public float remountRange = 40f;
         }
 
         [Serializable]

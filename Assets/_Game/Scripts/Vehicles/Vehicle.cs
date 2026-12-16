@@ -28,6 +28,7 @@ namespace StealAndRun.Vehicles
         Collider _body;
         TrafficCar _traffic;
         CarTheft _theft;
+        PoliceCruiser _police;
 
         // Hot (GDD §4.3): written by HeatSystem only.
         readonly NetworkVariable<bool> _hot = new NetworkVariable<bool>(false);
@@ -57,6 +58,14 @@ namespace StealAndRun.Vehicles
         public float DistanceFrom(Vector3 point) => Vector3.Distance(Body.ClosestPoint(point), point);
         /// <summary>A parked car nobody has hotwired yet (GDD §7): nobody gets in or opens its trunk.</summary>
         public bool Locked => _theft != null && _theft.Locked;
+        /// <summary>An AI officer's own cruiser (GDD §9.3), on every machine: nobody else gets in or uses its trunk.</summary>
+        public bool AiPolice => _police != null && _police.IsAI;
+        /// <summary>The owner's machine: how many rams from a car it does not simulate have pushed this one (tests and bots).</summary>
+        public int ShovesReceived { get; private set; }
+        /// <summary>How hard those pushes were in all (N s), for the dev checks.</summary>
+        public float ShoveImpulseReceived { get; private set; }
+        /// <summary>PITs this car took where it is simulated (GDD §9.3).</summary>
+        public int PitsReceived { get; private set; }
         /// <summary>A robber was Spotted in this car (GDD §4.3). Stays hot until a respray or the next match.</summary>
         public bool Hot => IsSpawned && _hot.Value;
         /// <summary>A hot car a cop can see right now.</summary>
@@ -86,6 +95,7 @@ namespace StealAndRun.Vehicles
             Interactables.Register(this);
             _traffic = GetComponent<TrafficCar>();
             _theft = GetComponent<CarTheft>();
+            _police = GetComponent<PoliceCruiser>();
             if (IsServer)
             {
                 for (int i = 0; i < def.seats; i++) _seats.Add(EmptySeat);
@@ -171,6 +181,7 @@ namespace StealAndRun.Vehicles
             if (!IsSpawned || who.CurrentVehicle != null || !who.Health.CanAct) return false;
             if (health != null && health.IsDead) return false;
             if (_traffic != null && _traffic.Driving) return false; // an AI is at the wheel: carjack it
+            if (AiPolice) return false;                             // an AI officer's own car (GDD §9.3)
             if (Locked) return false;                               // parked: hotwire it
             if (who.Carry.IsCarrying && (Trunk == null || !Trunk.CanLoad)) return false;
             if (FirstFreeSeat() < 0) return false;
@@ -254,6 +265,69 @@ namespace StealAndRun.Vehicles
                 else if (avatar.CurrentVehicle == this) avatar.SetSeated(null, -1);
             }
             SeatsChanged?.Invoke();
+        }
+
+        // ------------------------------------------------------------ rams (GDD §7, §9.3)
+
+        /// <summary>
+        /// Server: a push from a car that hit this one where this one is not simulated (an AI cruiser's ram: on the server
+        /// a player's car is a copy that follows its driver's machine, so the hit moves nothing there). Whoever simulates
+        /// the car takes it: the server itself, or the driver's machine.
+        /// </summary>
+        public void ServerShove(Vector3 impulse, Vector3 point)
+        {
+            if (!IsServer || !IsSpawned) return;
+            // Never more than turning the car's speed round at its top speed: a bad contact must not launch it.
+            impulse = Vector3.ClampMagnitude(impulse, def.mass * def.TopSpeed);
+            if (IsOwner) Shove(impulse, point);
+            else ShoveRpc(impulse, transform.InverseTransformPoint(point));
+        }
+
+        [Rpc(SendTo.Owner)]
+        void ShoveRpc(Vector3 impulse, Vector3 localPoint) => Shove(impulse, transform.TransformPoint(localPoint));
+
+        /// <summary>
+        /// Server: a cruiser PITs this car (GDD §9.3): wherever the car is simulated, a push at <paramref name="point"/>
+        /// toward <paramref name="away"/> that sets it turning at <paramref name="spinDegrees"/> deg/s. The server decides
+        /// it; the driver's machine sizes the push from the car as it is there, so the turn is the same on every machine.
+        /// </summary>
+        public void ServerPit(Vector3 point, Vector3 away, float spinDegrees)
+        {
+            if (!IsServer || !IsSpawned) return;
+            if (IsOwner) Pit(point, away, spinDegrees);
+            else PitRpc(transform.InverseTransformPoint(point), transform.InverseTransformDirection(away), spinDegrees);
+        }
+
+        [Rpc(SendTo.Owner)]
+        void PitRpc(Vector3 localPoint, Vector3 localAway, float spinDegrees) =>
+            Pit(transform.TransformPoint(localPoint), transform.TransformDirection(localAway), spinDegrees);
+
+        void Pit(Vector3 point, Vector3 away, float spinDegrees)
+        {
+            var body = motor.Body;
+            if (!motor.Simulate || body.isKinematic) return;
+            away.y = 0f;
+            if (away.sqrMagnitude < 1e-4f) return;
+            away.Normalize();
+            Vector3 arm = point - body.worldCenterOfMass;
+            arm.y = 0f;
+            float lever = Mathf.Abs(Vector3.Cross(arm, away).y);
+            // The car's inertia about the vertical, from its inertia tensor's principal axes.
+            Vector3 up = Quaternion.Inverse(body.rotation * body.inertiaTensorRotation) * Vector3.up;
+            Vector3 tensor = body.inertiaTensor;
+            float yawInertia = tensor.x * up.x * up.x + tensor.y * up.y * up.y + tensor.z * up.z * up.z;
+            float impulse = Mathf.Min(PoliceMath.PitImpulse(spinDegrees * Mathf.Deg2Rad, yawInertia, lever), def.mass * def.TopSpeed);
+            if (impulse <= 0f) return;
+            body.AddForceAtPosition(away * impulse, point, ForceMode.Impulse);
+            PitsReceived++;
+        }
+
+        void Shove(Vector3 impulse, Vector3 point)
+        {
+            if (!motor.Simulate || motor.Body.isKinematic) return;
+            motor.Body.AddForceAtPosition(impulse, point, ForceMode.Impulse);
+            ShovesReceived++;
+            ShoveImpulseReceived += impulse.magnitude;
         }
 
         // ------------------------------------------------------------ local driver

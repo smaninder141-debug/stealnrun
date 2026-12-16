@@ -177,6 +177,33 @@ namespace StealAndRun.AI
             return link >= 0;
         }
 
+        /// <summary>
+        /// The nearest point on an ordinary road link going within <paramref name="maxAngle"/> degrees of
+        /// <paramref name="heading"/> (a car rejoining the road keeps to the lane going its way).
+        /// </summary>
+        public bool NearestOnRoad(Vector3 position, Vector3 heading, float maxAngle, out int link, out float along, out float distance)
+        {
+            Build();
+            link = -1;
+            along = 0f;
+            distance = float.PositiveInfinity;
+            heading.y = 0f;
+            if (heading.sqrMagnitude < 1e-6f) return NearestOnRoad(position, out link, out along, out distance);
+            float minDot = Mathf.Cos(maxAngle * Mathf.Deg2Rad);
+            heading.Normalize();
+            for (int i = 0; i < links.Length; i++)
+            {
+                if (!IsRoad(i) || Vector3.Dot(Direction(i), heading) < minDot) continue;
+                Vector3 a = nodes[links[i].x], b = nodes[links[i].y];
+                float t = TrafficMath.ProjectOnSegment(position, a, b, out float d);
+                if (d >= distance) continue;
+                distance = d;
+                link = i;
+                along = t * _length[i];
+            }
+            return link >= 0;
+        }
+
         public Vector3 PointOn(int link, float along)
         {
             Build();
