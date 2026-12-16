@@ -14,6 +14,12 @@ namespace StealAndRun.Net
     {
         [SerializeField] GameObject networkPrefab;
 
+        /// <summary>
+        /// Set by PlayMode tests for the whole test: the test decides what the session has (police, traffic, witnesses),
+        /// so this editor's dev keys (<c>dev.host</c>, <c>dev.bot</c>), perhaps left from a manual check, change nothing.
+        /// </summary>
+        public static bool UnderTest;
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         IEnumerator Start()
         {
@@ -33,9 +39,15 @@ namespace StealAndRun.Net
                 connection.StartClient("127.0.0.1");
                 yield break;
             }
+            // Only ever switches them off, and never under a PlayMode test, which sets the flag itself.
+            if (!UnderTest && !DevPoliceAllowed())
+            {
+                StealAndRun.AI.PoliceSpawner.Enabled = false;
+                Debug.Log("[Police] None this session: a dev check other than \"police\" is set (dev.host, dev.bot or -bot)");
+            }
             if (connection.StartHost())
             {
-                if (DevHost.Mode != null) gameObject.AddComponent<DevHost>();
+                if (DevHost.Mode != null && !UnderTest) gameObject.AddComponent<DevHost>();
                 yield break;
             }
 
@@ -43,6 +55,29 @@ namespace StealAndRun.Net
             while (connection.IsBusy) yield return null;
             connection.StartClient("127.0.0.1");
         }
+
+        /// <summary>
+        /// Whether this dev session may have AI police (GDD §9.3). Every bot check but "police" was written for a world in
+        /// which only the host's cop has eyes, so a host mode (<see cref="DevHost.Mode"/>), a Play Mode bot mode (the
+        /// PlayerPrefs key "dev.bot", which virtual players share with this editor) or this process's own "-bot" mode set
+        /// to anything else keeps them away. A standalone dev client's "-bot" is in that client's command line, not the
+        /// hosting editor's: set "dev.bot" to the same mode in the hosting editor (TECH §8).
+        /// </summary>
+        static bool DevPoliceAllowed()
+        {
+            if (!AllowsPolice(DevHost.Mode)) return false;
+#if UNITY_EDITOR
+            if (!AllowsPolice(PlayerPrefs.GetString("dev.bot", ""))) return false;
+#endif
+            string[] args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-bot");
+            if (i < 0) return true;
+            // As DevBot reads it: the word after "-bot", or its default mode.
+            return AllowsPolice(i + 1 < args.Length && !args[i + 1].StartsWith("-") ? args[i + 1] : "drive");
+        }
+
+        /// <summary>No dev mode set, or the police check's own.</summary>
+        static bool AllowsPolice(string mode) => string.IsNullOrEmpty(mode) || mode == "police";
 #endif
     }
 }

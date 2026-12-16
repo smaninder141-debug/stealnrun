@@ -188,6 +188,8 @@ namespace StealAndRun.AI
                 if (Flat(v.transform.position - p) < 10f) return false;
             foreach (var a in PlayerAvatar.All)
                 if (Flat(a.transform.position - p) < 5f) return false;
+            foreach (var officer in PoliceUnit.All)
+                if (officer != null && Flat(officer.transform.position - p) < 5f) return false;
             return true;
         }
 

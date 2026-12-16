@@ -26,7 +26,7 @@ namespace StealAndRun.Heat
     /// <summary>
     /// The only thing that changes heat (TECH §4). Server: crimes are reported here, and count when a cop
     /// witnesses them, a civilian phones them in (<see cref="ServerWitnessCall"/>), or an alarm reports them; every robber with heat is
-    /// checked against every cop for a clear line of sight (Spotted) and, when nobody sees them (Hunted), cools
+    /// checked against every cop (player cops and AI officers, GDD §9.3) for a clear line of sight (Spotted) and, when nobody sees them (Hunted), cools
     /// down one level every 12 s × level. A bust or a new match clears it. A car a robber is Spotted in turns hot,
     /// and getting into a hot car in a cop's sight spots you again. A clean robber is exposed by a cop who sees
     /// their weapon or bag for a second, or finds bags in the trunk of the car they sit in. Lives on the match object.
@@ -78,6 +78,9 @@ namespace StealAndRun.Heat
             PlayerHealth.WentDown += OnWentDown;
             PlayerHealth.RunOver += OnRunOver;
             Pedestrian.RunOver += OnCivilianRunOver;
+            PoliceUnit.Shot += OnOfficerShot;
+            PoliceUnit.WentDown += OnOfficerDown;
+            PoliceUnit.RunOver += OnOfficerRunOver;
             Vehicle.Entered += OnEntered;
         }
 
@@ -92,6 +95,9 @@ namespace StealAndRun.Heat
             PlayerHealth.WentDown -= OnWentDown;
             PlayerHealth.RunOver -= OnRunOver;
             Pedestrian.RunOver -= OnCivilianRunOver;
+            PoliceUnit.Shot -= OnOfficerShot;
+            PoliceUnit.WentDown -= OnOfficerDown;
+            PoliceUnit.RunOver -= OnOfficerRunOver;
             Vehicle.Entered -= OnEntered;
         }
 
@@ -105,7 +111,18 @@ namespace StealAndRun.Heat
         public bool ServerReportCrime(PlayerAvatar robber, Crime crime, Vector3 position, int tier = 1, PlayerAvatar witness = null)
         {
             int id = 0;
-            return Report(robber, crime, position, tier, witness, ref id);
+            return Report(robber, crime, position, tier, witness, false, ref id);
+        }
+
+        /// <summary>
+        /// Server: <paramref name="robber"/> committed <paramref name="crime"/> at <paramref name="position"/> against an
+        /// AI officer (shot, downed or ran it over). The officer saw it for itself, so it counts even with no player cop
+        /// around (GDD §9.3). Returns whether it counted.
+        /// </summary>
+        public bool ServerReportCrimeOnOfficer(PlayerAvatar robber, Crime crime, Vector3 position)
+        {
+            int id = 0;
+            return Report(robber, crime, position, 1, null, true, ref id);
         }
 
         /// <summary>
@@ -114,16 +131,16 @@ namespace StealAndRun.Heat
         /// (a cop at once, a civilian by phone), and it counts once. Returns whether it counted this time.
         /// </summary>
         public bool ServerReportOngoingCrime(PlayerAvatar robber, Crime crime, Vector3 position, ref int id) =>
-            Report(robber, crime, position, 1, null, ref id);
+            Report(robber, crime, position, 1, null, false, ref id);
 
-        bool Report(PlayerAvatar robber, Crime crime, Vector3 position, int tier, PlayerAvatar witness, ref int id)
+        bool Report(PlayerAvatar robber, Crime crime, Vector3 position, int tier, PlayerAvatar witness, bool officerSaw, ref int id)
         {
             if (!IsServer || robber == null || robber.Heat == null || robber.Match.Team != Team.Robbers) return false;
             if (HeatMath.NeedsWitness(crime))
             {
                 if (id == 0) id = ++_lastCrimeId;
                 CrimeCommitted?.Invoke(robber, crime, id);
-                if (!HeatMath.CountsOnce(id, _counted, Witnessed(robber, witness))) return false;
+                if (!HeatMath.CountsOnce(id, _counted, Witnessed(robber, witness, officerSaw))) return false;
             }
             int before = robber.Heat.Level;
             int level = HeatMath.AfterCrime(before, crime, tier, balance.heat);
@@ -161,8 +178,9 @@ namespace StealAndRun.Heat
             return true;
         }
 
-        bool Witnessed(PlayerAvatar robber, PlayerAvatar witness) =>
-            (witness != null && witness != robber && witness.Match.Team == Team.Cops) || AnyCopSees(robber, balance.heat.spotRange);
+        /// <summary>A cop saw it: an AI officer it was done to, the player cop it was done to, or any cop who sees the robber now.</summary>
+        bool Witnessed(PlayerAvatar robber, PlayerAvatar witness, bool officerSaw) =>
+            officerSaw || (witness != null && witness != robber && witness.Match.Team == Team.Cops) || AnyCopSees(robber, balance.heat.spotRange);
 
         static PlayerAvatar Robber(ulong clientId)
         {
@@ -203,6 +221,26 @@ namespace StealAndRun.Heat
         {
             var driver = Robber(driverId);
             if (driver != null) ServerReportCrime(driver, Crime.HitAndRun, driver.transform.position);
+        }
+
+        // An AI officer who is shot, downed or run over saw it happen, as a player cop would (GDD §9.3).
+
+        void OnOfficerShot(PoliceUnit officer, ulong shooterId)
+        {
+            var shooter = Robber(shooterId);
+            if (shooter != null) ServerReportCrimeOnOfficer(shooter, Crime.ShotAtPolice, shooter.transform.position);
+        }
+
+        void OnOfficerDown(PoliceUnit officer, ulong attackerId)
+        {
+            var attacker = Robber(attackerId);
+            if (attacker != null) ServerReportCrimeOnOfficer(attacker, Crime.DownedOfficer, attacker.transform.position);
+        }
+
+        void OnOfficerRunOver(PoliceUnit officer, ulong driverId)
+        {
+            var driver = Robber(driverId);
+            if (driver != null) ServerReportCrimeOnOfficer(driver, Crime.HitAndRun, driver.transform.position);
         }
 
         /// <summary>
@@ -397,7 +435,10 @@ namespace StealAndRun.Heat
             }
         }
 
-        /// <summary>Any cop who is up, within range, with nothing solid between their eyes and the robber's.</summary>
+        /// <summary>
+        /// Any cop who is up, within range, with nothing solid between their eyes and the robber's. AI officers who are
+        /// not down count as cops (GDD §9.3).
+        /// </summary>
         static bool AnyCopSees(PlayerAvatar robber, float range)
         {
             foreach (var cop in PlayerAvatar.All)
@@ -406,10 +447,15 @@ namespace StealAndRun.Heat
                 if (cop.Health.IsDowned || cop.Health.IsBusted) continue;
                 if (LineOfSight(cop, robber, range)) return true;
             }
+            foreach (var officer in PoliceUnit.All)
+                if (officer != null && officer.CanSee && LineOfSight(officer.EyePosition, robber, range)) return true;
             return false;
         }
 
-        /// <summary>Any cop who is up, within range, with nothing solid between their eyes and the middle of the car.</summary>
+        /// <summary>
+        /// Any cop who is up, within range, with nothing solid between their eyes and the middle of the car. AI officers
+        /// who are not down count as cops (GDD §9.3).
+        /// </summary>
         static bool AnyCopSees(Vehicle car, float range)
         {
             foreach (var cop in PlayerAvatar.All)
@@ -417,8 +463,16 @@ namespace StealAndRun.Heat
                 if (cop.Match.Team != Team.Cops || cop.Health.IsDowned || cop.Health.IsBusted) continue;
                 if (ClearLine(cop.EyePosition, car.Centre, range, cop.CurrentVehicle, car)) return true;
             }
+            foreach (var officer in PoliceUnit.All)
+                if (officer != null && officer.CanSee && ClearLine(officer.EyePosition, car.Centre, range, null, car)) return true;
             return false;
         }
+
+        /// <summary>Nothing solid between <paramref name="from"/> and <paramref name="to"/>, which are within <paramref name="range"/> (a bag in plain view, say).</summary>
+        public static bool ClearView(Vector3 from, Vector3 to, float range) => ClearLine(from, to, range, null, null);
+
+        /// <summary>From <paramref name="eye"/> (an AI officer's, say), nothing solid but the car itself before the middle of <paramref name="car"/>, within <paramref name="range"/>.</summary>
+        public static bool CanSeeCar(Vector3 eye, Vehicle car, float range) => ClearLine(eye, car.Centre, range, null, car);
 
         /// <summary>A clear line from <paramref name="from"/>'s eyes to <paramref name="to"/>'s within <paramref name="range"/>.
         /// The cars the two of them sit in do not block it (you can see out of your car and into theirs).</summary>

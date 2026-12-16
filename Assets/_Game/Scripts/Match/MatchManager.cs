@@ -33,7 +33,7 @@ namespace StealAndRun.Match
         public static MatchManager Instance { get; private set; }
         /// <summary>Every machine: the phase just changed.</summary>
         public static event Action<MatchPhase> PhaseChanged;
-        /// <summary>Server: (robber, arresting cop or null when they simply ran out of time).</summary>
+        /// <summary>Server: (robber, arresting cop, or null when they simply ran out of time or an AI officer cuffed them).</summary>
         public static event Action<MatchPlayer, MatchPlayer> Busted;
 
         public MatchPhase Phase => _phase.Value;
@@ -71,6 +71,7 @@ namespace StealAndRun.Match
             PlayerHealth.Damaged += OnDamaged;
             PlayerHealth.Stunned += OnHarmed;
             Pedestrian.Hurt += OnCivilianHurt;
+            PoliceUnit.WentDown += OnOfficerDown;
             _rosterDirty = true;
         }
 
@@ -82,6 +83,7 @@ namespace StealAndRun.Match
             PlayerHealth.Damaged -= OnDamaged;
             PlayerHealth.Stunned -= OnHarmed;
             Pedestrian.Hurt -= OnCivilianHurt;
+            PoliceUnit.WentDown -= OnOfficerDown;
             if (Instance == this) Instance = null;
         }
 
@@ -205,6 +207,16 @@ namespace StealAndRun.Match
         }
 
         /// <summary>
+        /// Server, from a bag: AI <paramref name="officer"/> recovered a bag worth <paramref name="value"/>. The bag is
+        /// gone, and nobody is paid: the department budget is the human cops' own (GDD §9.3).
+        /// </summary>
+        public void ServerRecoveredByOfficer(PoliceUnit officer, int value)
+        {
+            if (!IsServer || Phase != MatchPhase.Play || officer == null) return;
+            Debug.Log($"[Match] {officer.OfficerName} recovered a ${value:N0} bag (AI: no pay)");
+        }
+
+        /// <summary>
         /// GDD §3.1, §9.2: every robber starts the match in an outfit from the civilians' pool, dealt so that as few
         /// robbers as possible share one. Nobody could see it in the Lobby (nobody is disguised there).
         /// </summary>
@@ -221,11 +233,12 @@ namespace StealAndRun.Match
             }
         }
 
-        /// <summary>Cars back where they were parked, every player whole and at their spawn point.</summary>
+        /// <summary>Cars back where they were parked, AI officers whole at the Station, every player whole and at their spawn point.</summary>
         void ServerResetWorld()
         {
             if (VehicleSpawner.Instance != null) VehicleSpawner.Instance.ServerRespawnAll();
             if (StealAndRun.AI.TrafficSpawner.Instance != null) StealAndRun.AI.TrafficSpawner.Instance.ServerRespawnAll();
+            if (PoliceSpawner.Instance != null) PoliceSpawner.Instance.ServerRespawnAll();
             if (LootSpawner.Instance != null) LootSpawner.Instance.ServerRespawnAll();
             RobberyTarget.ServerRearmAll();
             Fence.ServerResetAll();
@@ -256,10 +269,12 @@ namespace StealAndRun.Match
         }
 
         /// <summary>
-        /// Server: a downed player was cuffed by <paramref name="copClientId"/>, or nobody came in time
-        /// (<see cref="PlayerHealth.NoOne"/>). Robbers are busted; cops go back to the Station (GDD §4.5, §5).
+        /// Server: a downed player was cuffed by <paramref name="copClientId"/>, or by AI <paramref name="officer"/>, or
+        /// nobody came in time (<see cref="PlayerHealth.NoOne"/> and no officer). Robbers are busted; cops go back to the
+        /// Station (GDD §4.5, §5). An AI arrest busts a robber like any other, but no player is credited and the
+        /// department earns no arrest pay (GDD §9.3).
         /// </summary>
-        public void ServerPlayerOut(PlayerHealth victim, ulong copClientId)
+        public void ServerPlayerOut(PlayerHealth victim, ulong copClientId, PoliceUnit officer = null)
         {
             if (!IsServer) return;
             var player = victim.Avatar.Match;
@@ -270,7 +285,7 @@ namespace StealAndRun.Match
             }
 
             MatchPlayer cop = null;
-            if (copClientId != PlayerHealth.NoOne)
+            if (officer == null && copClientId != PlayerHealth.NoOne)
             {
                 var copAvatar = PlayerAvatar.Find(copClientId);
                 if (copAvatar != null) cop = copAvatar.Match;
@@ -290,7 +305,8 @@ namespace StealAndRun.Match
             // before then: a busted robber lies in robber colours and only gets up at the Safehouse (PlayerHealth).
             player.ServerSetOutfit(OutfitMath.LeastWorn(MatchPlayer.CountOutfits(player, Team.Robbers), player.Outfit, UnityEngine.Random.value));
             victim.ServerBust(balance.match.robberRespawnSeconds);
-            Debug.Log($"[Match] {player.Avatar.PlayerName.Value} busted" + (cop != null ? $" by {cop.Avatar.PlayerName.Value}" : " (time ran out)"));
+            string by = cop != null ? $" by {cop.Avatar.PlayerName.Value}" : officer != null ? $" by {officer.OfficerName}" : " (time ran out)";
+            Debug.Log($"[Match] {player.Avatar.PlayerName.Value} busted" + by);
             Busted?.Invoke(player, cop);
         }
 
@@ -336,6 +352,14 @@ namespace StealAndRun.Match
             if (attackerClientId == PlayerHealth.NoOne || attackerClientId == victim.OwnerClientId) return;
             var attacker = PlayerAvatar.Find(attackerClientId);
             if (attacker != null) attacker.Match.ServerAddDown();
+        }
+
+        /// <summary>Server: downing an AI officer counts as a Down for the robber who did it; nobody else is credited (GDD §9.3).</summary>
+        void OnOfficerDown(PoliceUnit officer, ulong attackerClientId)
+        {
+            if (attackerClientId == PlayerHealth.NoOne) return;
+            var attacker = PlayerAvatar.Find(attackerClientId);
+            if (attacker != null && attacker.Match != null && attacker.Match.Team == Team.Robbers) attacker.Match.ServerAddDown();
         }
     }
 }

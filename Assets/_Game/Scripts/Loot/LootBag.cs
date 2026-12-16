@@ -62,6 +62,14 @@ namespace StealAndRun.Loot
         public int Value => _value.Value;
         public LootCategory Category => _category.Value;
         public Vector3 Home => _home;
+        /// <summary>
+        /// Server: a practice bag (taken from no target) lying loose where it was put. It never goes home on its own
+        /// (GDD §4.2), and AI officers leave it alone, so the Sandbox keeps its practice loot (TECH §8, practice bags).
+        /// </summary>
+        public bool IsPracticeAtHome => IsLoose && PracticeAtHomeSpot;
+
+        // Server: a practice bag at the spot it was put: the timer that sends loose bags home leaves it there.
+        bool PracticeAtHomeSpot => _source == null && (transform.position - _home).sqrMagnitude <= 0.25f;
 
         /// <summary>The bag this player is carrying, or null.</summary>
         public static LootBag CarriedBy(ulong clientId)
@@ -279,7 +287,7 @@ namespace StealAndRun.Loot
             }
             bool lost = transform.position.y < -20f;
             bool expired = NetworkManager.ServerTime.Time - _lyingSince >= (GroundSecondsOverride ?? balance.loot.groundSeconds)
-                           && (_source != null || (transform.position - _home).sqrMagnitude > 0.25f); // a practice bag at home stays
+                           && !PracticeAtHomeSpot; // a practice bag at home stays
             if (lost || expired) ServerReturnHome();
         }
 

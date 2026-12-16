@@ -354,6 +354,60 @@ namespace StealAndRun
         }
 
         [Serializable]
+        public sealed class Police
+        {
+            [Header("AI police on foot - GDD 9.3")]
+            [Tooltip("AI officers on foot, from the Station (until the dispatcher, M8.3, sets the numbers).")]
+            [Range(0, 12)] public int footUnits = 2;
+            [Tooltip("An officer's health.")]
+            public float health = 100f;
+            [Tooltip("How fast an officer runs to a search or after a robber (m/s); they never sprint. Patrols and searches walk at onFoot.walkSpeed.")]
+            public float runSpeed = 5f;
+            [Tooltip("How often an officer looks around and decides (s).")]
+            public float thinkSeconds = 0.2f;
+
+            [Header("Force by heat - GDD 9.3")]
+            [Tooltip("From this heat officers use the taser and tackle.")]
+            [Range(1, 5)] public int taserFromHeat = 2;
+            [Tooltip("From this heat officers shoot.")]
+            [Range(1, 5)] public int gunsFromHeat = 3;
+            [Tooltip("Below taser heat, an officer who has the robber in sight keeps this far behind them (m).")]
+            public float followDistance = 12f;
+            [Tooltip("A following officer walks until the robber is this much farther than followDistance, then runs (m).")]
+            public float followSlack = 3f;
+            [Tooltip("From seeing a robber, or from their heat reaching a new force, to the first dart, shot or tackle (s).")]
+            public float reactionSeconds = 0.5f;
+
+            [Header("Weapons - GDD 9.3")]
+            [Tooltip("An officer fires the taser from this close (m; the taser itself reaches 12 m).")]
+            public float taseRange = 6f;
+            [Tooltip("An officer opens fire from this close (m).")]
+            public float shootRange = 25f;
+            [Tooltip("An officer with a gun out stops closing in this close, if they can see the robber (m).")]
+            public float holdRange = 10f;
+            [Tooltip("Seconds between an officer's shots.")]
+            public float shotSeconds = 0.7f;
+            [Tooltip("How far an officer's shots and darts stray: half-angle of the cone (degrees).")]
+            public float aimSpread = 2.5f;
+            [Tooltip("Where an officer aims on a robber on foot, as a fraction of their body height (chest).")]
+            [Range(0f, 1f)] public float aimHeightFraction = 0.6f;
+
+            [Header("Tackle - GDD 9.3")]
+            [Tooltip("How far a tackle reaches (m).")]
+            public float tackleRange = 1.5f;
+            [Tooltip("A tackled robber is knocked over this long (s): cuffable, like the taser.")]
+            public float tackleStunSeconds = 3f;
+            [Tooltip("Before the same officer can tackle again (s).")]
+            public float tackleCooldownSeconds = 5f;
+
+            [Header("Bags and the robbers' base - GDD 9.3, 8.3")]
+            [Tooltip("An officer goes to recover a loose bag it can see within this distance (m).")]
+            public float bagSightRange = 30f;
+            [Tooltip("GDD 8.3: officers use no force on a robber this close to a robbers' spawn point, and do not patrol there (m).")]
+            public float baseNoForceRadius = 20f;
+        }
+
+        [Serializable]
         public sealed class HeatRules
         {
             [Header("Heat - GDD 4.3")]
@@ -416,6 +470,7 @@ namespace StealAndRun
         public HeatRules heat = new HeatRules();
         public Civilians civilians = new Civilians();
         public Traffic traffic = new Traffic();
+        public Police police = new Police();
         public Network network = new Network();
     }
 }

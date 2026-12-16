@@ -26,12 +26,18 @@ namespace StealAndRun.Tests
         /// <summary>Civilians phone crimes in only where a test class is about them, so a passer-by cannot change
         /// a robber's heat in the middle of another test.</summary>
         protected virtual bool WithWitnesses => false;
+        /// <summary>AI police officers (GDD §9.3) are not spawned unless a test class is about them, so an officer's eyes
+        /// or force cannot change a robber's heat or health in the middle of another test.</summary>
+        protected virtual bool WithPolice => false;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
             StealAndRun.AI.TrafficSpawner.Enabled = WithTraffic;
             StealAndRun.Heat.Witness.Enabled = WithWitnesses;
+            StealAndRun.AI.PoliceSpawner.Enabled = WithPolice;
+            // The test, not dev keys left in this editor's PlayerPrefs, decides what DevAutoHost's session has.
+            StealAndRun.Net.DevAutoHost.UnderTest = true;
 
             // Simulated input must arrive even when the editor window is not focused.
             _savedBackground = InputSystem.settings.backgroundBehavior;
@@ -78,6 +84,9 @@ namespace StealAndRun.Tests
                 while (network.ShutdownInProgress) yield return null;
                 Object.Destroy(network.gameObject);
             }
+            // Only now: with the server gone, no officer can spawn into the session being shut down.
+            StealAndRun.AI.PoliceSpawner.Enabled = true;
+            StealAndRun.Net.DevAutoHost.UnderTest = false;
             yield return null;
         }
 

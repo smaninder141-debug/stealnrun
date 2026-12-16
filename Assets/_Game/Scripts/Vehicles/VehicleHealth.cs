@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using StealAndRun.AI;
 using StealAndRun.Combat;
 using StealAndRun.Player;
 using Unity.Netcode;
@@ -94,7 +93,7 @@ namespace StealAndRun.Vehicles
             }
             if (collision.collider.gameObject.layer == Layers.AI)
             {
-                HitPedestrian(collision);
+                HitOnFoot(collision);
                 return;
             }
             float deltaV = collision.impulse.magnitude / motor.Body.mass;
@@ -120,24 +119,27 @@ namespace StealAndRun.Vehicles
             ReportPlayerHitRpc(victim.NetworkObject, velocity);
         }
 
-        /// <summary>On the machine simulating the car: a pedestrian is in the way. As for players, the server decides.</summary>
-        void HitPedestrian(Collision collision)
+        /// <summary>
+        /// On the machine simulating the car: someone on foot on the AI layer is in the way, a pedestrian or an AI
+        /// officer (<see cref="ICarVictim"/>). As for players, the server decides.
+        /// </summary>
+        void HitOnFoot(Collision collision)
         {
-            var victim = collision.collider.GetComponentInParent<Pedestrian>();
+            var victim = collision.collider.GetComponentInParent<ICarVictim>();
             if (victim == null || !victim.CanBeHit) return;
             Vector3 velocity = _velocityBeforeStep;
             if (velocity.magnitude * 3.6f < balance.combat.carHitMinKmh) return;
             StartCoroutine(PassThrough(collision.collider));
             motor.Body.linearVelocity = velocity * 0.95f;
-            ReportPedestrianHitRpc(victim.NetworkObject, velocity);
+            ReportOnFootHitRpc(victim.NetworkObject, velocity);
         }
 
         [Rpc(SendTo.Server)]
-        void ReportPedestrianHitRpc(NetworkObjectReference victimReference, Vector3 carVelocity, RpcParams rpc = default)
+        void ReportOnFootHitRpc(NetworkObjectReference victimReference, Vector3 carVelocity, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != OwnerClientId) return;
             if (!victimReference.TryGet(out NetworkObject victimObject)) return;
-            var victim = victimObject.GetComponent<Pedestrian>();
+            var victim = victimObject.GetComponent<ICarVictim>();
             if (victim == null) return;
 
             var c = balance.combat;

@@ -23,7 +23,7 @@ namespace StealAndRun.AI
     /// pose sent 10 times a second and smooths between them. It wears an outfit from the civilians' pool (GDD §9.2), so a
     /// clean robber in the same outfit looks exactly like it to a cop.
     /// </summary>
-    public sealed class Pedestrian : NetworkBehaviour, IDamageable
+    public sealed class Pedestrian : NetworkBehaviour, IDamageable, ICarVictim
     {
         public const ulong NoOne = ulong.MaxValue;
         static readonly float[] FleeAngles = { 0f, 35f, -35f, 70f, -70f, 110f, -110f };
@@ -63,6 +63,9 @@ namespace StealAndRun.AI
         readonly Witness _witness = new Witness();
         float _calmAt, _dodgeUntil, _downUntil, _nextSense, _nextSend, _nextFarCheck, _lastCarHit = -10f;
         float _progressCheckAt, _progressDistance;
+        // Where the last AI officer's round of this frame came from: its hit on this pedestrian came from there.
+        Vector3 _aiShotFrom;
+        int _aiShotFrame = -1;
 
         // Everyone else.
         Vector4 _fromPose, _toPose;
@@ -191,6 +194,7 @@ namespace StealAndRun.AI
                 IsFar = true;          // the first tick decides
                 _nextFarCheck = 0f;
                 WeaponHandler.ShotFired += OnShotFired;
+                PoliceUnit.Fired += OnOfficerFired;
                 HeatSystem.CrimeCommitted += OnCrime;
                 SendPose(Time.time, true);
                 return;
@@ -215,6 +219,7 @@ namespace StealAndRun.AI
             _pose.OnValueChanged -= OnPose;
             _life.OnValueChanged -= OnLife;
             WeaponHandler.ShotFired -= OnShotFired;
+            PoliceUnit.Fired -= OnOfficerFired;
             HeatSystem.CrimeCommitted -= OnCrime;
         }
 
@@ -391,8 +396,8 @@ namespace StealAndRun.AI
 
         /// <summary>
         /// Drawn guns in sight. A robber's is a crime: a calm pedestrian phones it in (GDD §9.1), unless it is pointed
-        /// at them, which scares them off. A cop's only panics them, and not while they are on the phone. With
-        /// witnesses off (tests not about them) every drawn gun panics, as before.
+        /// at them, which scares them off. A cop's only panics them, and not while they are on the phone; so does an AI
+        /// officer's (GDD §9.3). With witnesses off (tests not about them) every drawn gun panics, as before.
         /// </summary>
         void SenseWeapons(Vector3 me, Vector3 eye, Balance.Civilians c)
         {
@@ -417,6 +422,14 @@ namespace StealAndRun.AI
                 }
                 if (SeeCrime(player, Crime.WeaponSeen, 0)) continue;
                 if (near && IsPanicked) Panic(at); // keeps running from it
+            }
+            float see2 = c.seeWeaponRange * c.seeWeaponRange;
+            foreach (var officer in PoliceUnit.All)
+            {
+                if (officer == null || !officer.CanSee || officer.Weapon == PoliceWeapon.None) continue;
+                Vector3 officerEye = officer.EyePosition;
+                if ((officerEye - eye).sqrMagnitude > see2 || !HeatSystem.ClearView(eye, officerEye, c.seeWeaponRange)) continue;
+                if (!_witness.Calling) { Panic(officer.transform.position); return; }
             }
         }
 
@@ -495,6 +508,22 @@ namespace StealAndRun.AI
             // A calm pedestrian who sees a robber fire phones it in instead: HeatSystem reports the shot as a crime.
             if (Witness.Enabled && !_witness.Calling && !IsPanicked && who.Match.Team == Team.Robbers
                 && HeatSystem.LineOfSight(Eye, who, balance.civilians.witnessRange)) return;
+            Panic(at);
+        }
+
+        /// <summary>
+        /// Server: an AI officer fired a dart or a shot from <paramref name="at"/>, raised before its hit lands. Heard
+        /// from here it panics this pedestrian, as a cop's shot does, and drops any call (GDD §9.1, §9.3). Remembered
+        /// first either way: if the round hits this pedestrian, they run from where it came from.
+        /// </summary>
+        void OnOfficerFired(PoliceUnit officer, Vector3 at)
+        {
+            _aiShotFrom = at;
+            _aiShotFrame = Time.frameCount;
+            if (!IsServer || IsDown || IsFar) return;
+            Vector3 d = at - transform.position;
+            d.y = 0f;
+            if (d.magnitude > balance.civilians.hearGunfireRange) return;
             Panic(at);
         }
 
@@ -720,8 +749,13 @@ namespace StealAndRun.AI
             var cb = balance.combat;
             critical = hitSpacePoint.y >= balance.onFoot.standHeight - cb.headZone;
             if (!IsServer || IsDown) return false;
-            var attacker = PlayerAvatar.Find(attackerClientId);
-            Vector3 from = attacker != null ? attacker.transform.position : transform.position - transform.forward;
+            Vector3 from;
+            if (attackerClientId == NoOne && _aiShotFrame == Time.frameCount) from = _aiShotFrom; // an AI officer's round
+            else
+            {
+                var attacker = PlayerAvatar.Find(attackerClientId);
+                from = attacker != null ? attacker.transform.position : transform.position - transform.forward;
+            }
             return ServerHurt(critical ? damage * cb.headshotMultiplier : damage, attackerClientId, from);
         }
     }

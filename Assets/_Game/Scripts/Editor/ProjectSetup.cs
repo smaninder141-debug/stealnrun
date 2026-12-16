@@ -47,6 +47,7 @@ namespace StealAndRun.EditorTools
             FenceSetup.BuildPrefabs();
             SafehouseSetup.BuildPrefabs();
             AISetup.BuildPedestrianPrefab();
+            AISetup.BuildPoliceUnitPrefab();
             BuildNetworkPrefab();
             BuildSandboxScene();
             BuildBootScene();
@@ -527,6 +528,9 @@ namespace StealAndRun.EditorTools
 
             // Traffic: a second loop south of the ring, two junctions with lights, 25 cars (GDD §9.1).
             TrafficSetup.AddSandboxTraffic(world);
+
+            // AI police officers on foot, from the Station (GDD §9.3).
+            AISetup.AddSandboxPolice();
 
             // Dev bootstrap
             var dev = new GameObject("DevAutoHost");

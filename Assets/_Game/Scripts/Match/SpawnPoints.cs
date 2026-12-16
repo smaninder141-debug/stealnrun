@@ -37,6 +37,24 @@ namespace StealAndRun.Match
             rotation = t.rotation;
         }
 
+        /// <summary>
+        /// Whether <paramref name="position"/> is within <paramref name="radius"/> (on the flat) of one of
+        /// <paramref name="team"/>'s own spawn points: at their base (GDD §8.3). Never the shared set: false for a team
+        /// without base points in this scene.
+        /// </summary>
+        public bool NearBase(Team team, Vector3 position, float radius)
+        {
+            var set = team == Team.Robbers ? robberPoints : team == Team.Cops ? copPoints : null;
+            if (set == null) return false;
+            foreach (var t in set)
+            {
+                if (t == null) continue;
+                Vector3 d = t.position - position;
+                if (new Vector2(d.x, d.z).magnitude <= radius) return true;
+            }
+            return false;
+        }
+
         void OnDrawGizmos()
         {
             Draw(points, Color.green);

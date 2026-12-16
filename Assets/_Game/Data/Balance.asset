@@ -180,6 +180,27 @@ MonoBehaviour:
     replaceMinDistance: 60
     stuckSeconds: 10
     flippedSeconds: 3
+  police:
+    footUnits: 2
+    health: 100
+    runSpeed: 5
+    thinkSeconds: 0.2
+    taserFromHeat: 2
+    gunsFromHeat: 3
+    followDistance: 12
+    followSlack: 3
+    reactionSeconds: 0.5
+    taseRange: 6
+    shootRange: 25
+    holdRange: 10
+    shotSeconds: 0.7
+    aimSpread: 2.5
+    aimHeightFraction: 0.6
+    tackleRange: 1.5
+    tackleStunSeconds: 3
+    tackleCooldownSeconds: 5
+    bagSightRange: 30
+    baseNoForceRadius: 20
   network:
     port: 7777
     maxPlayers: 8

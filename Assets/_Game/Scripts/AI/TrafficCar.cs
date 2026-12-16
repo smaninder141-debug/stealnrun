@@ -588,6 +588,14 @@ namespace StealAndRun.AI
                 Vector3 heading = p.Velocity;
                 if (heading.sqrMagnitude > 0.25f) Person(p.transform.position + heading * PersonLeadSeconds, radius, me, reach2, halfWidth);
             }
+            foreach (var officer in PoliceUnit.All)
+            {
+                if (officer == null) continue;
+                float radius = officer.IsDown ? 1f : 0.4f;
+                Person(officer.transform.position, radius, me, reach2, halfWidth);
+                Vector3 heading = officer.Velocity;
+                if (heading.sqrMagnitude > 0.25f) Person(officer.transform.position + heading * PersonLeadSeconds, radius, me, reach2, halfWidth);
+            }
             foreach (var a in PlayerAvatar.All)
                 if (a.CurrentVehicle == null) Person(a.transform.position, 0.4f, me, reach2, halfWidth);
         }
