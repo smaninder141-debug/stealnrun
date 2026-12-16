@@ -5,7 +5,8 @@ namespace StealAndRun.AI
 {
     /// <summary>
     /// Server: puts the pedestrians on the sidewalks when a session starts (GDD §9.1), spread at random along the
-    /// <see cref="SidewalkGraph"/>'s links. They stay for the whole session: one who goes down is reused, not replaced.
+    /// <see cref="SidewalkGraph"/>'s links and dealt the civilians' outfits evenly (GDD §9.2). They stay for the whole
+    /// session: one who goes down is reused, not replaced.
     /// </summary>
     public sealed class PedestrianSpawner : MonoBehaviour
     {
@@ -28,6 +29,7 @@ namespace StealAndRun.AI
         {
             if (graph == null || graph.LinkCount == 0 || prefab == null) return;
             int count = balance.civilians.pedestrianCount;
+            var outfits = Match.OutfitMath.Deal(count, prefab.Outfits != null ? prefab.Outfits.Count : 0, () => Random.value);
             for (int i = 0; i < count; i++)
             {
                 var link = graph.Link(Random.Range(0, graph.LinkCount));
@@ -38,7 +40,7 @@ namespace StealAndRun.AI
                 along.y = 0f;
                 var instance = Instantiate(prefab, Vector3.Lerp(a, b, Random.Range(0.05f, 0.95f)),
                     along.sqrMagnitude > 0.01f ? Quaternion.LookRotation(along) : Quaternion.identity);
-                instance.ServerPlace(from, to);
+                instance.ServerPlace(from, to, outfits[i]);
                 instance.NetworkObject.Spawn(true);
             }
         }

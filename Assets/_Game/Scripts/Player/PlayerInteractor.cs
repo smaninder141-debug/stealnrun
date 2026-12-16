@@ -6,8 +6,10 @@ namespace StealAndRun.Player
     /// <summary>
     /// The one interaction path (TECH §6.3). The owner finds the best <see cref="IInteractable"/> in reach,
     /// the HUD shows its prompt, and Interact sends one RPC naming it. The server checks the request again
-    /// with <see cref="IInteractable.CanInteract"/> before the interactable acts.
+    /// with <see cref="IInteractable.CanInteract"/> before the interactable acts. Runs before the weapons, so a scroll
+    /// that steps an <see cref="IChoice"/> never also switches the gun in the same frame.
     /// </summary>
+    [DefaultExecutionOrder(-10)]
     public sealed class PlayerInteractor : NetworkBehaviour
     {
         [SerializeField] Balance balance;
@@ -26,6 +28,9 @@ namespace StealAndRun.Player
         /// <summary>Owner: what the gun is held on right now (a store clerk), or null.</summary>
         public IInteractable AimTarget { get; private set; }
 
+        /// <summary>Owner: next / previous step a choice (<see cref="IChoice"/>) now, so they must not switch weapons.</summary>
+        public bool TakesNextPrevious => Current is IChoice || _holding is IChoice;
+
         public override void OnNetworkDespawn()
         {
             if (IsOwner) _holding = null;
@@ -41,6 +46,13 @@ namespace StealAndRun.Player
 
             if (Current != null && Current.Kind == InteractKind.Press && input.InteractPressed)
                 Use(Current);
+
+            // A choice to make before using it (the wardrobe's outfits): next / previous step it while not holding.
+            if (_holding == null && Current is IChoice choice)
+            {
+                if (input.NextWeaponPressed) choice.Step(avatar, 1);
+                else if (input.PreviousWeaponPressed) choice.Step(avatar, -1);
+            }
 
             if (_scripted) return;
             var wanted = Current != null && Current.Kind == InteractKind.Hold && input.InteractHeld ? Current : AimTarget;

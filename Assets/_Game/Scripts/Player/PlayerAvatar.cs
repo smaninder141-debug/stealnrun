@@ -35,10 +35,7 @@ namespace StealAndRun.Player
         [SerializeField] PlayerCarry carry;
         [SerializeField] PlayerInteractor interactor;
         [SerializeField] PlayerHeat heat;
-        [SerializeField] Renderer bodyRenderer;
-
-        MaterialPropertyBlock _tint;
-        Color _bodyColour = Color.clear;
+        [SerializeField] OutfitView outfitView;
 
         public readonly NetworkVariable<FixedString32Bytes> PlayerName = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -191,31 +188,35 @@ namespace StealAndRun.Player
             playerCamera.SnapBehind(rotation.eulerAngles.y);
         }
 
-        /// <summary>The colour this machine draws the body in (tests and bots).</summary>
-        public Color BodyColour => _bodyColour;
+        /// <summary>What this machine draws the body in, read back from its renderers (tests and bots).</summary>
+        public Look Look => outfitView.Rendered();
+        /// <summary>The body's clothes (tests compare it with a pedestrian's).</summary>
+        public OutfitView OutfitView => outfitView;
         /// <summary>Whether this player's nameplate shows on this machine.</summary>
         public bool NameTagShown => nameTag != null && nameTag.gameObject.activeSelf;
 
         void OnTeamChanged(Team team) => ApplyLook();
 
-        // Greybox: the body wears the team colour, except that a clean robber looks like a civilian to the cops
-        // (GDD §5). Outfits replace the colours in the art pass.
+        // GDD §5, §9.2: a clean robber wears their outfit on the cops' screens and on their own, exactly like a pedestrian
+        // in it; otherwise the body wears the team colour head to foot. Runs every frame: the viewer's team, this
+        // player's heat, outfit and the match phase all change it.
         void ApplyLook()
         {
             var viewer = Local != null ? Local.Match.Team : Team.None;
             int level = heat != null ? heat.Level : 0;
-            // GDD §5: a clean robber has no nameplate on a cop's screen, like any civilian.
+            var manager = MatchManager.Instance;
+            bool lobby = manager != null && manager.IsSpawned && manager.Phase == MatchPhase.Lobby;
+            bool busted = health.IsBusted;
+            bool disguised = OutfitMath.Disguised(viewer, IsOwner, match.Team, level, lobby, busted);
+            // A disguised robber has no nameplate on a cop's screen, like any pedestrian.
             if (nameTag != null)
             {
-                bool show = !IsOwner && !TeamMath.LooksClean(viewer, match.Team, level);
+                bool show = !IsOwner && !disguised;
                 if (nameTag.gameObject.activeSelf != show) nameTag.gameObject.SetActive(show);
             }
-            var colour = TeamColors.SeenBy(viewer, match.Team, level);
-            if (colour == _bodyColour) return;
-            _bodyColour = colour;
-            _tint ??= new MaterialPropertyBlock();
-            _tint.SetColor("_BaseColor", colour);
-            bodyRenderer.SetPropertyBlock(_tint);
+            var def = match.Outfits != null ? match.Outfits.Get(match.Outfit) : null;
+            var outfit = def != null ? def.Look : Look.Plain(TeamColors.Unassigned);
+            outfitView.Show(OutfitMath.SeenBy(viewer, IsOwner, match.Team, level, lobby, busted, outfit));
         }
 
         void Update()

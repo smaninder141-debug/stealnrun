@@ -20,7 +20,8 @@ namespace StealAndRun.AI
     /// ear for a few seconds (<see cref="Witness"/>), then the call reaches <see cref="HeatSystem"/> - unless the robber
     /// gets out of its sight first or scares it off. Near players it walks with a <see cref="NavMeshAgent"/>; beyond
     /// <c>farRange</c> of every player it just slides along its sidewalk (TECH §2: far mode). Everyone else sees its
-    /// pose sent 10 times a second and smooths between them. It looks exactly like a clean robber does to a cop.
+    /// pose sent 10 times a second and smooths between them. It wears an outfit from the civilians' pool (GDD §9.2), so a
+    /// clean robber in the same outfit looks exactly like it to a cop.
     /// </summary>
     public sealed class Pedestrian : NetworkBehaviour, IDamageable
     {
@@ -31,7 +32,9 @@ namespace StealAndRun.AI
         [SerializeField] NavMeshAgent agent;
         [SerializeField] Collider body;
         [SerializeField] Transform visual;
-        [SerializeField] Renderer bodyRenderer;
+        [SerializeField] OutfitView outfitView;
+        [Tooltip("The civilians' outfit pool (GDD §9.2), the same asset robbers wear from.")]
+        [SerializeField] OutfitCatalog outfits;
         [Tooltip("Shown at the ear while on the phone to the police.")]
         [SerializeField] GameObject phone;
 
@@ -50,10 +53,12 @@ namespace StealAndRun.AI
         // Goes up each time this pedestrian is put back somewhere else after going down: clients jump, not slide.
         readonly NetworkVariable<byte> _life = new NetworkVariable<byte>();
         readonly NetworkVariable<float> _health = new NetworkVariable<float>(100f);
+        // Which outfit of the pool it wears.
+        readonly NetworkVariable<byte> _outfit = new NetworkVariable<byte>(0);
 
         // Server.
         SidewalkGraph _graph;
-        int _from = -1, _to = -1;
+        int _from = -1, _to = -1, _startOutfit;
         Vector3 _target, _threat;
         readonly Witness _witness = new Witness();
         float _calmAt, _dodgeUntil, _downUntil, _nextSense, _nextSend, _nextFarCheck, _lastCarHit = -10f;
@@ -63,8 +68,6 @@ namespace StealAndRun.AI
         Vector4 _fromPose, _toPose;
         float _poseStart, _poseSpan = 0.1f, _lastArrival;
         bool _snap = true;
-
-        MaterialPropertyBlock _tint;
 
         public PedestrianMood Mood => (PedestrianMood)_mood.Value;
         public bool IsDown => Mood == PedestrianMood.Down;
@@ -79,8 +82,14 @@ namespace StealAndRun.AI
         public float Health => _health.Value;
         /// <summary>Goes up each time the server puts this pedestrian somewhere new (back on its feet, or moved): clients snap there.</summary>
         public int Life => _life.Value;
-        /// <summary>The colour this pedestrian is shown in: always the civilian one a clean robber wears too.</summary>
-        public Color BodyColour { get; private set; }
+        /// <summary>The civilians' outfit pool (GDD §9.2).</summary>
+        public OutfitCatalog Outfits => outfits;
+        /// <summary>The outfit it wears: an index into <see cref="Outfits"/>, on every machine.</summary>
+        public int Outfit => _outfit.Value;
+        /// <summary>What this machine draws it in, read back from the renderers (tests and bots).</summary>
+        public Look Look => outfitView.Rendered();
+        /// <summary>The body's clothes (tests compare it with a player's).</summary>
+        public OutfitView OutfitView => outfitView;
         /// <summary>Server: beyond every player's far range, sliding along its sidewalk.</summary>
         public bool IsFar { get; private set; }
         /// <summary>Not the server: how many poses have arrived (tests and bots).</summary>
@@ -88,11 +97,35 @@ namespace StealAndRun.AI
         /// <summary>Server: the sidewalk point it is walking to.</summary>
         public Vector3 WalkTarget => _target;
 
-        /// <summary>Server, before spawning: start on the sidewalk from point <paramref name="from"/> to <paramref name="to"/>.</summary>
-        internal void ServerPlace(int from, int to)
+        /// <summary>
+        /// Server, before spawning: start on the sidewalk from point <paramref name="from"/> to <paramref name="to"/>,
+        /// wearing outfit <paramref name="outfit"/> of the pool.
+        /// </summary>
+        internal void ServerPlace(int from, int to, int outfit)
         {
             _from = from;
             _to = to;
+            _startOutfit = outfit;
+        }
+
+        /// <summary>Server: dress in outfit <paramref name="index"/> of the pool (out-of-range indices are ignored).</summary>
+        public void ServerSetOutfit(int index)
+        {
+            if (!IsServer || outfits == null || index < 0 || index >= outfits.Count || index > byte.MaxValue) return;
+            if (_outfit.Value != index) _outfit.Value = (byte)index;
+        }
+
+        /// <summary>
+        /// Server, GDD §9.1: as a new passer-by, whichever outfit the fewest of the other pedestrians wear
+        /// (<see cref="OutfitMath.ComeBackIn"/>), so no outfit ever has fewer wearers than the deal gave it.
+        /// </summary>
+        void ServerRedress()
+        {
+            if (outfits == null) return;
+            var counts = new int[outfits.Count];
+            foreach (var p in s_all)
+                if (p != this && p.Outfit < counts.Length) counts[p.Outfit]++;
+            ServerSetOutfit(OutfitMath.ComeBackIn(counts, UnityEngine.Random.value));
         }
 
         /// <summary>Server: put this pedestrian here, calm, walking to the nearest sidewalk point (tests and dev tools).</summary>
@@ -141,10 +174,10 @@ namespace StealAndRun.AI
         public override void OnNetworkSpawn()
         {
             s_all.Add(this);
-            _tint ??= new MaterialPropertyBlock();
-            BodyColour = TeamColors.Civilian;
-            _tint.SetColor("_BaseColor", BodyColour);
-            bodyRenderer.SetPropertyBlock(_tint);
+            // The server dresses it before anyone draws it; clients have the outfit with the spawn already.
+            if (IsServer) ServerSetOutfit(_startOutfit);
+            _outfit.OnValueChanged += OnOutfitChanged;
+            ApplyOutfit();
             agent.enabled = false;
             _mood.OnValueChanged += OnMoodChanged;
             ApplyMood();
@@ -177,6 +210,7 @@ namespace StealAndRun.AI
         public override void OnNetworkDespawn()
         {
             s_all.Remove(this);
+            _outfit.OnValueChanged -= OnOutfitChanged;
             _mood.OnValueChanged -= OnMoodChanged;
             _pose.OnValueChanged -= OnPose;
             _life.OnValueChanged -= OnLife;
@@ -557,6 +591,7 @@ namespace StealAndRun.AI
             _witness.Clear();
             _calmAt = 0f;
             SetMood(PedestrianMood.Walking);
+            ServerRedress();
             if (_graph != null)
             {
                 s_players.Clear();
@@ -637,6 +672,15 @@ namespace StealAndRun.AI
         // ------------------------------------------------------------ look
 
         void OnMoodChanged(byte previous, byte current) => ApplyMood();
+
+        void OnOutfitChanged(byte previous, byte current) => ApplyOutfit();
+
+        // Every machine: pedestrians wear their outfit to everyone (they have no team and no heat).
+        void ApplyOutfit()
+        {
+            var def = outfits != null ? outfits.Get(Outfit) : null;
+            outfitView.Show(def != null ? def.Look : Look.Plain(TeamColors.Unassigned));
+        }
 
         /// <summary>Greybox: a pedestrian who is down lies on the ground, and nothing bumps into them.</summary>
         void ApplyMood()

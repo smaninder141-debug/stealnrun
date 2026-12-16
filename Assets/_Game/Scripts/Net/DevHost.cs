@@ -16,7 +16,7 @@ namespace StealAndRun.Net
     ///   robber  take the robbers; once a cop comes close, stay clean for a while, then take a gun out; then put a
     ///           bag in the sedan's trunk, get in, and wait to be searched (the bot's "search" mode)
     ///   guard   take the cops; once the robber has heat, stand 8 m from the Safehouse wardrobe for 8 s, then go
-    ///           back to the Station (the bot's "clothes" mode)
+    ///           back to the Station; log how the robber looks here, clean, hot and changed (the bot's "clothes")
     ///   civilian take the robbers and stand still, clean, until the cop has been close for 4 s; then take a gun
     ///           out for 3 s (the bot's "peds" mode)
     ///   target  take the robbers and stand still, clean, while the cop's weapons are locked twice for hurting
@@ -30,6 +30,13 @@ namespace StealAndRun.Net
     ///           car alarm and witness call, and where a carjacked car and its driver are for 8 s (the bot's "theft")
     ///   carjack take the robbers; stop an AI car by standing in its lane and carjack it, sit still at the wheel for
     ///           3 s, then drive off for 3 s; log where the car is as it changes hands (the bot's "watchcar")
+    ///   dresser take the robbers; once the cop has been close for 3 s take a gun out; once it is 30 m away go to
+    ///           the Safehouse wardrobe and change into the outfit two on from the default; then knock down the
+    ///           pedestrian nearest the cop and log what it comes back in (the bot's "outfits")
+    ///   cuffer  take the cops, with witnesses off (calls about the robber's shot would end during the bust and
+    ///           raise its heat again, a separate matter); once the robber has heat, knock it down and cuff it; then
+    ///           watch it every frame until it is up again: when the bust ran out, when the server had it at the
+    ///           Safehouse, when it got up, and how it was drawn here meanwhile (the bot's "bust")
     /// </summary>
     public sealed class DevHost : MonoBehaviour
     {
@@ -54,7 +61,7 @@ namespace StealAndRun.Net
             while (PlayerAvatar.Local == null || MatchManager.Instance == null) yield return null;
             var me = PlayerAvatar.Local;
             var match = MatchManager.Instance;
-            bool robber = Mode == "robber" || Mode == "target" || Mode == "civilian" || Mode == "traffic" || Mode == "carjack";
+            bool robber = Mode == "robber" || Mode == "target" || Mode == "civilian" || Mode == "traffic" || Mode == "carjack" || Mode == "dresser";
             me.Match.RequestTeamRpc(robber ? Team.Robbers : Team.Cops);
             yield return new WaitForSeconds(0.5f);
             me.Match.RequestReadyRpc(true);
@@ -74,6 +81,8 @@ namespace StealAndRun.Net
             else if (Mode == "witness") yield return WitnessSide(me);
             else if (Mode == "theft") yield return TheftSide(me);
             else if (Mode == "carjack") yield return CarjackSide(me);
+            else if (Mode == "dresser") yield return DresserSide(me);
+            else if (Mode == "cuffer") yield return CufferSide(me);
         }
 
         /// <summary>The host carjacks an AI car while the bot's cop watches it change hands from its own machine.</summary>
@@ -305,7 +314,14 @@ namespace StealAndRun.Net
                 yield return null;
             }
             var wardrobe = FindAnyObjectByType<StealAndRun.Heat.Wardrobe>();
+            var pool = robber.Match.Outfits;
+            yield return new WaitForSeconds(1f);
+            Debug.Log($"[Host] the robber, clean (heat {robber.Heat.Level}): in the {pool.NameOf(robber.Match.Outfit)}, drawn in it here={DevBot.WearsOwnOutfit(robber)}, "
+                + $"name tag shown={robber.NameTagShown}");
             while (robber.Heat.Level == 0) yield return null;
+            yield return null;
+            Debug.Log($"[Host] the robber has heat {robber.Heat.Level}: in robber colours here={robber.Look == Look.Plain(TeamColors.Robbers)}, name tag shown={robber.NameTagShown}");
+            int before = robber.Match.Outfit;
             Vector3 station = me.transform.position;
             Quaternion facing = me.transform.rotation;
             me.TeleportTo(wardrobe.Front + new Vector3(8f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
@@ -316,6 +332,123 @@ namespace StealAndRun.Net
             float start = Time.time;
             while (robber.Heat.Level > 0 && Time.time - start < 40f) yield return null;
             Debug.Log($"[Host] the robber's heat is {robber.Heat.Level} {Time.time - start:0.0} s after I left, spotted={robber.Heat.Spotted}");
+            yield return new WaitForSeconds(0.5f);
+            Debug.Log($"[Host] the robber went in wearing the {pool.NameOf(before)} and is now in the {pool.NameOf(robber.Match.Outfit)}: drawn in it here={DevBot.WearsOwnOutfit(robber)}, "
+                + $"name tag shown={robber.NameTagShown}");
+        }
+
+        /// <summary>The host robber disguises itself and changes clothes while the bot's cop watches from its own machine.</summary>
+        static IEnumerator DresserSide(PlayerAvatar me)
+        {
+            PlayerAvatar cop = null;
+            while (cop == null)
+            {
+                foreach (var avatar in PlayerAvatar.All) if (avatar != me) cop = avatar;
+                yield return null;
+            }
+            var pool = me.Match.Outfits;
+            yield return new WaitForSeconds(0.5f);
+            Debug.Log($"[Host] dealt the {pool.NameOf(me.Match.Outfit)} for this match: drawn in it on my own screen={DevBot.WearsOwnOutfit(me)}");
+
+            while (Vector3.Distance(me.transform.position, cop.transform.position) > 12f) yield return null;
+            yield return new WaitForSeconds(3f);
+            me.Weapons.Equip(0);
+            float start = Time.time;
+            while (me.Heat.Level == 0 && Time.time - start < 6f) yield return null;
+            Debug.Log($"[Host] gun out in front of the cop: heat {me.Heat.Level} after {Time.time - start:0.0} s");
+            yield return new WaitForSeconds(1f);
+            me.Weapons.Equip(-1);
+
+            var wardrobe = FindAnyObjectByType<StealAndRun.Heat.Wardrobe>();
+            while (Vector3.Distance(me.transform.position, cop.transform.position) < 30f) yield return null;
+            me.TeleportTo(wardrobe.Front + Vector3.up * 0.1f, Quaternion.LookRotation(wardrobe.transform.position - wardrobe.Front));
+            float deadline = Time.time + 40f;
+            while ((me.Heat.Spotted || !ReferenceEquals(me.Interactor.Current, wardrobe)) && Time.time < deadline) yield return null;
+            int worn = me.Match.Outfit, offered = me.Match.WardrobePick;
+            wardrobe.Step(me, 1);
+            wardrobe.Step(me, 1);
+            int picked = me.Match.WardrobePick;
+            Debug.Log($"[Host] at the wardrobe (spotted={me.Heat.Spotted}) in the {pool.NameOf(worn)}, offered the {pool.NameOf(offered)}; picked two on, the {pool.NameOf(picked)}: \"{wardrobe.Prompt(me)}\"");
+            yield return new WaitForSeconds(0.5f);
+            me.Interactor.Hold(wardrobe, true);
+            deadline = Time.time + 6f;
+            while (me.Heat.Level > 0 && Time.time < deadline) yield return null;
+            me.Interactor.Hold(wardrobe, false);
+            yield return null;
+            Debug.Log($"[Host] changed: heat {me.Heat.Level}, now in the {pool.NameOf(me.Match.Outfit)} (picked the {pool.NameOf(picked)}), drawn in it on my own screen={DevBot.WearsOwnOutfit(me)}");
+
+            // Once the cop has had a look at the new clothes, a pedestrian near it goes down.
+            yield return new WaitForSeconds(6f);
+            AI.Pedestrian victim = null;
+            float best = float.MaxValue;
+            foreach (var p in AI.Pedestrian.All)
+            {
+                float d = Vector3.Distance(p.transform.position, cop.transform.position);
+                if (!p.IsDown && d < best) { best = d; victim = p; }
+            }
+            if (victim == null) yield break;
+            int was = victim.Outfit, life = victim.Life;
+            victim.TakeHit(10000f, AI.Pedestrian.NoOne, Vector3.up, out _);
+            Debug.Log($"[Host] knocked down the pedestrian {best:0} m from the cop, in the {pool.NameOf(was)}: down={victim.IsDown}");
+            deadline = Time.time + 40f;
+            while (victim.Life == life && Time.time < deadline) yield return null;
+            var counts = new int[pool.Count];
+            foreach (var p in AI.Pedestrian.All) if (p.Outfit < counts.Length) counts[p.Outfit]++;
+            Debug.Log($"[Host] it came back in the {pool.NameOf(victim.Outfit)}; wearers per outfit: {string.Join(", ", counts)}");
+        }
+
+        /// <summary>The host's cop busts the bot's robber, and the server lets it up only once it has it at the Safehouse.</summary>
+        static IEnumerator CufferSide(PlayerAvatar me)
+        {
+            PlayerAvatar robber = null;
+            while (robber == null)
+            {
+                foreach (var avatar in PlayerAvatar.All) if (avatar != me) robber = avatar;
+                yield return null;
+            }
+            var pool = robber.Match.Outfits;
+            var health = robber.Health;
+            StealAndRun.Heat.Witness.Enabled = false;
+            while (robber.Heat.Level == 0) yield return null;
+            yield return new WaitForSeconds(1f);
+            Debug.Log($"[Host] the robber has heat {robber.Heat.Level}: in robber colours here={robber.Look == Look.Plain(TeamColors.Robbers)}, in the {pool.NameOf(robber.Match.Outfit)} underneath");
+
+            health.ApplyDamage(500f, me.OwnerClientId);
+            while (!health.IsDowned) yield return null;
+            Vector3 lying = robber.transform.position;
+            me.TeleportTo(lying + new Vector3(1.2f, 0.1f, 0f), Quaternion.LookRotation(Vector3.left));
+            yield return new WaitForSeconds(0.3f);
+            me.Interactor.Hold(health, true);
+            float deadline = Time.time + 8f;
+            while (!health.IsBusted && Time.time < deadline) yield return null;
+            me.Interactor.Hold(health, false);
+            yield return null;
+            Debug.Log($"[Host] cuffed it: busted={health.IsBusted}, heat {robber.Heat.Level}; here it lies in robber colours={robber.Look == Look.Plain(TeamColors.Robbers)}, "
+                + $"name tag shown={robber.NameTagShown}; dealt the {pool.NameOf(robber.Match.Outfit)} for when it is back");
+
+            MatchManager.Instance.SpawnFor(robber.Match, out Vector3 home, out _);
+            float runOut = -1f, arrived = -1f, up = -1f;
+            int frames = 0, inOutfitCuffed = 0, inOutfitAway = 0;
+            deadline = Time.time + 40f;
+            while (Time.time < deadline)
+            {
+                bool there = Vector3.Distance(robber.transform.position, home) < 2f;
+                bool inOutfit = robber.Look != Look.Plain(TeamColors.Robbers);
+                frames++;
+                if (inOutfit && health.IsBusted) inOutfitCuffed++;
+                if (inOutfit && !there) inOutfitAway++;
+                if (runOut < 0f && health.IsBusted && health.BustedSecondsLeft <= 0f) runOut = Time.time;
+                if (arrived < 0f && there) arrived = Time.time;
+                if (!health.IsBusted) { up = Time.time; break; }
+                yield return null;
+            }
+            Debug.Log($"[Host] the bust ran out; {arrived - runOut:0.000} s later the server had the robber at its spawn point, and it got up {up - runOut:0.000} s after the run-out, "
+                + $"{Vector3.Distance(robber.transform.position, home):0.00} m from it and {Vector3.Distance(robber.transform.position, lying):0} m from where it was caught. "
+                + $"Drawn here in an outfit: {inOutfitCuffed} of {frames} frames while cuffed, {inOutfitAway} away from the Safehouse");
+            yield return null;
+            yield return null;
+            Debug.Log($"[Host] up at the Safehouse in the {pool.NameOf(robber.Match.Outfit)}: drawn in it here={DevBot.WearsOwnOutfit(robber)}, name tag shown={robber.NameTagShown}, heat {robber.Heat.Level}");
+            StealAndRun.Heat.Witness.Enabled = true;
         }
 
         static IEnumerator TargetSide(PlayerAvatar me)

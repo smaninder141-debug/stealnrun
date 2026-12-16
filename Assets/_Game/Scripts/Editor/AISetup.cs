@@ -1,4 +1,5 @@
 using StealAndRun.AI;
+using StealAndRun.Match;
 using Unity.Netcode;
 using UnityEditor;
 using UnityEngine;
@@ -45,17 +46,12 @@ namespace StealAndRun.EditorTools
             rb.isKinematic = true;
             rb.useGravity = false;
 
-            // Exactly the player's greybox body (ProjectSetup.BuildPlayerPrefab), in the civilian colour at run time.
+            // Exactly the player's greybox body (ProjectSetup.BuildBody), wearing its outfit from the pool at run time.
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
-            var body = ProjectSetup.Primitive(PrimitiveType.Capsule, "Body", visual, ProjectSetup.Mat("Grey_Player", new Color(0.95f, 0.55f, 0.15f)), false);
-            body.transform.localPosition = new Vector3(0f, f.standHeight * 0.5f, 0f);
-            body.transform.localScale = new Vector3(f.radius * 2f, f.standHeight * 0.5f, f.radius * 2f);
-            var nose = ProjectSetup.Primitive(PrimitiveType.Cube, "Facing", visual, ProjectSetup.Mat("Grey_Dark", new Color(0.12f, 0.12f, 0.14f)), false);
-            nose.transform.localPosition = new Vector3(0f, f.standHeight * 0.85f, f.radius);
-            nose.transform.localScale = new Vector3(0.3f, 0.12f, 0.25f);
+            var outfitView = ProjectSetup.BuildBody(visual, balance);
             // On the phone to the police (GDD §9.1): a bright handset at the right ear, shown only then.
-            var phone = ProjectSetup.Primitive(PrimitiveType.Cube, "Phone", visual, ProjectSetup.Mat("Grey_Phone", new Color(0.3f, 0.95f, 1f)), false);
+            var phone = ProjectSetup.Primitive(PrimitiveType.Cube, "Phone", visual, ProjectSetup.Mat("Grey_Phone", ReservedColours.Phone), false);
             phone.transform.localPosition = new Vector3(f.radius + 0.03f, f.standHeight * 0.86f, 0.02f);
             phone.transform.localScale = new Vector3(0.08f, 0.22f, 0.12f);
             phone.SetActive(false);
@@ -74,7 +70,8 @@ namespace StealAndRun.EditorTools
             ProjectSetup.Set(pedestrian, "agent", agent);
             ProjectSetup.Set(pedestrian, "body", capsule);
             ProjectSetup.Set(pedestrian, "visual", visual);
-            ProjectSetup.Set(pedestrian, "bodyRenderer", body.GetComponent<Renderer>());
+            ProjectSetup.Set(pedestrian, "outfitView", outfitView);
+            ProjectSetup.Set(pedestrian, "outfits", OutfitSetup.CreateDefs());
             ProjectSetup.Set(pedestrian, "phone", phone);
 
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PedestrianPath);

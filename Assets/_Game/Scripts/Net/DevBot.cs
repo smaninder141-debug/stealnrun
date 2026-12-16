@@ -38,8 +38,9 @@ namespace StealAndRun.Net
     ///              in robber colours once it takes a gun out, then search the trunk of the sedan it sits in
     ///   roe        as a cop against the host's clean robber (dev.host = target): a pistol hit, then a taser dart,
     ///              each cost the department $500 and lock my weapons for 5 s; once it has a gun out, no penalty
-    ///   clothes    as a robber against the host's cop (dev.host = guard): get heat, try the Safehouse wardrobe
-    ///              while the cop watches it (refused), then again once the cop has gone (heat cleared in 3 s)
+    ///   clothes    as a robber against the host's cop (dev.host = guard): clean, see myself in the outfit I was
+    ///              dealt; get heat (orange), try the Safehouse wardrobe while the cop watches it (refused), then
+    ///              once the cop has gone pick the outfit before the default and change into it (heat cleared in 3 s)
     ///   heat       as a robber: hold up the store until the alarm (heat 2), wait to be Spotted by the host's
     ///              cop and lost again, then try the laundromat with a bag (it refuses)
     ///   peds       as a cop against the host's clean robber (dev.host = civilian): count the pedestrians and their
@@ -57,6 +58,13 @@ namespace StealAndRun.Net
     ///              standing in its lane, carjack it, and drive off before the driver's call goes through
     ///   watchcar   as a cop (dev.host = carjack): the host carjacks an AI car; watch that car on this machine,
     ///              which owns neither the car nor the robber, as it changes hands (it must not jump anywhere)
+    ///   outfits    as a cop against the host's robber (dev.host = dresser): the pedestrians in their outfits as
+    ///              this machine draws them; the clean robber drawn exactly like a pedestrian in its outfit, orange
+    ///              with heat; after it changes clothes out of my sight, in the new outfit; and a pedestrian the host
+    ///              knocks down back in other clothes
+    ///   bust       as a robber against the host's cop (dev.host = cuffer): pick an outfit at the wardrobe without
+    ///              changing, fire beside the cop and get cuffed; how it looks on its own screen while cuffed, where
+    ///              it is when it gets up, and the clothes it comes back in
     ///   passenger  wait for a driver in the sedan, ride along and shoot the sports car from the seat
     ///   runover    drive the sedan into the other player
     ///   idle       just stand there
@@ -117,6 +125,8 @@ namespace StealAndRun.Net
                 case "witness": yield return Witnesses(); break;
                 case "theft": yield return Theft(); break;
                 case "watchcar": yield return WatchCarjack(); break;
+                case "outfits": yield return Outfits(); break;
+                case "bust": yield return Bust(); break;
                 case "idle": break;
                 default: yield return Drive(); break;
             }
@@ -609,13 +619,13 @@ namespace StealAndRun.Net
             // 1. Stand 8 m from the clean robber: it looks like a civilian here.
             _me.TeleportTo(robber.transform.position + new Vector3(8f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
             yield return new WaitForSeconds(2.5f);
-            Log($"8 m from the robber: heat={robber.Heat.Level}, looks like a civilian={robber.BodyColour == TeamColors.Civilian}");
+            Log($"8 m from the robber: heat={robber.Heat.Level}, in its outfit like a pedestrian={WearsOwnOutfit(robber)}");
 
             // 2. It takes a gun out in front of me: spotted, in robber colours.
             float deadline = Time.time + 15f;
             while (robber.Heat.Level == 0 && Time.time < deadline) yield return null;
             yield return null;
-            Log($"it took a gun out: heat={robber.Heat.Level} spotted={robber.Heat.Spotted}, in robber colours={robber.BodyColour == TeamColors.Robbers}");
+            Log($"it took a gun out: heat={robber.Heat.Level} spotted={robber.Heat.Spotted}, in robber colours={robber.Look == Look.Plain(TeamColors.Robbers)}");
 
             // 3. It gets into the sedan with a bag in the trunk: search it.
             Vehicle car = null;
@@ -705,7 +715,9 @@ namespace StealAndRun.Net
             yield return FindOther(o => cop = o);
             var heat = _me.Heat;
             var wardrobe = FindAnyObjectByType<StealAndRun.Heat.Wardrobe>();
+            var pool = mine.Outfits;
             Log($"play: me={mine.Team}, the other player is {cop.Match.Team}; wardrobe found={wardrobe != null}");
+            Log($"dealt the {pool.NameOf(mine.Outfit)}: clean (heat {heat.Level}), drawn in it on my own screen={WearsOwnOutfit(_me)}");
 
             // 1. Get some heat in front of the cop.
             _me.TeleportTo(cop.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
@@ -714,7 +726,7 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(0.3f);
             yield return FireIntoTheSky(1);
             _me.Weapons.Equip(-1);
-            Log($"fired in front of the cop: heat={heat.Level} spotted={heat.Spotted}");
+            Log($"fired in front of the cop: heat={heat.Level} spotted={heat.Spotted}, in robber colours on my own screen={_me.Look == Look.Plain(TeamColors.Robbers)}");
 
             // 2. To the wardrobe, where the cop is waiting: no change while Spotted.
             yield return new WaitForSeconds(1.5f);
@@ -732,7 +744,13 @@ namespace StealAndRun.Net
             float deadline = Time.time + 20f;
             while ((heat.Spotted || !ReferenceEquals(_me.Interactor.Current, wardrobe)) && Time.time < deadline) yield return null;
             before = heat.Level;
+            int worn = mine.Outfit, offered = mine.WardrobePick;
             Log($"the cop is gone: spotted={heat.Spotted} heat={heat.Level}, prompt \"{wardrobe.Prompt(_me)}\"");
+            // What the wheel does here (PlayerInteractor routes next / previous to the wardrobe): one step back.
+            wardrobe.Step(_me, -1);
+            int picked = mine.WardrobePick;
+            Log($"wearing the {pool.NameOf(worn)}, offered the {pool.NameOf(offered)}; picked the previous one: the {pool.NameOf(picked)}, prompt \"{wardrobe.Prompt(_me)}\"");
+            yield return new WaitForSeconds(0.5f);
             float start = Time.time;
             _me.Interactor.Hold(wardrobe, true);
             yield return new WaitForSeconds(1.5f);
@@ -741,6 +759,143 @@ namespace StealAndRun.Net
             while (heat.Level > 0 && Time.time < deadline) yield return null;
             _me.Interactor.Hold(wardrobe, false);
             Log($"changed clothes: heat {before} -> {heat.Level} after {Time.time - start:0.0} s (halfway: \"{halfway}\"), spotted={heat.Spotted}, looks clean to cops={TeamMath.LooksClean(Team.Cops, mine.Team, heat.Level)}");
+            yield return new WaitForSeconds(0.5f);
+            Log($"now in the {pool.NameOf(mine.Outfit)} (picked the {pool.NameOf(picked)}, went in wearing the {pool.NameOf(worn)}): drawn in it on my own screen={WearsOwnOutfit(_me)}");
+        }
+
+        IEnumerator Bust()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Robbers);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            PlayerAvatar cop = null;
+            yield return FindOther(o => cop = o);
+            var heat = _me.Heat;
+            var health = _me.Health;
+            var pool = mine.Outfits;
+            int worn = mine.Outfit;
+            Log($"play: me={mine.Team}, the other player is {cop.Match.Team}; dealt the {pool.NameOf(worn)}, drawn in it on my own screen={WearsOwnOutfit(_me)}");
+
+            // A pick at the wardrobe that is never used: it must not carry over to the clothes it comes back in.
+            mine.StepWardrobePick(1);
+            Log($"picked the {pool.NameOf(mine.WardrobePick)} at the wardrobe (the default was the {pool.NameOf(OutfitMath.ChangeInto(worn, -1, pool.Count))}), and did not change");
+
+            // Heat in front of the cop, then wait to be downed and cuffed.
+            _me.TeleportTo(cop.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            yield return new WaitForSeconds(2.5f);
+            _me.Weapons.Equip(0);
+            yield return new WaitForSeconds(0.3f);
+            yield return FireIntoTheSky(1);
+            _me.Weapons.Equip(-1);
+            Log($"fired beside the cop: heat={heat.Level} spotted={heat.Spotted}");
+            float deadline = Time.time + 40f;
+            while (!health.IsBusted && Time.time < deadline) yield return null;
+            yield return null;
+            Vector3 lying = _me.transform.position;
+            Log($"busted={health.IsBusted}, back in {health.BustedSecondsLeft:0.0} s: heat {heat.Level}, in robber colours on my own screen={_me.Look == Look.Plain(TeamColors.Robbers)}; "
+                + $"dealt the {pool.NameOf(mine.Outfit)} for when I am back (I was caught in the {pool.NameOf(worn)})");
+
+            int framesInOutfit = 0, frames = 0;
+            deadline = Time.time + 40f;
+            while (health.IsBusted && Time.time < deadline)
+            {
+                frames++;
+                if (_me.Look != Look.Plain(TeamColors.Robbers)) framesInOutfit++;
+                yield return null;
+            }
+            match.SpawnFor(mine, out Vector3 home, out _);
+            Log($"up again (busted={health.IsBusted}) {Vector3.Distance(_me.transform.position, home):0.00} m from my spawn point at the Safehouse, "
+                + $"{Vector3.Distance(_me.transform.position, lying):0} m from where I lay; drawn in an outfit on my own screen in {framesInOutfit} of {frames} frames cuffed");
+            yield return null;
+            yield return null;
+            Log($"now in the {pool.NameOf(mine.Outfit)}, drawn in it on my own screen={WearsOwnOutfit(_me)}, heat {heat.Level}; the wardrobe would offer the {pool.NameOf(mine.WardrobePick)} "
+                + $"(the next after it={mine.WardrobePick == OutfitMath.ChangeInto(mine.Outfit, -1, pool.Count)})");
+        }
+
+        IEnumerator Outfits()
+        {
+            var mine = _me.Match;
+            while (MatchManager.Instance == null) yield return null;
+            var match = MatchManager.Instance;
+            mine.RequestTeamRpc(Team.Cops);
+            yield return new WaitForSeconds(0.5f);
+            mine.RequestReadyRpc(true);
+            Log($"lobby: wish={mine.Wish}; waiting for the host to start");
+            while (match.Phase != MatchPhase.Play) yield return null;
+            yield return new WaitForSeconds(1f);
+            PlayerAvatar robber = null;
+            yield return FindOther(o => robber = o);
+            var pool = mine.Outfits;
+            Vector3 station = _me.transform.position;
+            Quaternion facing = _me.transform.rotation;
+            Log($"play: me={mine.Team}, in police blue on my own screen={_me.Look == Look.Plain(TeamColors.Cops)}; the other player is {robber.Match.Team}");
+
+            // 1. The pedestrians as this machine draws them.
+            var peds = Pedestrian.All;
+            var counts = new int[pool.Count];
+            int drawn = 0;
+            foreach (var p in peds)
+            {
+                if (p.Outfit < counts.Length) counts[p.Outfit]++;
+                if (WearsOwnOutfit(p)) drawn++;
+            }
+            Log($"{peds.Count} pedestrians, {drawn} drawn in their outfits; wearers per outfit: {string.Join(", ", counts)}; "
+                + $"the same pool as mine={peds.Count > 0 && peds[0].Outfits == pool}");
+
+            // 2. The clean robber, 6 m away: drawn exactly like a pedestrian in the same outfit, and no name tag.
+            _me.TeleportTo(robber.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            yield return new WaitForSeconds(2f);
+            Pedestrian twin = null;
+            foreach (var p in peds) if (p.Outfit == robber.Match.Outfit) twin = p;
+            Log($"the robber 6 m away, clean (heat {robber.Heat.Level}): in the {pool.NameOf(robber.Match.Outfit)}, drawn in it={WearsOwnOutfit(robber)}, "
+                + $"exactly like a pedestrian in it={twin != null && twin.Look == robber.Look}, name tag shown={robber.NameTagShown}");
+
+            // 3. It takes a gun out in front of me: orange, with a name tag.
+            float deadline = Time.time + 15f;
+            while (robber.Heat.Level == 0 && Time.time < deadline) yield return null;
+            yield return null;
+            Log($"it took a gun out: heat {robber.Heat.Level}, in robber colours={robber.Look == Look.Plain(TeamColors.Robbers)}, name tag shown={robber.NameTagShown}");
+
+            // 4. I leave; it changes clothes out of my sight.
+            yield return new WaitForSeconds(2f);
+            _me.TeleportTo(station, facing);
+            int before = robber.Match.Outfit;
+            Log($"back at the Station; the robber still wears the {pool.NameOf(before)} under the orange");
+            deadline = Time.time + 60f;
+            while ((robber.Heat.Level > 0 || robber.Match.Outfit == before) && Time.time < deadline) yield return null;
+            Log($"the robber changed clothes: heat {robber.Heat.Level}, the {pool.NameOf(before)} -> the {pool.NameOf(robber.Match.Outfit)}");
+
+            // 5. Back near it: the new outfit, still no name tag.
+            yield return new WaitForSeconds(1f);
+            _me.TeleportTo(robber.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            yield return new WaitForSeconds(2f);
+            Log($"the robber 6 m away again: heat {robber.Heat.Level}, drawn in the {pool.NameOf(robber.Match.Outfit)}={WearsOwnOutfit(robber)}, "
+                + $"name tag shown={robber.NameTagShown}");
+
+            // 6. The host knocks a pedestrian down: it comes back as a new passer-by, in other clothes.
+            Pedestrian downed = null;
+            deadline = Time.time + 20f;
+            while (downed == null && Time.time < deadline)
+            {
+                foreach (var p in peds) if (p.IsDown) downed = p;
+                yield return null;
+            }
+            if (downed == null) { Log("no pedestrian went down"); yield break; }
+            int was = downed.Outfit, life = downed.Life;
+            Log($"a pedestrian is down, in the {pool.NameOf(was)}");
+            deadline = Time.time + 40f;
+            while (downed.Life == life && Time.time < deadline) yield return null;
+            yield return new WaitForSeconds(0.5f);
+            Array.Clear(counts, 0, counts.Length);
+            foreach (var p in peds) if (p.Outfit < counts.Length) counts[p.Outfit]++;
+            Log($"it came back as a new passer-by: the {pool.NameOf(was)} -> the {pool.NameOf(downed.Outfit)}, drawn in it={WearsOwnOutfit(downed)}; "
+                + $"wearers per outfit: {string.Join(", ", counts)}");
         }
 
         IEnumerator Pedestrians()
@@ -761,7 +916,7 @@ namespace StealAndRun.Net
 
             // 1. What this client sees: every pedestrian, a pose about 10 times a second, smoothed in between.
             int posesBefore = 0, civilian = 0;
-            foreach (var p in peds) { posesBefore += p.PosesReceived; if (p.BodyColour == TeamColors.Civilian) civilian++; }
+            foreach (var p in peds) { posesBefore += p.PosesReceived; if (WearsOwnOutfit(p)) civilian++; }
             var watched = NearestPedestrian(_me.transform.position, 0f);
             Vector3 last = watched.transform.position;
             float t0 = Time.time, path = 0f, maxStep = 0f;
@@ -778,17 +933,18 @@ namespace StealAndRun.Net
             }
             int posesAfter = 0;
             foreach (var p in peds) posesAfter += p.PosesReceived;
-            Log($"I see {peds.Count} pedestrians, {civilian} in civilian colours; {(posesAfter - posesBefore) / (peds.Count * (Time.time - t0)):0.0} poses a second each; "
+            Log($"I see {peds.Count} pedestrians, {civilian} drawn in their outfits; {(posesAfter - posesBefore) / (peds.Count * (Time.time - t0)):0.0} poses a second each; "
                 + $"the nearest ({watched.Mood}) moved {path:0.0} m in 3 s, at most {maxStep:0.000} m in a frame, still in {still} of {frames} frames");
 
             // 2. A clean robber looks like one of them: no name tag. With a gun out it is a robber again.
             _me.TeleportTo(robber.transform.position + new Vector3(6f, 0.1f, 0f), Quaternion.Euler(0f, -90f, 0f));
             yield return new WaitForSeconds(2f);
-            Log($"the robber 6 m away, clean: heat {robber.Heat.Level}, name tag shown={robber.NameTagShown}, civilian colours={robber.BodyColour == TeamColors.Civilian}");
+            Log($"the robber 6 m away, clean: heat {robber.Heat.Level}, name tag shown={robber.NameTagShown}, in its outfit={WearsOwnOutfit(robber)}");
             float deadline = Time.time + 15f;
             while (robber.Heat.Level == 0 && Time.time < deadline) yield return null;
             yield return null;
-            Log($"the robber took a gun out: heat {robber.Heat.Level}, name tag shown={robber.NameTagShown}, civilian colours={robber.BodyColour == TeamColors.Civilian}");
+            Log($"the robber took a gun out: heat {robber.Heat.Level}, name tag shown={robber.NameTagShown}, in its outfit={WearsOwnOutfit(robber)}, "
+                + $"in robber colours={robber.Look == Look.Plain(TeamColors.Robbers)}");
             yield return new WaitForSeconds(3f);
 
             // 3. A drawn gun 5 m from a pedestrian: they panic and run (as seen here).
@@ -1548,6 +1704,19 @@ namespace StealAndRun.Net
         }
 
         static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+
+        /// <summary>Drawn on this machine exactly in the outfit it wears (read back from the renderers).</summary>
+        internal static bool WearsOwnOutfit(PlayerAvatar who)
+        {
+            var def = who.Match.Outfits != null ? who.Match.Outfits.Get(who.Match.Outfit) : null;
+            return def != null && who.Look == def.Look;
+        }
+
+        internal static bool WearsOwnOutfit(Pedestrian who)
+        {
+            var def = who.Outfits != null ? who.Outfits.Get(who.Outfit) : null;
+            return def != null && who.Look == def.Look;
+        }
         static Vector3 Flatten(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
         /// <summary>The nearest pedestrian walking calmly at least <paramref name="minDistance"/> away.</summary>

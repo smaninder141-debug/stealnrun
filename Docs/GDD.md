@@ -35,7 +35,7 @@ Every feature must serve at least one pillar, otherwise it goes to `IDEAS.md`.
 
 1. **Steal → Run → Sell.** Loot is worth nothing until it is fenced, and a fence will not deal with someone the police are chasing. Every robbery therefore creates a getaway. This is the loop the whole game is tuned around.
 2. **Greed versus speed.** Loot is physical bags. One bag on foot slows you. More bags need a bigger, slower car, more crew, or more trips.
-3. **Hide in plain sight.** A robber with no heat looks like any AI civilian to the cops. Crime, witnesses and visible loot blow that cover. Cops must find the wolves among the sheep; robbers must act normal until they don't.
+3. **Hide in plain sight.** A robber with no heat looks like any AI civilian to the cops: they wear the same clothes. Crime, witnesses and visible loot blow that cover. Cops must find the wolves among the sheep; robbers must act normal until they don't.
 4. **A city that reacts.** Civilians witness and call it in, traffic gets in the way, AI police escalate with heat. The city is a system, not a backdrop.
 5. **Every system feeds the loop.** Cars, guns, garages and fences each have one clear job in Steal → Run → Sell. Nothing is a side game.
 
@@ -45,7 +45,7 @@ Every feature must serve at least one pillar, otherwise it goes to `IDEAS.md`.
 `Lobby → Prep (30 s) → Play (15:00) → Results (20 s) → Lobby`
 
 - **Lobby:** players join by code, pick a team or auto-balance, ready up. Host sets options (match length, target, AI density).
-- **Prep:** robbers spawn at the Safehouse, cops at the Police Station. Everyone picks a starting loadout. Robbers cannot commit crimes yet.
+- **Prep:** robbers spawn at the Safehouse, cops at the Police Station. Everyone picks a starting loadout. Robbers cannot commit crimes yet. Each robber starts the match in an outfit from the civilians' (section 9.2), dealt so that as few robbers as possible share one.
 - **Play:** the loop.
 - **Results:** winner, scoreboard, awards (Biggest Score, Top Cop, Getaway Driver, Most Wanted).
 - Nobody can fire, tase or cuff during Prep or Results.
@@ -153,7 +153,7 @@ Each robber has **heat 0–5**. Heat is how hard the city is looking for you.
 **Faster ways down:** respray at a garage (section 8.2), or change clothes at the Safehouse (clears all heat; not while Spotted).
 - Changing clothes: hold Interact for **3 s** at the Safehouse wardrobe, within **1.8 m** of its doors. Only a robber with heat, on foot, while the match is being played; one robber at a time.
   - It does not start while you are Spotted, and being Spotted during the 3 s stops it. A cop who can see you when it finishes stops it too.
-  - It clears heat only: bags, weapons and hot cars stay as they are. The outfits to pick from are the civilians' (section 9.2), once civilians exist.
+  - It clears heat and changes your outfit; bags, weapons and hot cars stay as they are. You come out in another of the civilians' outfits (section 9.2), never the one you went in with: the next one in the pool after yours, unless you pick another first with next / previous (scroll, D-pad left / right) while the change is offered. The prompt names it: "Hold E — change into the Grey Hoodie (clears heat 2) · scroll for other clothes".
 
 ### 4.4 Fences (pillar 1)
 Loot only counts when sold.
@@ -176,8 +176,8 @@ Loot only counts when sold.
 - At 0 health a robber is **Downed** for 20 s: can crawl, cannot act.
 - A teammate **revives** in 4 s (back at 40 health).
 - A cop **cuffs** in 2 s, from within 2.2 m, by holding Interact. A tased robber (stunned 4 s) can be cuffed without being shot. The cuffing stops if the robber gets up, or the cop moves away, is downed or stunned.
-- While busted the robber lies where they were caught and cannot move, act or be hurt.
-- Cuffed, or the timer runs out → **Busted**: bags dropped, 30 % of wallet lost, bail off the Crew Take, respawn at the Safehouse after 15 s with heat 0.
+- While busted the robber lies where they were caught and cannot move, act or be hurt. They lie in robber colours, never in their outfit, though their heat is 0.
+- Cuffed, or the timer runs out → **Busted**: bags dropped, 30 % of wallet lost, bail off the Crew Take, respawn at the Safehouse after 15 s with heat 0, in other clothes: the outfit the fewest other robbers wear, never the one they were caught in. They get up only once they are at the Safehouse, so the cop who caught them never sees what they come back in.
 
 ## 5. The cop loop
 
@@ -191,7 +191,7 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
 - **Clean robbers are invisible.** A robber at heat 0 has no nameplate and no map marker and looks like a civilian. Cops can expose them:
   - **See the evidence:** looking at a player who has a weapon out or a bag on their back for 1 s spots them (heat becomes at least 1).
   - **Search a trunk:** hold Interact on a stopped car's trunk for 3 s. Bags inside → the occupants get heat 3.
-  - On a cop's screen a clean robber wears the civilian colour; once they have heat they wear the robbers' orange. Robbers always see each other in orange.
+  - On a cop's screen a clean robber wears their outfit, drawn exactly like a pedestrian in the same clothes; once they have heat they wear the robbers' orange, head to foot. Robbers always see each other in orange, and a robber sees themselves as the cops see them. Cops wear police blue. In the Lobby everyone wears their team colour.
   - "Looking at" means the same line of sight as being Spotted (a cop who is up, within 60 m, nothing solid between); which way the cop faces does not matter. The second must be unbroken. Exposed this way, or by a search, the robber is also Spotted.
   - A trunk search needs a cop on foot at the back of the car, the car going slower than **5 km/h**, and the match being played; one cop at a time per car. It takes nothing out; the cop learns how many bags are inside. Bags in an empty car give nobody heat.
 - **Rules of engagement:** damaging a civilian or a clean player costs the department $500 and locks the cop's weapons for 5 s. Cops must be sure before they shoot.
@@ -222,6 +222,8 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
 | Siren (cop at the wheel) | Q | D-pad up |
 | Map · Scoreboard | M · Tab | Back · hold Back |
 | Voice / ping | V / middle mouse | LB |
+
+At the Safehouse wardrobe, while a change of clothes is offered, next / previous pick the outfit instead of switching weapons (section 4.3).
 
 ### 6.2 Movement
 
@@ -316,17 +318,17 @@ Drive in; the door closes behind you. Not usable while Spotted.
 Cops use the **Station motor pool**: free cruiser, Police SUV for $3,000 of budget, free repairs.
 
 ### 8.3 Safehouse and Station
-Team spawn points. Safehouse: change clothes (clear heat), free pistol and crowbar. Station: armory, motor pool. Each side's base is a no-fire zone for the other side's weapons within 20 m (no spawn camping).
+Team spawn points. Safehouse: change clothes (clear heat, another outfit), free pistol and crowbar. Station: armory, motor pool. Each side's base is a no-fire zone for the other side's weapons within 20 m (no spawn camping).
 
 ## 9. The living city
 
 ### 9.1 Civilians
 - About **40 pedestrians** on sidewalks and in parks, **25 traffic cars** on a lane network obeying lights.
 - Reactions: gunfire or a visible weapon → panic and flee. Car coming → dodge.
-- **Pedestrians** walk the sidewalks and crossings at the players' walk pace (2.2 m/s) and run at their run pace (5 m/s). They wear the civilian colour, which is also how a clean robber looks to a cop (section 5).
+- **Pedestrians** walk the sidewalks and crossings at the players' walk pace (2.2 m/s) and run at their run pace (5 m/s). Each wears an outfit from the civilians' pool (section 9.2), dealt evenly: five of them in each outfit. That is also how a clean robber looks to a cop (section 5).
   - **Panic:** a shot fired within **40 m**, or a drawn weapon they can see within **20 m**, makes them run **25 m** away from it, again and again, for **8 s**. Then they calm down and walk on from the nearest sidewalk point. Any hit panics them too. A robber's crime they can see makes them a witness instead (below).
   - **Dodge:** a car going faster than **15 km/h** whose path passes within **2.5 m** of them in the next **2 s** makes them step **3.5 m** aside, square to its path, at a run; **1.2 s** later they carry on.
-  - **Harm:** they have **100** health. Bullets hurt them as they hurt players; a car hits them at the same speeds (section 6.3: knocked about from 8 km/h, down at 60 km/h). At 0 they lie on the ground for **20 s**, then are back on their feet as a new passer-by somewhere at least **60 m** from every player (or as far from them as the sidewalks go).
+  - **Harm:** they have **100** health. Bullets hurt them as they hurt players; a car hits them at the same speeds (section 6.3: knocked about from 8 km/h, down at 60 km/h). At 0 they lie on the ground for **20 s**, then are back on their feet as a new passer-by somewhere at least **60 m** from every player (or as far from them as the sidewalks go), in the outfit the fewest other pedestrians wear (ties at random, their own included). After the even deal that is the outfit they had on; they change only to fill an outfit that has fallen short, so no outfit ever has fewer wearers than the deal gave it.
   - Running one over is a hit-and-run (section 4.3). Any harm a cop does to one breaks the rules of engagement (section 5).
 - **Traffic** keeps to the right at about **50 km/h** (each driver up to **10 %** faster or slower). It slows for bends (at most **3.5 m/s²** sideways) and brakes at **4 m/s²** for what is ahead: it stays **2.5 m** behind the car in front and stops short of anyone in its lane or about to step into it.
   - **Lights:** each junction gives its roads green in turn: **14 s** for the main road, **8 s** for the side road, each followed by **3 s** amber and **1.5 s** all red. On amber a driver stops if they can at that braking, and otherwise goes. They stop about 1 m short of the line.
@@ -341,7 +343,20 @@ Team spawn points. Safehouse: change clothes (clear heat), free pistol and crowb
 - Clerks and residents are special civilians tied to targets (section 4.1).
 
 ### 9.2 Blending in (pillar 3)
-- Player robbers choose from the same outfits AI civilians wear. Walking at civilian pace, driving with traffic and stopping at lights is real camouflage.
+- Robbers wear the same outfits as the pedestrians: each is dealt one at the start of the match (section 3.1), can change into another at the Safehouse wardrobe (section 4.3), and comes back from a bust in another (section 4.5). Walking at civilian pace, driving with traffic and stopping at lights is real camouflage.
+- The pool has **8** outfits. In the greybox an outfit is a top (body and head) and trousers in everyday colours. None is close to a reserved colour (section 12), in shade or in sun; no top is close to a loot bag's colour or a witness's phone, and every top is clearly different from every other. The 40 pedestrians are dealt five to an outfit and every outfit keeps at least five (section 9.1), so a clean robber is never the only one dressed like that.
+
+| Outfit | Top | Trousers |
+|---|---|---|
+| Black Jacket | black | stone |
+| Grey Hoodie | light grey | charcoal |
+| Lilac Sweater | lilac | black |
+| Rose Shirt | dusty rose | sand |
+| Leaf Windbreaker | leaf green | smoke grey |
+| Jade Track Top | jade | black |
+| Olive Field Jacket | dark olive | stone |
+| Pistachio Polo | pistachio | pine green |
+
 - Tells a sharp cop can read: running, sprinting, jumping fences, driving on the wrong side, carrying a bag, loitering at a target.
 
 ### 9.3 AI police
@@ -393,7 +408,7 @@ One city, about **700 × 700 m**, built on a 10 m block grid with a river throug
 ## 12. Art and audio direction
 
 - **Style:** chunky low-poly, flat colour, strong silhouettes, daytime with long warm shadows. Readable at speed.
-- **Reserved colours:** robbers' team colour orange, cops blue, loot gold, interactables white outline, heat red. Clean robbers have **no** team colour visible to cops.
+- **Reserved colours:** robbers' team colour orange, cops blue, loot gold, interactables white outline, heat red. Clean robbers have **no** team colour visible to cops. The civilians' outfits (section 9.2) keep clear of all of these.
 - **Audio as information:** alarms are positional and audible two blocks away; sirens announce cops; each heat level has a sting; music has a calm layer and a pursuit layer that follows your Spotted state.
 - Greybox with primitives until the game is proven fun (ROADMAP phase C).
 

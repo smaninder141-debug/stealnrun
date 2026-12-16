@@ -94,7 +94,7 @@ namespace StealAndRun.Tests
                 start[p] = p.transform.position;
                 Assert.AreEqual(PedestrianMood.Walking, p.Mood);
                 Assert.AreEqual(Rules.civilians.health, p.Health);
-                Assert.AreEqual(TeamColors.Civilian, p.BodyColour, "civilian clothes, the look of a clean robber to a cop");
+                Assert.AreEqual(p.Outfits.Get(p.Outfit).Look, p.Look, "in an outfit from the pool, the look of a clean robber to a cop");
             }
 
             yield return new WaitForSeconds(3f);
