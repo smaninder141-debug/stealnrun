@@ -177,5 +177,87 @@ namespace StealAndRun.AI
             roundsLeftAfterShot > 0
                 ? now + Mathf.Max(fireInterval, shotSeconds)
                 : now + Mathf.Max(fireInterval, reloadSeconds);
+
+        // ------------------------------------------------------------ cruisers (GDD §9.3)
+
+        /// <summary>
+        /// GDD §9.3: whether a cruiser whose front bumper is at (<paramref name="x"/>, <paramref name="z"/>) in the frame of
+        /// the robber's car (x to its right, z forward, from its middle) is alongside that car's rear quarter, where steering
+        /// into it spins it (a PIT): level with its rear wheel, up to just short of its middle, beside it and close, not on
+        /// top of it. Further back the cruiser would turn in behind the car and miss it.
+        /// </summary>
+        public static bool InPitWindow(float x, float z, float halfLength, float halfWidth, float myHalfWidth)
+        {
+            float side = Mathf.Abs(x);
+            return z >= -halfLength * 0.8f && z <= halfLength * 0.1f
+                && side >= halfWidth + myHalfWidth * 0.5f && side <= halfWidth + myHalfWidth + 2f;
+        }
+
+        /// <summary>
+        /// GDD §9.3: whether a touch at (<paramref name="x"/>, <paramref name="z"/>) in the frame of the robber's car (x to
+        /// its right, z forward, from its middle) is a PIT's: on the side of its rear quarter, not its back bumper or its front half.
+        /// </summary>
+        public static bool IsPitTouch(float x, float z, float halfLength, float halfWidth) =>
+            z <= halfLength * 0.1f && z >= -halfLength * 1.05f && Mathf.Abs(x) >= halfWidth * 0.6f;
+
+        /// <summary>
+        /// The push (N s) across a car at <paramref name="lever"/> m from its middle that sets it turning at
+        /// <paramref name="spinRadians"/> rad/s, for a car of yaw inertia <paramref name="yawInertia"/> kg m²: the turn a
+        /// push gives is push times lever over inertia. Nothing too close to the middle, where it would only shove the car.
+        /// </summary>
+        public static float PitImpulse(float spinRadians, float yawInertia, float lever) =>
+            lever < 0.5f || spinRadians <= 0f || yawInertia <= 0f ? 0f : spinRadians * yawInertia / lever;
+
+        /// <summary>GDD §9.3: from taser heat a cruiser PITs a robber's car going at least <paramref name="pitMinKmh"/>; a slower one it rams head on.</summary>
+        public static bool Pits(float carKmh, float pitMinKmh) => carKmh >= pitMinKmh;
+
+        /// <summary>
+        /// The impulse (N s) between two cars of mass <paramref name="me"/> and <paramref name="them"/> closing at
+        /// <paramref name="closing"/> m/s along the contact normal, as two free bodies with restitution
+        /// <paramref name="restitution"/>: (1 + e) m1 m2 / (m1 + m2) times the closing speed. Nothing if they are not closing.
+        /// </summary>
+        public static float RamImpulse(float me, float them, float closing, float restitution) =>
+            closing <= 0f || me <= 0f || them <= 0f ? 0f : (1f + restitution) * me * them / (me + them) * closing;
+
+        /// <summary>
+        /// The share of a steady push a car of mass <paramref name="them"/> takes from one of mass <paramref name="me"/>
+        /// pressing on it, of what the pusher would put into a wall: pushing a free car, the engine moves both, so the
+        /// car pushed takes m_them / (m_me + m_them) of it.
+        /// </summary>
+        public static float PressShare(float me, float them) => me + them <= 0f ? 0f : them / (me + them);
+
+        /// <summary>
+        /// GDD §9.3, an officer with a cruiser on foot: back to the car once the job is better done by car. Nothing to do
+        /// (patrol); the robber it is after more than <paramref name="remountRange"/> away, or driving off faster than it
+        /// runs; a search circle more than <paramref name="remountRange"/> off. A cuff or a recovery is finished on foot.
+        /// <paramref name="distance"/> is to the robber, or to the edge of the search circle.
+        /// </summary>
+        public static bool BackToCar(PoliceState job, float distance, bool targetDrivingOff, float remountRange)
+        {
+            switch (job)
+            {
+                case PoliceState.Patrol: return true;
+                case PoliceState.Pursue: return targetDrivingOff || distance > remountRange;
+                case PoliceState.Search: return distance > remountRange;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// GDD §9.3, an officer in its cruiser: whether this job is done on foot once the car has stopped within
+        /// dismountRange of it. A robber on foot, a robber to cuff, a bag, a search: yes. A robber in a car: only once that
+        /// car has stood still long enough within dismountRange of the cruiser (from taser heat). Patrol: never.
+        /// </summary>
+        public static bool GetsOutFor(PoliceState job, bool targetInCar, bool carStoodStill)
+        {
+            switch (job)
+            {
+                case PoliceState.Pursue: return !targetInCar || carStoodStill;
+                case PoliceState.Cuff:
+                case PoliceState.Recover:
+                case PoliceState.Search: return true;
+                default: return false;
+            }
+        }
     }
 }

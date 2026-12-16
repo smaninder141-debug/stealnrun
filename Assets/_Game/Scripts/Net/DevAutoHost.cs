@@ -43,8 +43,10 @@ namespace StealAndRun.Net
             if (!UnderTest && !DevPoliceAllowed())
             {
                 StealAndRun.AI.PoliceSpawner.Enabled = false;
-                Debug.Log("[Police] None this session: a dev check other than \"police\" is set (dev.host, dev.bot or -bot)");
+                Debug.Log("[Police] None this session: a dev check other than \"police\" or \"cruiser\" is set (dev.host, dev.bot or -bot)");
             }
+            // The police check stages officers on foot: no cruiser then (GDD §9.3's cruisers have a check of their own).
+            if (!UnderTest) StealAndRun.AI.PoliceSpawner.Cruisers = DevHost.Mode != "police";
             if (connection.StartHost())
             {
                 if (DevHost.Mode != null && !UnderTest) gameObject.AddComponent<DevHost>();
@@ -76,8 +78,8 @@ namespace StealAndRun.Net
             return AllowsPolice(i + 1 < args.Length && !args[i + 1].StartsWith("-") ? args[i + 1] : "drive");
         }
 
-        /// <summary>No dev mode set, or the police check's own.</summary>
-        static bool AllowsPolice(string mode) => string.IsNullOrEmpty(mode) || mode == "police";
+        /// <summary>No dev mode set, or the police checks' own.</summary>
+        static bool AllowsPolice(string mode) => string.IsNullOrEmpty(mode) || mode == "police" || mode == "cruiser";
 #endif
     }
 }

@@ -29,6 +29,9 @@ namespace StealAndRun.Tests
         /// <summary>AI police officers (GDD §9.3) are not spawned unless a test class is about them, so an officer's eyes
         /// or force cannot change a robber's heat or health in the middle of another test.</summary>
         protected virtual bool WithPolice => false;
+        /// <summary>With police, officers in cruisers too (GDD §9.3) only where a test class is about them: the tests of
+        /// officers on foot count and place the officers on foot.</summary>
+        protected virtual bool WithCruisers => false;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -36,6 +39,7 @@ namespace StealAndRun.Tests
             StealAndRun.AI.TrafficSpawner.Enabled = WithTraffic;
             StealAndRun.Heat.Witness.Enabled = WithWitnesses;
             StealAndRun.AI.PoliceSpawner.Enabled = WithPolice;
+            StealAndRun.AI.PoliceSpawner.Cruisers = WithCruisers;
             // The test, not dev keys left in this editor's PlayerPrefs, decides what DevAutoHost's session has.
             StealAndRun.Net.DevAutoHost.UnderTest = true;
 
@@ -86,6 +90,7 @@ namespace StealAndRun.Tests
             }
             // Only now: with the server gone, no officer can spawn into the session being shut down.
             StealAndRun.AI.PoliceSpawner.Enabled = true;
+            StealAndRun.AI.PoliceSpawner.Cruisers = true;
             StealAndRun.Net.DevAutoHost.UnderTest = false;
             yield return null;
         }

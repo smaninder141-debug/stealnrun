@@ -44,6 +44,7 @@ namespace StealAndRun.Vehicles
         {
             distance = trunk.DistanceFrom(who.transform.position + Vector3.up * 0.9f);
             if (!IsSpawned || !MatchManager.PlayingNow || vehicle.Locked) return false; // a locked trunk is shut and empty
+            if (vehicle.AiPolice) return false; // an AI officer's own car (GDD §9.3)
             if (who.Match.Team != Team.Cops || who.CurrentVehicle != null || !who.Health.CanAct) return false;
             if (_cop.Value != NoOne && _cop.Value != who.OwnerClientId) return false;
             if (vehicle.Motor.GroundSpeedKmh > balance.heat.searchMaxSpeedKmh) return false;

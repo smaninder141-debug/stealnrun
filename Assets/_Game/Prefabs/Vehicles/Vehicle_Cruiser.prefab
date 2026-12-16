@@ -690,6 +690,8 @@ GameObject:
   - component: {fileID: 6128190022845492056}
   - component: {fileID: 8900760774732483985}
   - component: {fileID: 1626849319778488691}
+  - component: {fileID: 1399737115006543241}
+  - component: {fileID: 7040508915905726025}
   m_Layer: 7
   m_Name: Vehicle_Cruiser
   m_TagString: Untagged
@@ -964,6 +966,42 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   vehicle: {fileID: 8077214086562847960}
   lightBar: {fileID: 5987339113116354406}
+--- !u!114 &1399737115006543241
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7662277912821275677}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 273fa976f86373041a0ca66f76d7038a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.AI.TrafficCar
+  ShowTopMostFoldoutHeaderGroup: 1
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
+  vehicle: {fileID: 8077214086562847960}
+  motor: {fileID: 638926428245177636}
+  health: {fileID: 6975341572766551509}
+--- !u!114 &7040508915905726025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7662277912821275677}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cc7f82a9c296fd4cb588697f35af40b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.AI.PoliceCruiser
+  ShowTopMostFoldoutHeaderGroup: 1
+  balance: {fileID: 11400000, guid: 178d3130ffd270141bbc827ceb61e7f8, type: 2}
+  vehicle: {fileID: 8077214086562847960}
+  motor: {fileID: 638926428245177636}
+  health: {fileID: 6975341572766551509}
+  traffic: {fileID: 1399737115006543241}
+  siren: {fileID: 1626849319778488691}
 --- !u!1 &7701767489655934900
 GameObject:
   m_ObjectHideFlags: 0

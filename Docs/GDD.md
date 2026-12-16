@@ -400,6 +400,18 @@ AI units patrol on foot and in cruisers and respond to heat. They are the baseli
 - **Harm:** **100** health. Bullets and cars hurt them as they hurt a player (a car can knock one over for the same 1.5 s: it still sees, but does nothing). Hitting one with a shot is shooting at police, downing one is downing an officer, running one over is a hit-and-run, each witnessed by that officer; downing one counts as a down for the robber. A downed officer lies **10 s**, then is back at the Station, whole. A player cop's taser does nothing to them, and nobody revives them. They dodge cars as pedestrians do.
 - In the Lobby and at Prep they are back at the Station.
 
+**Officers in cruisers**
+- A unit in a cruiser is one officer and its own car. Until the dispatcher sends units by the table above, **1** cruiser starts on the road by the Station with its officer at the wheel, besides the 2 on foot.
+- In the car the officer sees as on foot, from the driver's seat, and chooses its job the same way. Out of the car it is an officer on foot in everything (above). In the car it cannot be shot, tased, tackled or run over: shots hit the car, and a shot that hits a cruiser with its officer in it is shooting at police. Nobody else gets into an AI cruiser or uses its trunk, with its officer in it or not.
+- **In the car, by job:**
+  - **Patrol:** drive the roads as traffic does (section 9.1: lanes, lights, giving way), siren off.
+  - **Pursue** a robber on foot, or **cuff** one or **recover** a bag: drive there, stop within **15 m** and get out.
+  - **Pursue** a robber in a car. At heat 1 the officer follows **25 m** behind, siren off. From heat 2, siren on, it closes in and rams: alongside the car's rear quarter at over **30 km/h** it steers into it (a PIT: its touch on the side of the rear quarter sets the car turning at **120°/s**, tail away from the cruiser); a slower car it drives into head on, at **15 km/h** more than that car's speed. A robber's car standing still within 15 m is not rammed again: once it has stood still for **2 s**, the officer stops and gets out.
+  - **Search** a circle: drive to the last known position, get out and search on foot.
+- **Siren:** on while it drives after a robber, or to cuff one, from heat 2; off on patrol, on a search, to recover a bag, at heat 1 and once it is parked. With the siren on it drives through red lights and gives way to nobody, but it still brakes for people and for every car but the one it rams. It never runs anyone over on purpose.
+- **Back in the car:** on foot, it walks back to its cruiser and drives on once its job is better done by car: nothing to do on foot (patrol), the robber it is after or the search circle is more than **40 m** away, or the robber drives off faster than it runs.
+- **Rams** hurt both cars as crashes do (section 7). A cruiser at 0 health burns like any car: the officer gets out and works on foot. A downed officer is back at the Station with its cruiser (a new one if it burned), and so is everything at the Lobby and at Prep.
+
 ## 10. The map — Brightwater
 
 One city, about **700 × 700 m**, built on a 10 m block grid with a river through the middle.

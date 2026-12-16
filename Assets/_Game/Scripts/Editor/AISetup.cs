@@ -248,6 +248,15 @@ namespace StealAndRun.EditorTools
         /// The AI officers' spawner for the Sandbox (GDD §9.3): four Station points beside the human cops' own, on which
         /// it puts police.footUnits officers once the server is listening.
         /// </summary>
+        /// <summary>The AI officers' cruiser (GDD §9.3): the Cruiser prefab, which VehicleSetup gives a PoliceCruiser.</summary>
+        internal static PoliceCruiser CruiserPrefab()
+        {
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Vehicles/Vehicle_Cruiser.prefab");
+            var cruiser = go != null ? go.GetComponent<PoliceCruiser>() : null;
+            if (cruiser == null) throw new System.InvalidOperationException("Vehicle_Cruiser.prefab has no PoliceCruiser: run Setup/Vehicle Prefabs first");
+            return cruiser;
+        }
+
         internal static void AddSandboxPolice()
         {
             var prefab = BuildPoliceUnitPrefab();
@@ -266,6 +275,7 @@ namespace StealAndRun.EditorTools
 
             ProjectSetup.Set(spawner, "balance", balance);
             ProjectSetup.Set(spawner, "prefab", prefab);
+            ProjectSetup.Set(spawner, "cruiserPrefab", CruiserPrefab());
             var so = new SerializedObject(spawner);
             var pointArray = so.FindProperty("points");
             if (pointArray == null) throw new System.InvalidOperationException("PoliceSpawner has no serialized field 'points'");

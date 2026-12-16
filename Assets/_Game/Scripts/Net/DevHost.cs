@@ -41,6 +41,11 @@ namespace StealAndRun.Net
     ///           corner. For heat 1, 2 and 3 in turn put an AI officer 15 m from the bot's robber in plain view and give
     ///           the robber that heat; log every second what the officers and the robber do, and a summary per stage;
     ///           then drop a bag in front of an officer and log until it is recovered; then end Play (the bot's "police")
+    ///   cruiser take the cops; once the match is on turn robber (dev only) and wait in a far corner, the officers on
+    ///           foot sent away. Once the bot's robber sits in its sedan on the north lane, put the AI cruiser 9 m
+    ///           behind it; heat 1 for 8 s (it should follow, siren off), then heat 2 (siren, PIT once the robber drives
+    ///           off, out of the car once the sedan has stood still). Log every second the cruiser's order, gap, speed,
+    ///           siren and rams as the server has them, its officer, and the sedan; then end Play (the bot's "cruiser")
     /// </summary>
     public sealed class DevHost : MonoBehaviour
     {
@@ -88,6 +93,92 @@ namespace StealAndRun.Net
             else if (Mode == "dresser") yield return DresserSide(me);
             else if (Mode == "cuffer") yield return CufferSide(me);
             else if (Mode == "police") yield return PoliceSide(me);
+            else if (Mode == "cruiser") yield return CruiserSide(me);
+        }
+
+        /// <summary>The host stages the AI cruiser's chase of the bot's robber in a car, and logs it as the server has it.</summary>
+        IEnumerator CruiserSide(PlayerAvatar me)
+        {
+            PlayerAvatar robber = null;
+            while (robber == null)
+            {
+                foreach (var avatar in PlayerAvatar.All) if (avatar != me) robber = avatar;
+                yield return null;
+            }
+            var match = MatchManager.Instance;
+            var rules = match.Balance;
+            me.Match.ServerSetTeam(Team.Robbers); // dev only: no human cop's eyes in this check
+            me.TeleportTo(PoliceCorner, Quaternion.identity);
+            AI.PoliceUnit officer = null;
+            foreach (var o in AI.PoliceUnit.All) if (o != null && o.Cruiser != null) officer = o;
+            if (officer == null)
+            {
+                Debug.Log("[Host] no AI cruiser this session: set dev.bot to \"cruiser\" too (DevAutoHost keeps police away for any other check)");
+                yield break;
+            }
+            foreach (var o in new System.Collections.Generic.List<AI.PoliceUnit>(AI.PoliceUnit.All))
+                if (o != officer) o.NetworkObject.Despawn(true); // dev only: the cruiser's officer alone
+            var cruiser = officer.Cruiser;
+            Debug.Log($"[Host] cruiser check: {officer.OfficerName} in its cruiser {(officer.InCar ? "at the wheel" : "out")}, the officers on foot sent away; waiting for the robber in the sedan on the north lane");
+
+            var graph = AI.LaneGraph.Instance;
+            Vector3 start = graph.PointOn(DevBot.CruiserLane, DevBot.CruiserStart);
+            float deadline = Time.time + 90f;
+            while (Time.time < deadline && !(robber.CurrentVehicle != null && Flat(robber.CurrentVehicle.transform.position, start) < 3f
+                                             && robber.CurrentVehicle.Motor.GroundSpeedKmh < 1f))
+                yield return null;
+            var car = robber.CurrentVehicle;
+            if (car == null) { Debug.Log("[Host] the robber never sat in a car on the lane: check over"); yield break; }
+            yield return new WaitForSeconds(1.5f);
+            cruiser.ServerPlaceOn(DevBot.CruiserLane, DevBot.CruiserStart - 9f);
+            Debug.Log($"[Host] the robber's {car.Def.displayName} is on the lane, owned by client {car.OwnerClientId} (kinematic here: {car.Motor.Body.isKinematic}); "
+                + $"the cruiser placed {Flat(cruiser.transform.position, car.transform.position):0.0} m behind it");
+            yield return new WaitForSeconds(1f);
+
+            Heat.HeatSystem.Instance.ServerSetLevel(robber, 1, car.transform.position);
+            Debug.Log("[Host] heat 1: the cruiser should follow, siren off");
+            yield return CruiserLog(officer, cruiser, car, 8f);
+
+            Heat.HeatSystem.Instance.ServerSetLevel(robber, 2, car.transform.position);
+            Debug.Log("[Host] heat 2: siren on, PIT once the robber drives off, out of the car once the sedan stands still");
+            yield return CruiserLog(officer, cruiser, car, 30f, stopWhenOut: true);
+            yield return CruiserLog(officer, cruiser, car, 4f);
+            Debug.Log($"[Host] cruiser check done: {cruiser.RamContacts} ram contacts, {cruiser.PitsLanded} PITs, the sedan's health {car.Health.Current:0}/{car.Def.durability:0}, "
+                + $"the officer {(officer.InCar ? "still in the car" : "out on foot")}; ending Play, so the bot stops too");
+            match.ServerSkipPhase();
+        }
+
+        /// <summary>Once a second for <paramref name="seconds"/>: the cruiser, its officer and the robber's car as the server has them.</summary>
+        static IEnumerator CruiserLog(AI.PoliceUnit officer, AI.PoliceCruiser cruiser, Vehicle car, float seconds, bool stopWhenOut = false)
+        {
+            float end = Time.time + seconds, next = Time.time;
+            bool wasPitting = false, wasIn = officer.InCar;
+            int contacts = cruiser.RamContacts;
+            while (Time.time < end && cruiser != null && car != null)
+            {
+                if (cruiser.Pitting && !wasPitting)
+                    Debug.Log($"[Host] PIT: the sedan at {car.Motor.GroundSpeedKmh:0} km/h, {Flat(cruiser.transform.position, car.transform.position):0.0} m");
+                wasPitting = cruiser.Pitting;
+                if (cruiser.RamContacts != contacts)
+                {
+                    contacts = cruiser.RamContacts;
+                    Debug.Log($"[Host] ram contact #{contacts}: the sedan at {car.Motor.GroundSpeedKmh:0} km/h, health {car.Health.Current:0}");
+                }
+                if (officer.InCar != wasIn)
+                {
+                    wasIn = officer.InCar;
+                    Debug.Log($"[Host] {officer.OfficerName} {(wasIn ? "got back in" : "got out")}, {Flat(officer.transform.position, car.transform.position):0.0} m from the sedan");
+                    if (!wasIn && stopWhenOut) yield break;
+                }
+                if (Time.time >= next)
+                {
+                    next = Time.time + 1f;
+                    Debug.Log($"[Host] cruiser {cruiser.Order} {Flat(cruiser.transform.position, car.transform.position):0.0} m from the sedan, {cruiser.Speed * 3.6f:0} km/h, "
+                        + $"siren {cruiser.Siren.IsOn}, {cruiser.RamContacts} contacts, {cruiser.PitsLanded} PITs; {officer.OfficerName} {officer.State}{(officer.InCar ? " in the car" : $"/{officer.Weapon} on foot")}; "
+                        + $"the sedan {car.Motor.GroundSpeedKmh:0} km/h heading {Mathf.DeltaAngle(0f, car.transform.eulerAngles.y):0} deg, health {car.Health.Current:0}");
+                }
+                yield return null;
+            }
         }
 
         /// <summary>The host carjacks an AI car while the bot's cop watches it change hands from its own machine.</summary>
