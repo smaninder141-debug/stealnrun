@@ -33,10 +33,10 @@ namespace StealAndRun.Net
     ///   dresser take the robbers; once the cop has been close for 3 s take a gun out; once it is 30 m away go to
     ///           the Safehouse wardrobe and change into the outfit two on from the default; then knock down the
     ///           pedestrian nearest the cop and log what it comes back in (the bot's "outfits")
-    ///   cuffer  take the cops, with witnesses off (calls about the robber's shot would end during the bust and
-    ///           raise its heat again, a separate matter); once the robber has heat, knock it down and cuff it; then
-    ///           watch it every frame until it is up again: when the bust ran out, when the server had it at the
-    ///           Safehouse, when it got up, and how it was drawn here meanwhile (the bot's "bust")
+    ///   cuffer  take the cops; once the robber has heat, knock it down and cuff it, and log how many passers-by
+    ///           were phoning it in (their calls are dropped at the bust); then watch it every frame until it is up
+    ///           again: when the bust ran out, when the server had it at the Safehouse, when it got up, how it was
+    ///           drawn here meanwhile, and its heat all along (the bot's "bust")
     /// </summary>
     public sealed class DevHost : MonoBehaviour
     {
@@ -408,7 +408,6 @@ namespace StealAndRun.Net
             }
             var pool = robber.Match.Outfits;
             var health = robber.Health;
-            StealAndRun.Heat.Witness.Enabled = false;
             while (robber.Heat.Level == 0) yield return null;
             yield return new WaitForSeconds(1f);
             Debug.Log($"[Host] the robber has heat {robber.Heat.Level}: in robber colours here={robber.Look == Look.Plain(TeamColors.Robbers)}, in the {pool.NameOf(robber.Match.Outfit)} underneath");
@@ -420,21 +419,35 @@ namespace StealAndRun.Net
             yield return new WaitForSeconds(0.3f);
             me.Interactor.Hold(health, true);
             float deadline = Time.time + 8f;
-            while (!health.IsBusted && Time.time < deadline) yield return null;
+            int phoningIn = 0;
+            while (!health.IsBusted && Time.time < deadline)
+            {
+                phoningIn = PhoningIn(robber);
+                yield return null;
+            }
             me.Interactor.Hold(health, false);
             yield return null;
             Debug.Log($"[Host] cuffed it: busted={health.IsBusted}, heat {robber.Heat.Level}; here it lies in robber colours={robber.Look == Look.Plain(TeamColors.Robbers)}, "
-                + $"name tag shown={robber.NameTagShown}; dealt the {pool.NameOf(robber.Match.Outfit)} for when it is back");
+                + $"name tag shown={robber.NameTagShown}; dealt the {pool.NameOf(robber.Match.Outfit)} for when it is back; "
+                + $"{phoningIn} passers-by were phoning it in");
 
             MatchManager.Instance.SpawnFor(robber.Match, out Vector3 home, out _);
             float runOut = -1f, arrived = -1f, up = -1f;
-            int frames = 0, inOutfitCuffed = 0, inOutfitAway = 0;
+            int frames = 0, inOutfitCuffed = 0, inOutfitAway = 0, highestHeat = 0, callsTaken = 0;
+            var reports = Heat.HeatSystem.Instance.WitnessReports;
+            int reportCount = reports.Count;
+            float stillPhoning = Time.time + 1f; // every call about it should be dropped within a look or two
+            int phoningAfter = 0;
             deadline = Time.time + 40f;
             while (Time.time < deadline)
             {
                 bool there = Vector3.Distance(robber.transform.position, home) < 2f;
                 bool inOutfit = robber.Look != Look.Plain(TeamColors.Robbers);
                 frames++;
+                highestHeat = Mathf.Max(highestHeat, robber.Heat.Level);
+                if (reports.Count > reportCount) callsTaken += reports.Count - reportCount;
+                reportCount = reports.Count;
+                if (Time.time >= stillPhoning) phoningAfter = Mathf.Max(phoningAfter, PhoningIn(robber));
                 if (inOutfit && health.IsBusted) inOutfitCuffed++;
                 if (inOutfit && !there) inOutfitAway++;
                 if (runOut < 0f && health.IsBusted && health.BustedSecondsLeft <= 0f) runOut = Time.time;
@@ -444,11 +457,21 @@ namespace StealAndRun.Net
             }
             Debug.Log($"[Host] the bust ran out; {arrived - runOut:0.000} s later the server had the robber at its spawn point, and it got up {up - runOut:0.000} s after the run-out, "
                 + $"{Vector3.Distance(robber.transform.position, home):0.00} m from it and {Vector3.Distance(robber.transform.position, lying):0} m from where it was caught. "
-                + $"Drawn here in an outfit: {inOutfitCuffed} of {frames} frames while cuffed, {inOutfitAway} away from the Safehouse");
+                + $"Drawn here in an outfit: {inOutfitCuffed} of {frames} frames while cuffed, {inOutfitAway} away from the Safehouse. "
+                + $"While cuffed: highest heat {highestHeat}, {callsTaken} witness calls taken, at most {phoningAfter} passers-by phoning it in after the first second");
             yield return null;
             yield return null;
             Debug.Log($"[Host] up at the Safehouse in the {pool.NameOf(robber.Match.Outfit)}: drawn in it here={DevBot.WearsOwnOutfit(robber)}, name tag shown={robber.NameTagShown}, heat {robber.Heat.Level}");
-            StealAndRun.Heat.Witness.Enabled = true;
+            yield return new WaitForSeconds(5f);
+            Debug.Log($"[Host] 5 s later: the robber's heat {robber.Heat.Level}, {PhoningIn(robber)} passers-by phoning it in");
+        }
+
+        /// <summary>How many pedestrians are on the phone about <paramref name="robber"/> (server).</summary>
+        static int PhoningIn(PlayerAvatar robber)
+        {
+            int n = 0;
+            foreach (var p in AI.Pedestrian.All) if (p.CallingAbout == robber.OwnerClientId) n++;
+            return n;
         }
 
         static IEnumerator TargetSide(PlayerAvatar me)

@@ -135,11 +135,17 @@ namespace StealAndRun.Heat
         /// <summary>
         /// Server: a civilian's call about <paramref name="robber"/> went through (GDD §9.1). Its crimes count, except
         /// any already counted; the robber's last known position becomes <paramref name="lastSeen"/>, and the cops'
-        /// map shows the call around <paramref name="witnessAt"/> for a while. Returns whether it was taken.
+        /// map shows the call around <paramref name="witnessAt"/> for a while. Returns whether it was taken: never about a
+        /// busted robber, who comes back with heat 0 (GDD §4.5; the witness drops such a call itself, this is a backstop).
         /// </summary>
         public bool ServerWitnessCall(PlayerAvatar robber, IReadOnlyList<ReportedCrime> crimes, Vector3 lastSeen, Vector3 witnessAt)
         {
             if (!IsServer || robber == null || robber.Heat == null || robber.Match.Team != Team.Robbers || crimes.Count == 0) return false;
+            if (robber.Health != null && robber.Health.IsBusted)
+            {
+                Debug.Log($"[Heat] witness call about {robber.PlayerName.Value} not taken: busted");
+                return false;
+            }
             var c = balance.civilians;
             int before = robber.Heat.Level;
             int level = Witness.AfterCall(before, crimes, _counted, balance.heat, out var worst);

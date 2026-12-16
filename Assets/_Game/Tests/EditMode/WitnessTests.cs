@@ -16,14 +16,14 @@ namespace StealAndRun.Tests
         {
             var w = new Witness();
             Assert.IsFalse(w.Calling);
-            Assert.IsTrue(w.See(Robber, Crime.WeaponSeen, 0, new Vector3(1f, 0f, 2f), 10f));
+            Assert.IsTrue(w.See(Robber, false, Crime.WeaponSeen, 0, new Vector3(1f, 0f, 2f), 10f));
             Assert.IsTrue(w.Calling);
             Assert.AreEqual(Robber, w.Robber);
             Assert.AreEqual(10f, w.Started);
 
-            Assert.AreEqual(Witness.Outcome.Calling, w.Tick(true, new Vector3(3f, 0f, 2f), 12f, CallSeconds));
-            Assert.AreEqual(Witness.Outcome.Calling, w.Tick(true, new Vector3(5f, 0f, 2f), 13.9f, CallSeconds));
-            Assert.AreEqual(Witness.Outcome.Through, w.Tick(true, new Vector3(6f, 0f, 2f), 14f, CallSeconds));
+            Assert.AreEqual(Witness.Outcome.Calling, w.Tick(true, false, new Vector3(3f, 0f, 2f), 12f, CallSeconds));
+            Assert.AreEqual(Witness.Outcome.Calling, w.Tick(true, false, new Vector3(5f, 0f, 2f), 13.9f, CallSeconds));
+            Assert.AreEqual(Witness.Outcome.Through, w.Tick(true, false, new Vector3(6f, 0f, 2f), 14f, CallSeconds));
             Assert.AreEqual(new Vector3(6f, 0f, 2f), w.LastSeen, "where the witness last saw them");
         }
 
@@ -31,29 +31,44 @@ namespace StealAndRun.Tests
         public void Out_of_sight_for_a_moment_drops_the_call()
         {
             var w = new Witness();
-            w.See(Robber, Crime.FiredGun, 3, Vector3.zero, 0f);
-            Assert.AreEqual(Witness.Outcome.Calling, w.Tick(true, Vector3.one, 3.9f, CallSeconds));
-            Assert.AreEqual(Witness.Outcome.Dropped, w.Tick(false, Vector3.zero, 3.95f, CallSeconds), "gone just before it went through");
+            w.See(Robber, false, Crime.FiredGun, 3, Vector3.zero, 0f);
+            Assert.AreEqual(Witness.Outcome.Calling, w.Tick(true, false, Vector3.one, 3.9f, CallSeconds));
+            Assert.AreEqual(Witness.Outcome.Dropped, w.Tick(false, false, Vector3.zero, 3.95f, CallSeconds), "gone just before it went through");
             Assert.AreEqual(Vector3.one, w.LastSeen, "nothing learned while they were out of sight");
             w.Clear();
             Assert.IsFalse(w.Calling);
             Assert.AreEqual(0, w.Crimes.Count);
-            Assert.AreEqual(Witness.Outcome.Dropped, w.Tick(true, Vector3.zero, 9f, CallSeconds), "no call, nothing goes through");
+            Assert.AreEqual(Witness.Outcome.Dropped, w.Tick(true, false, Vector3.zero, 9f, CallSeconds), "no call, nothing goes through");
         }
 
         [Test]
         public void Crimes_by_the_same_robber_join_the_call_and_another_robber_is_ignored()
         {
             var w = new Witness();
-            w.See(Robber, Crime.WeaponSeen, 0, Vector3.zero, 0f);
-            Assert.IsTrue(w.See(Robber, Crime.WeaponSeen, 0, Vector3.zero, 0.25f), "still the same gun");
-            Assert.IsTrue(w.See(Robber, Crime.FiredGun, 4, Vector3.zero, 1f));
-            Assert.IsTrue(w.See(Robber, Crime.FiredGun, 5, Vector3.zero, 1.5f), "a second shot is another crime");
-            Assert.IsFalse(w.See(Other, Crime.FiredGun, 6, Vector3.zero, 2f), "on the phone about someone else");
-            Assert.IsFalse(w.See(Witness.NoOne, Crime.FiredGun, 7, Vector3.zero, 2f));
+            w.See(Robber, false, Crime.WeaponSeen, 0, Vector3.zero, 0f);
+            Assert.IsTrue(w.See(Robber, false, Crime.WeaponSeen, 0, Vector3.zero, 0.25f), "still the same gun");
+            Assert.IsTrue(w.See(Robber, false, Crime.FiredGun, 4, Vector3.zero, 1f));
+            Assert.IsTrue(w.See(Robber, false, Crime.FiredGun, 5, Vector3.zero, 1.5f), "a second shot is another crime");
+            Assert.IsFalse(w.See(Other, false, Crime.FiredGun, 6, Vector3.zero, 2f), "on the phone about someone else");
+            Assert.IsFalse(w.See(Witness.NoOne, false, Crime.FiredGun, 7, Vector3.zero, 2f));
             Assert.AreEqual(3, w.Crimes.Count);
             Assert.AreEqual(Robber, w.Robber);
             Assert.AreEqual(0f, w.Started, "the clock runs from the first crime");
+        }
+
+        [Test]
+        public void A_busted_robber_is_not_phoned_in_and_a_call_about_them_is_dropped()
+        {
+            var w = new Witness();
+            Assert.IsFalse(w.See(Robber, true, Crime.FiredGun, 3, Vector3.zero, 0f), "lying cuffed: nobody starts a call");
+            Assert.IsFalse(w.Calling);
+
+            w.See(Robber, false, Crime.FiredGun, 3, Vector3.zero, 0f);
+            Assert.AreEqual(Witness.Outcome.Calling, w.Tick(true, false, Vector3.zero, 1f, CallSeconds));
+            Assert.IsFalse(w.See(Robber, true, Crime.FiredGun, 4, Vector3.zero, 1.5f), "nothing joins the call once they are busted");
+            Assert.AreEqual(1, w.Crimes.Count);
+            Assert.AreEqual(Witness.Outcome.Dropped, w.Tick(true, true, Vector3.zero, 2f, CallSeconds), "busted in plain sight: dropped");
+            Assert.AreEqual(Witness.Outcome.Dropped, w.Tick(true, true, Vector3.zero, CallSeconds, CallSeconds), "not through even when the time is up");
         }
 
         [Test]
