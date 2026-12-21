@@ -282,6 +282,42 @@ namespace StealAndRun.EditorTools
             pointArray.arraySize = points.Length;
             for (int i = 0; i < points.Length; i++) pointArray.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // The dispatcher (GDD §9.3) and the Sandbox's roadblock places: on the ring road (lanes 2.5 m either side of
+            // its middle line), away from the junctions, the Station and the robbers' base. One cruiser across each lane.
+            var dispatcher = spawnerObject.AddComponent<PoliceDispatcher>();
+            ProjectSetup.Set(dispatcher, "balance", balance);
+            ProjectSetup.Set(dispatcher, "spawner", spawner);
+            var places = new Transform[Roadblocks.Length];
+            for (int i = 0; i < places.Length; i++)
+            {
+                var (name, at, yaw) = Roadblocks[i];
+                var place = new GameObject("Roadblock_" + name).transform;
+                place.SetParent(spawnerObject.transform, false);
+                place.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f)); // facing along the road
+                for (int lane = 0; lane < 2; lane++)
+                {
+                    var car = new GameObject($"Car_{lane + 1}").transform;
+                    car.SetParent(place, false);
+                    car.localPosition = new Vector3(lane == 0 ? -2.5f : 2.5f, 0f, 0f);
+                    car.localRotation = Quaternion.Euler(0f, 90f, 0f); // across the road
+                }
+                places[i] = place;
+            }
+            var dso = new SerializedObject(dispatcher);
+            var placeArray = dso.FindProperty("roadblockPoints");
+            if (placeArray == null) throw new System.InvalidOperationException("PoliceDispatcher has no serialized field 'roadblockPoints'");
+            placeArray.arraySize = places.Length;
+            for (int i = 0; i < places.Length; i++) placeArray.GetArrayElementAtIndex(i).objectReferenceValue = places[i];
+            dso.ApplyModifiedPropertiesWithoutUndo();
         }
+
+        // Where the Sandbox's roadblocks can stand: the middle of the ring's north, south and east roads.
+        static readonly (string name, Vector3 at, float yaw)[] Roadblocks =
+        {
+            ("North", new Vector3(0f, 0.05f, 60f), 90f),
+            ("South", new Vector3(-25f, 0.05f, -60f), 90f),
+            ("East", new Vector3(60f, 0.05f, -25f), 0f),
+        };
     }
 }

@@ -128,6 +128,22 @@ namespace StealAndRun.AI
             if (siren != null) siren.ServerSet(false);
         }
 
+        /// <summary>
+        /// Server, once spawned: <paramref name="officer"/>'s car, parked at <paramref name="at"/> facing
+        /// <paramref name="facing"/> (a roadblock car stands across the road), until its officer drives it away.
+        /// </summary>
+        public void ServerClaimParked(PoliceUnit officer, int link, float along, Vector3 at, Quaternion facing)
+        {
+            if (!IsServer) return;
+            ServerClaim(officer, link, along);
+            var body = motor.Body;
+            at.y = body.position.y; // the height ServerPlace gave it on its lane
+            body.position = at;
+            body.rotation = facing;
+            transform.SetPositionAndRotation(at, facing);
+            ServerOrder(CruiserOrder.Park);
+        }
+
         /// <summary>Server: at rest on <paramref name="link"/>, <paramref name="along"/> metres in (its officer is back at the Station).</summary>
         public void ServerPlaceOn(int link, float along)
         {

@@ -372,10 +372,14 @@ AI units patrol on foot and in cruisers and respond to heat. They are the baseli
 | 5 | Eight units and an armored police truck |
 
 - Global cap: `12 − 2 × human cops` AI units alive at once.
+- **The dispatcher.** The patrols (2 officers on foot and 1 cruiser) are always there. When the highest heat among the robbers calls for more units than that, more leave the Station by cruiser, one every **4 s**, up to the table's number and the cap. No more officers go after one robber than the table's number for that robber's heat, unless they see the robber themselves.
+- **Roadblock** (from heat **4**): two of the units park their cruisers across the road, one on each lane, at the roadblock place nearest the hottest robber that is at least **50 m** from them, and stand beside their cars. They act like any officer when they see a robber. Roadblock places are the bridges in Brightwater.
+- **Standing down:** once the highest heat has been lower for **30 s**, the roadblock is lifted and the units no longer needed leave, each once no player within **60 m** can see it go. At the Lobby and at Prep only the patrols are left.
+- Basic for now (ROADMAP M21): no armored police truck yet, and a roadblock does not move with the chase.
 - AI cops arrest downed robbers, recover bags, and can be outrun, outsmarted and hidden from — they obey the same Spotted/Hunted rules as players.
 
 **Officers on foot**
-- Until the dispatcher sends units by the table above, **2** officers on foot start at the Station and work the whole city.
+- The patrols: **2** officers on foot start at the Station and work the whole city.
 - **Eyes:** an officer sees like a cop (section 4.3: within 60 m, nothing solid between, any direction), and everything an officer sees counts as a cop seeing it: being Spotted, crimes witnessed, evidence, hot cars, the wardrobe and the fences. A downed officer sees nothing.
 - **What they know:** what the cops' map shows (Spotted robbers live, Hunted robbers' search circles) and what they see themselves. They go after robbers with heat only: a clean robber looks like anyone else.
 - **What they do,** decided 5 times a second, the first that applies:
@@ -401,7 +405,7 @@ AI units patrol on foot and in cruisers and respond to heat. They are the baseli
 - In the Lobby and at Prep they are back at the Station.
 
 **Officers in cruisers**
-- A unit in a cruiser is one officer and its own car. Until the dispatcher sends units by the table above, **1** cruiser starts on the road by the Station with its officer at the wheel, besides the 2 on foot.
+- A unit in a cruiser is one officer and its own car. The patrols have **1** cruiser, which starts on the road by the Station with its officer at the wheel, besides the 2 on foot.
 - In the car the officer sees as on foot, from the driver's seat, and chooses its job the same way. Out of the car it is an officer on foot in everything (above). In the car it cannot be shot, tased, tackled or run over: shots hit the car, and a shot that hits a cruiser with its officer in it is shooting at police. Nobody else gets into an AI cruiser or uses its trunk, with its officer in it or not.
 - **In the car, by job:**
   - **Patrol:** drive the roads as traffic does (section 9.1: lanes, lights, giving way), siren off.
@@ -447,6 +451,7 @@ One city, about **700 × 700 m**, built on a 10 m block grid with a river throug
 ## 12. Art and audio direction
 
 - **Style:** chunky low-poly, flat colour, strong silhouettes, daytime with long warm shadows. Readable at speed.
+- **Time of day:** each match is morning, day or evening: lighting only, the same for every player, no change of rules. After the complete game (ROADMAP M20): a moving sun, night, and weather (breeze, rain, falling leaves, dust, fog).
 - **Reserved colours:** robbers' team colour orange, cops blue, loot gold, interactables white outline, heat red. Clean robbers have **no** team colour visible to cops. The civilians' outfits (section 9.2) keep clear of all of these.
 - **Audio as information:** alarms are positional and audible two blocks away; sirens announce cops; each heat level has a sting; music has a calm layer and a pursuit layer that follows your Spotted state.
 - Greybox with primitives until the game is proven fun (ROADMAP phase C).

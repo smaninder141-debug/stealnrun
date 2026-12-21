@@ -92,6 +92,10 @@ namespace StealAndRun.AI
         // Server: when a weapon, tackle or reaction timer runs out before the next beat: a think of its own then (NextTimer).
         float _wakeAt = float.PositiveInfinity;
 
+        // Server: at a roadblock (GDD §9.3) it stands at its post, facing the road, instead of patrolling.
+        bool _posted;
+        Vector3 _post, _postLook;
+
         // Server: patrol and search.
         SidewalkGraph _graph;
         int _from = -1, _to = -1;
@@ -252,8 +256,9 @@ namespace StealAndRun.AI
             _nextThink = 0f;
             _wakeAt = float.PositiveInfinity;
             unchecked { _life.Value++; }
-            // With its cruiser, at the wheel on the Station road (a new car if the old one burned or is gone).
-            if (_spawner != null)
+            // With its cruiser, at the wheel on the Station road (a new car if the old one burned or is gone). At a
+            // roadblock it is back at its post instead, its car where it stands.
+            if (_spawner != null && !_posted)
             {
                 _cruiser = _spawner.ServerCruiserFor(this, _cruiserSlot, _cruiser);
                 if (_cruiser != null) Mount();
@@ -274,6 +279,37 @@ namespace StealAndRun.AI
             _cruiser = spawner.ServerCruiserFor(this, slot, null);
             if (_cruiser != null) Mount();
         }
+
+        /// <summary>Server, once spawned: <paramref name="car"/>, already parked and claimed for it, is this officer's cruiser; it stays on foot.</summary>
+        internal void ServerTakeCar(PoliceSpawner spawner, PoliceCruiser car)
+        {
+            if (!IsServer || !IsSpawned) return;
+            _spawner = spawner;
+            _cruiserSlot = 0;
+            _cruiser = car;
+        }
+
+        /// <summary>Server: on a roadblock (GDD §9.3). With nothing else to do it stands at <paramref name="post"/> facing <paramref name="look"/>, and leaves its car parked.</summary>
+        internal void ServerPost(Vector3 post, Vector3 look)
+        {
+            if (!IsServer) return;
+            _posted = true;
+            _post = post;
+            _postLook = look;
+            _nextThink = 0f;
+        }
+
+        /// <summary>Server: the roadblock is lifted: an officer with a cruiser like any other again.</summary>
+        internal void ServerUnpost()
+        {
+            if (!IsServer || !_posted) return;
+            _posted = false;
+            if (IsSpawned && State == PoliceState.Patrol && !InCar) EnterPatrol();
+            _nextThink = 0f;
+        }
+
+        /// <summary>Server: standing at a roadblock.</summary>
+        public bool Posted => _posted;
 
         /// <summary>Server: its cruiser left the world (cleared at a match reset). Seated, it is on foot where the car was.</summary>
         internal void ServerCarGone(PoliceCruiser car)
@@ -469,6 +505,7 @@ namespace StealAndRun.AI
         {
             var car = _cruiser;
             if (car == null || !car.IsSpawned || car.Wrecked || IsKnocked || IsDown) return;
+            if (_posted && State == PoliceState.Patrol) return; // a roadblock officer with nothing to do stays at its post
             var p = balance.police;
             var robber = Target;
             Vector3 me = transform.position;
@@ -905,6 +942,10 @@ namespace StealAndRun.AI
                 bool ownSight = HeatSystem.LineOfSight(eye, robber, balance.heat.spotRange);
                 bool spotted = heat.Spotted;
                 if (!spotted && !ownSight && heat.SearchRadius <= 0.5f) continue;
+                // The response table (GDD §9.3): with enough units after this robber already, an officer who does not
+                // see them itself and is not one of those leaves them alone.
+                if (PoliceDispatcher.Active && !ownSight && robber != Target
+                    && DispatchMath.EnoughAfter(OthersAfter(robber), heat.Level, p.unitsByHeat)) continue;
                 Vector3 at = spotted || ownSight ? robber.transform.position : heat.LastKnown;
                 s_suspects.Add(new Suspect(heat.Level, spotted, ownSight, ClaimedByOther(robber), robber == Target, at));
                 s_suspectAvatars.Add(robber);
@@ -912,6 +953,15 @@ namespace StealAndRun.AI
             int pick = PoliceMath.PickSuspect(s_suspects, transform.position, p.taserFromHeat, p.gunsFromHeat);
             live = pick >= 0 && (s_suspects[pick].spotted || s_suspects[pick].ownSight);
             return pick >= 0 ? s_suspectAvatars[pick] : null;
+        }
+
+        /// <summary>How many other officers that are up have this robber as their target.</summary>
+        int OthersAfter(PlayerAvatar robber)
+        {
+            int n = 0;
+            foreach (var officer in s_all)
+                if (officer != null && officer != this && officer.CanSee && officer.Target == robber) n++;
+            return n;
         }
 
         /// <summary>Another officer that is up already has this robber as its target.</summary>
@@ -980,6 +1030,7 @@ namespace StealAndRun.AI
         {
             if (_graph == null) _graph = SidewalkGraph.Instance;
             _from = -1;
+            if (_posted) { _to = -1; Go(_post, balance.police.runSpeed); return; }
             _to = _graph != null && _graph.Count > 0 ? NearestPatrolNode(transform.position) : -1;
             if (_to < 0) { Hold(); return; }
             Go(TargetFor(_to, -1), balance.onFoot.walkSpeed);
@@ -989,6 +1040,13 @@ namespace StealAndRun.AI
         void TickPatrol(float now)
         {
             ShowWeapon(PoliceWeapon.None);
+            if (_posted)
+            {
+                // GDD §9.3, a roadblock: back to the post, then stand facing the road.
+                if (PoliceMath.Flat(transform.position, _post) <= 1f) Hold(_postLook);
+                else Go(_post, balance.police.runSpeed);
+                return;
+            }
             if (_graph == null || _to < 0) { EnterPatrol(); return; } // no sidewalks yet: look again next think
             if (Arrived(0.8f) || Stuck(now) || FarFailed) NextNode();
         }

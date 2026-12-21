@@ -9,8 +9,8 @@ namespace StealAndRun.AI
     /// Server: puts <c>police.footUnits</c> AI officers on foot (GDD §9.3) on the Station points once the server is
     /// listening, and <c>police.cruiserUnits</c> more in their own cruisers, on the road nearest the Station, one behind
     /// the other. They stay all session; at Prep and Lobby (<see cref="ServerRespawnAll"/>) they are back at the Station,
-    /// whole and patrolling, the cruisers too (made again: the vehicle spawner clears every car first). Until the
-    /// dispatcher (M8.3) the numbers are fixed.
+    /// whole and patrolling, the cruisers too (made again: the vehicle spawner clears every car first). These are the
+    /// patrols; the <see cref="PoliceDispatcher"/> adds and removes units on top of them by the heat.
     /// </summary>
     public sealed class PoliceSpawner : MonoBehaviour
     {
@@ -21,8 +21,9 @@ namespace StealAndRun.AI
         [Tooltip("The AI officers' cruiser (a police car prefab with a PoliceCruiser).")]
         [SerializeField] PoliceCruiser cruiserPrefab;
 
-        // Cruisers stand this far apart on the Station road (m).
-        const float CruiserSpacing = 9f;
+        // Cruisers stand this far apart on the Station road (m); a place is free with no car this near it (m); places tried.
+        const float CruiserSpacing = 9f, PlaceClearance = 7f;
+        const int CruiserPlaces = 12;
 
         /// <summary>PlayMode tests and dev modes that are not about AI police switch it off before the scene loads.</summary>
         public static bool Enabled = true;
@@ -104,7 +105,7 @@ namespace StealAndRun.AI
         /// </summary>
         public PoliceCruiser ServerCruiserFor(PoliceUnit unit, int slot, PoliceCruiser old)
         {
-            if (!CruiserPlace(slot, out int link, out float along)) return old;
+            if (!FreeCruiserPlace(slot, old, out int link, out float along)) return old;
             if (old != null && old.IsSpawned && !old.Wrecked)
             {
                 old.ServerPlaceOn(link, along);
@@ -120,11 +121,110 @@ namespace StealAndRun.AI
             return car;
         }
 
+        /// <summary>
+        /// Server: a place on the Station road with no car on it: place <paramref name="preferred"/> if it is free, else
+        /// the next free one. <paramref name="self"/>'s own car does not count (it is about to be moved there).
+        /// </summary>
+        public bool FreeCruiserPlace(int preferred, PoliceCruiser self, out int link, out float along)
+        {
+            link = -1;
+            along = 0f;
+            var graph = LaneGraph.Instance;
+            if (graph == null) return false;
+            for (int k = 0; k < CruiserPlaces; k++)
+            {
+                int slot = (Mathf.Max(0, preferred) + k) % CruiserPlaces;
+                if (!CruiserPlace(slot, out link, out along)) return false;
+                Vector3 at = graph.PointOn(link, along);
+                bool free = true;
+                foreach (var car in Vehicle.All)
+                {
+                    if (car == null || !car.IsSpawned || (self != null && car == self.Vehicle)) continue;
+                    if (PoliceMath.Flat(car.transform.position, at) < PlaceClearance) { free = false; break; }
+                }
+                if (free) return true;
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------ the dispatcher's units (GDD §9.3)
+
+        /// <summary>The lowest officer number nobody has.</summary>
+        int FreeIndex()
+        {
+            for (int i = 0; ; i++)
+            {
+                bool used = false;
+                foreach (var u in _units)
+                    if (u != null && u.Index == i) { used = true; break; }
+                if (!used) return i;
+            }
+        }
+
+        PoliceUnit Add(Vector3 position, Quaternion rotation)
+        {
+            int index = FreeIndex();
+            var unit = Instantiate(prefab, position, rotation);
+            unit.ServerPlace(index, position, rotation);
+            unit.NetworkObject.Spawn(true);
+            _units.Add(unit);
+            return unit;
+        }
+
+        /// <summary>
+        /// Server: one more officer from the Station, at the wheel of a cruiser on the Station road (on foot when
+        /// cruisers are off). Null when the road by the Station has no free place yet.
+        /// </summary>
+        internal PoliceUnit ServerAddCruiserUnit()
+        {
+            if (!_spawned || prefab == null || points == null || points.Length == 0) return null;
+            bool byCar = Cruisers && cruiserPrefab != null;
+            if (byCar && !FreeCruiserPlace(0, null, out _, out _)) return null;
+            var point = points[_units.Count % points.Length];
+            var unit = Add(point.position, point.rotation);
+            if (byCar) unit.ServerGiveCruiser(this, 0);
+            return unit;
+        }
+
+        /// <summary>
+        /// Server: one more officer standing at <paramref name="post"/> facing <paramref name="look"/>, its cruiser
+        /// parked at <paramref name="carAt"/> (a roadblock, GDD §9.3). Null without a cruiser prefab or a road there.
+        /// </summary>
+        internal PoliceUnit ServerAddRoadblockUnit(Vector3 carAt, Quaternion carFacing, Vector3 post, Vector3 look)
+        {
+            var graph = LaneGraph.Instance;
+            if (!_spawned || prefab == null || cruiserPrefab == null || graph == null) return null;
+            if (!graph.NearestOnRoad(carAt, out int link, out float along, out _)) return null;
+            if (UnityEngine.AI.NavMesh.SamplePosition(post, out var hit, 4f, UnityEngine.AI.NavMesh.AllAreas)) post = hit.position;
+            Vector3 flat = look - post;
+            flat.y = 0f;
+            var facing = flat.sqrMagnitude > 0.01f ? Quaternion.LookRotation(flat) : carFacing;
+            var unit = Add(post, facing);
+            var car = Instantiate(cruiserPrefab, carAt + Vector3.up * 0.6f, carFacing);
+            car.NetworkObject.Spawn(true);
+            car.ServerClaimParked(unit, link, along, carAt, carFacing);
+            unit.ServerTakeCar(this, car);
+            unit.ServerPost(post, look);
+            return unit;
+        }
+
+        /// <summary>Server: this officer and its cruiser leave the world.</summary>
+        internal void ServerRemove(PoliceUnit unit)
+        {
+            _units.Remove(unit);
+            if (unit == null || !unit.IsSpawned) return;
+            var car = unit.Cruiser;
+            if (car != null && car.IsSpawned) car.NetworkObject.Despawn(true);
+            unit.NetworkObject.Despawn(true);
+        }
+
         /// <summary>Server, match reset (Prep, Lobby): every officer whole at its Station point, patrolling.</summary>
         public void ServerRespawnAll()
         {
             var network = NetworkManager.Singleton;
             if (network == null || !network.IsServer) return;
+            // The units the dispatcher sent go first: only the patrols start a match.
+            if (PoliceDispatcher.Instance != null) PoliceDispatcher.Instance.ServerStandDown();
             _units.RemoveAll(u => u == null || !u.IsSpawned);
             foreach (var unit in _units) unit.ServerReset();
         }

@@ -32,6 +32,9 @@ namespace StealAndRun.Tests
         /// <summary>With police, officers in cruisers too (GDD §9.3) only where a test class is about them: the tests of
         /// officers on foot count and place the officers on foot.</summary>
         protected virtual bool WithCruisers => false;
+        /// <summary>With police, the dispatcher too (GDD §9.3) only where a test class is about it: the other police
+        /// tests count on the patrols alone, whatever heat they give the robber.</summary>
+        protected virtual bool WithDispatcher => false;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -40,6 +43,8 @@ namespace StealAndRun.Tests
             StealAndRun.Heat.Witness.Enabled = WithWitnesses;
             StealAndRun.AI.PoliceSpawner.Enabled = WithPolice;
             StealAndRun.AI.PoliceSpawner.Cruisers = WithCruisers;
+            StealAndRun.AI.PoliceDispatcher.Enabled = WithDispatcher;
+            StealAndRun.AI.PoliceDispatcher.TestHeat = null;
             // The test, not dev keys left in this editor's PlayerPrefs, decides what DevAutoHost's session has.
             StealAndRun.Net.DevAutoHost.UnderTest = true;
 
@@ -91,6 +96,8 @@ namespace StealAndRun.Tests
             // Only now: with the server gone, no officer can spawn into the session being shut down.
             StealAndRun.AI.PoliceSpawner.Enabled = true;
             StealAndRun.AI.PoliceSpawner.Cruisers = true;
+            StealAndRun.AI.PoliceDispatcher.Enabled = true;
+            StealAndRun.AI.PoliceDispatcher.TestHeat = null;
             StealAndRun.Net.DevAutoHost.UnderTest = false;
             yield return null;
         }
