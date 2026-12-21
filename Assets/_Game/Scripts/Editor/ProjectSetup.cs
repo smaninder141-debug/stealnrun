@@ -53,6 +53,7 @@ namespace StealAndRun.EditorTools
             AISetup.BuildPoliceUnitPrefab();
             BuildNetworkPrefab();
             BuildSandboxScene();
+            CitySetup.BuildCityScene(); // Brightwater (GDD §10)
             BuildBootScene();
             RemoveTemplateContent();
             AssetDatabase.SaveAssets();

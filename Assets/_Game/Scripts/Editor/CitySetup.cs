@@ -13,6 +13,7 @@ namespace StealAndRun.EditorTools
     /// The city builder (GDD §10, ROADMAP M11.2): builds the City scene from the Bay City text map out of the city kit,
     /// with a wall round the edge, the lane graph and traffic lights for every road cell, the roadblock places at the
     /// two ways onto the island and a few big junctions, and the NavMesh. Bases, targets and spawners come in M11.3.
+    /// Part of Run All.
     /// </summary>
     public static class CitySetup
     {
