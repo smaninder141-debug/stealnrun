@@ -318,7 +318,7 @@ namespace StealAndRun.Net
             float wait = Time.time + 10f;
             while (RobberyTarget.All.Count == 0 && Time.time < wait) yield return null;
             yield return new WaitForSeconds(1f);
-            var store = RobberyTarget.All.Count > 0 ? RobberyTarget.All[0] as ConvenienceStore : null;
+            var store = RobberyTarget.Find<ConvenienceStore>();
             Log($"team={mine.Team} store found={store != null} state={store?.State} alarm={store?.AlarmOn}");
             if (store == null) yield break;
 
@@ -2173,7 +2173,7 @@ namespace StealAndRun.Net
             while (match.Phase != MatchPhase.Play) yield return null;
             yield return new WaitForSeconds(1f);
             var heat = _me.Heat;
-            var store = RobberyTarget.All[0] as ConvenienceStore;
+            var store = RobberyTarget.Find<ConvenienceStore>();
             Log($"play: team={mine.Team} heat={heat.Level}");
 
             // 1. Hold up the store until the clerk trips the alarm.

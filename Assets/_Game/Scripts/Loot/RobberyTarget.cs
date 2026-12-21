@@ -63,6 +63,13 @@ namespace StealAndRun.Loot
         public bool AlarmOn => _alarm.Value;
         public Vector3 BagPoint => bagPoint.position;
 
+        /// <summary>The first target of this kind, or null.</summary>
+        public static T Find<T>() where T : RobberyTarget
+        {
+            foreach (var target in s_all) if (target is T found) return found;
+            return null;
+        }
+
         public override void OnNetworkSpawn() => s_all.Add(this);
         public override void OnNetworkDespawn() => s_all.Remove(this);
 

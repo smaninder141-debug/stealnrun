@@ -116,6 +116,7 @@ namespace StealAndRun.Player
         public const int Wardrobe = 15; // change clothes at the Safehouse
         public const int Garage = 15;   // respray or repair the car in the bay
         public const int Shop = 15;     // the gun shop's or the armory's counter
+        public const int Smash = 15;    // a display case in the jewelry store
         public const int Trunk = 20;
         public const int CarDoor = 30;
         public const int HoldUp = 40;  // aim at a clerk (never competes with E)

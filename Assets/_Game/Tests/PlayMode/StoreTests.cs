@@ -21,8 +21,8 @@ namespace StealAndRun.Tests
         IEnumerator WaitForStore()
         {
             yield return WaitUntil(() => RobberyTarget.All.Count > 0 && LootBag.All.Count >= 4);
-            Assert.AreEqual(1, RobberyTarget.All.Count, "the Sandbox has one store");
-            _store = RobberyTarget.All[0] as ConvenienceStore;
+            _store = null;
+            foreach (var target in RobberyTarget.All) if (target is ConvenienceStore store) _store = store;
             Assert.IsNotNull(_store);
             Assert.AreEqual(TargetState.Ready, _store.State);
             Assert.IsFalse(_store.AlarmOn);

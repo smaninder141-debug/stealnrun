@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 628515c222203ec4bb4b97a1284cff3a, type: 3}
+  m_Name: JewelryStore
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Loot.RobberyTargetDef
+  id: target.jewelry_store
+  displayName: Jewelry store
+  tier: 2
+  bags: 4
+  bagValue: 4000
+  category: 1
+  workSeconds: 12
+  alarmDelayMin: 0
+  alarmDelayMax: 0
+  rearmSeconds: 360
+  holdUpRange: 8
+  holdUpAngle: 25
