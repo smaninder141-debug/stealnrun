@@ -423,6 +423,24 @@ namespace StealAndRun
             public float stoppedCarSeconds = 2f;
             [Tooltip("On foot, an officer with a cruiser walks back to it once the robber it is after, or its search, is farther than this, the robber is in a car, or it has nothing to do (m).")]
             public float remountRange = 40f;
+
+            [Header("Dispatcher - GDD 9.3")]
+            [Tooltip("The response table: AI units that answer the highest heat among the robbers, indexed by heat (0 to 5). The patrols (footUnits + cruiserUnits) are there whatever the heat.")]
+            public int[] unitsByHeat = { 0, 1, 2, 4, 6, 8 };
+            [Tooltip("Most AI units alive at once with no human cops.")]
+            public int unitCap = 12;
+            [Tooltip("Each human cop takes this many off the cap.")]
+            public int capPerHumanCop = 2;
+            [Tooltip("Seconds between units leaving the Station.")]
+            public float dispatchSeconds = 4f;
+            [Tooltip("The heat must have been lower this long before units stand down (s).")]
+            public float standDownSeconds = 30f;
+            [Tooltip("A unit that stands down leaves once no player within this distance can see it (m).")]
+            public float retireRange = 60f;
+            [Tooltip("From this heat a roadblock goes up ahead of the hottest robber.")]
+            [Range(1, 5)] public int roadblockFromHeat = 4;
+            [Tooltip("A roadblock goes up at the place nearest the robber that is at least this far from them (m).")]
+            public float roadblockMinDistance = 50f;
         }
 
         [Serializable]

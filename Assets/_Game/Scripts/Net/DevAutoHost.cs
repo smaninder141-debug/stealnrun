@@ -47,6 +47,8 @@ namespace StealAndRun.Net
             }
             // The police check stages officers on foot: no cruiser then (GDD §9.3's cruisers have a check of their own).
             if (!UnderTest) StealAndRun.AI.PoliceSpawner.Cruisers = DevHost.Mode != "police";
+            // The police and cruiser checks stage the patrols alone: no dispatcher then (it has a check of its own).
+            if (!UnderTest) StealAndRun.AI.PoliceDispatcher.Enabled = !DevCheckOfPatrols();
             if (connection.StartHost())
             {
                 if (DevHost.Mode != null && !UnderTest) gameObject.AddComponent<DevHost>();
@@ -79,7 +81,13 @@ namespace StealAndRun.Net
         }
 
         /// <summary>No dev mode set, or the police checks' own.</summary>
-        static bool AllowsPolice(string mode) => string.IsNullOrEmpty(mode) || mode == "police" || mode == "cruiser";
+        static bool AllowsPolice(string mode) => string.IsNullOrEmpty(mode) || mode == "police" || mode == "cruiser" || mode == "dispatch";
+
+        static bool DevCheckOfPatrols()
+        {
+            string bot = PlayerPrefs.GetString("dev.bot", "");
+            return DevHost.Mode == "police" || DevHost.Mode == "cruiser" || bot == "police" || bot == "cruiser";
+        }
 #endif
     }
 }
