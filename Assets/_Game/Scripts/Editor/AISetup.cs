@@ -225,7 +225,14 @@ namespace StealAndRun.EditorTools
                 links.Add(new Vector2Int(8 + i, 8 + (i + 1) % 8));
             }
             for (int i = 0; i < 8; i += 2) links.Add(new Vector2Int(i, 8 + i));
+            AddPedestrians(nodes, links);
+        }
 
+        /// <summary>The sidewalk graph (<paramref name="nodes"/>, two-way <paramref name="links"/>) and the pedestrians' spawner on it.</summary>
+        internal static void AddPedestrians(Vector3[] nodes, System.Collections.Generic.List<Vector2Int> links)
+        {
+            var prefab = BuildPedestrianPrefab();
+            var balance = AssetDatabase.LoadAssetAtPath<Balance>(BalancePath);
             var graphObject = new GameObject("SidewalkGraph");
             var graph = graphObject.AddComponent<SidewalkGraph>();
             var so = new SerializedObject(graph);
@@ -259,17 +266,27 @@ namespace StealAndRun.EditorTools
 
         internal static void AddSandboxPolice()
         {
+            var spawns = System.Array.ConvertAll(PoliceSpawnZ, z => (new Vector3(PoliceSpawnX, 0.05f, z), PoliceSpawnYaw));
+            AddPolice(spawns, Roadblocks, null);
+        }
+
+        /// <summary>
+        /// The AI officers' spawner and the dispatcher: officers start at <paramref name="spawns"/>; roadblocks stand at
+        /// <paramref name="roadblocks"/> (made here) or at <paramref name="roadblockPlaces"/> (already in the scene).
+        /// </summary>
+        internal static void AddPolice((Vector3 at, float yaw)[] spawns, (string name, Vector3 at, float yaw)[] roadblocks, Transform[] roadblockPlaces)
+        {
             var prefab = BuildPoliceUnitPrefab();
             var balance = ProjectSetup.CreateBalance();
 
             var spawnerObject = new GameObject("PoliceSpawner");
             var spawner = spawnerObject.AddComponent<PoliceSpawner>();
-            var points = new Transform[PoliceSpawnZ.Length];
+            var points = new Transform[spawns.Length];
             for (int i = 0; i < points.Length; i++)
             {
                 var p = new GameObject($"Police_Spawn_{i + 1}").transform;
                 p.SetParent(spawnerObject.transform, false);
-                p.SetPositionAndRotation(new Vector3(PoliceSpawnX, 0.05f, PoliceSpawnZ[i]), Quaternion.Euler(0f, PoliceSpawnYaw, 0f));
+                p.SetPositionAndRotation(spawns[i].at, Quaternion.Euler(0f, spawns[i].yaw, 0f));
                 points[i] = p;
             }
 
@@ -288,10 +305,10 @@ namespace StealAndRun.EditorTools
             var dispatcher = spawnerObject.AddComponent<PoliceDispatcher>();
             ProjectSetup.Set(dispatcher, "balance", balance);
             ProjectSetup.Set(dispatcher, "spawner", spawner);
-            var places = new Transform[Roadblocks.Length];
-            for (int i = 0; i < places.Length; i++)
+            var places = roadblockPlaces ?? new Transform[roadblocks.Length];
+            for (int i = 0; roadblockPlaces == null && i < places.Length; i++)
             {
-                var (name, at, yaw) = Roadblocks[i];
+                var (name, at, yaw) = roadblocks[i];
                 var place = new GameObject("Roadblock_" + name).transform;
                 place.SetParent(spawnerObject.transform, false);
                 place.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f)); // facing along the road

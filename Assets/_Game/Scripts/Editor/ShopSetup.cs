@@ -73,7 +73,11 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>A booth with a counter for each shop, and the placer that spawns their networked part.</summary>
-        public static void AddSandboxShops(Transform world)
+        public static void AddSandboxShops(Transform world) =>
+            AddShops(world, System.Array.ConvertAll(Kinds, k => (k.position, k.yaw)));
+
+        /// <summary>The shops at <paramref name="sites"/>, one per kind in order: gun shop, armory.</summary>
+        public static void AddShops(Transform world, (Vector3 at, float yaw)[] sites)
         {
             BuildPrefabs();
             var wall = ProjectSetup.Mat("Grey_ShopBooth", new Color(0.46f, 0.46f, 0.5f));
@@ -88,6 +92,8 @@ namespace StealAndRun.EditorTools
             for (int i = 0; i < Kinds.Length; i++)
             {
                 var k = Kinds[i];
+                k.position = sites[i].at;
+                k.yaw = sites[i].yaw;
                 var rot = Quaternion.Euler(0f, k.yaw, 0f);
                 var shell = new GameObject(k.file + "_Booth").transform;
                 shell.SetParent(world, false);

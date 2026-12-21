@@ -286,6 +286,25 @@ namespace StealAndRun.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>A VehicleSpawner with open cars at <paramref name="open"/> and locked parked cars at <paramref name="locked"/> (prefab name, place, yaw).</summary>
+        public static void AddVehicles((string prefab, Vector3 at, float yaw)[] open, (string prefab, Vector3 at, float yaw)[] locked)
+        {
+            if (!File.Exists(PrefabPath(PrefabNames[0]))) BuildPrefabs();
+            var root = new GameObject("VehicleSpawner");
+            var spawner = root.AddComponent<VehicleSpawner>();
+            var so = new SerializedObject(spawner);
+            var entries = so.FindProperty("entries");
+            entries.arraySize = open.Length + locked.Length;
+            for (int i = 0; i < open.Length + locked.Length; i++)
+            {
+                bool isLocked = i >= open.Length;
+                var (prefab, at, yaw) = isLocked ? locked[i - open.Length] : open[i];
+                Entry(entries.GetArrayElementAtIndex(i), root.transform, (isLocked ? "Parked_" : "Park_") + prefab + "_" + i, prefab, at, isLocked);
+                root.transform.GetChild(i).rotation = Quaternion.Euler(0f, yaw, 0f);
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         static void Entry(SerializedProperty entry, Transform parent, string pointName, string prefab, Vector3 position, bool locked)
         {
             var point = new GameObject(pointName).transform;

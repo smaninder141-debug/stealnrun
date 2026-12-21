@@ -171,6 +171,13 @@ namespace StealAndRun.EditorTools
 
             AddLights(world, graph, net, stops);
 
+            AddTrafficSpawner(graph);
+        }
+
+        /// <summary>The traffic spawner on <paramref name="graph"/>, with every traffic car kind.</summary>
+        internal static void AddTrafficSpawner(LaneGraph graph)
+        {
+            var balance = AssetDatabase.LoadAssetAtPath<Balance>(BalancePath);
             var spawnerObject = new GameObject("TrafficSpawner");
             var spawner = spawnerObject.AddComponent<TrafficSpawner>();
             ProjectSetup.Set(spawner, "balance", balance);

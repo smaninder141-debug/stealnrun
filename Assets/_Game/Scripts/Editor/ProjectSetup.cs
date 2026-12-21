@@ -25,7 +25,7 @@ namespace StealAndRun.EditorTools
         const string InputPath = Root + "/Data/InputSystem_Actions.inputactions";
         const string MaterialDir = Root + "/Art/Materials";
         const string PlayerPrefabPath = Root + "/Prefabs/Player/Player.prefab";
-        const string NetworkPrefabPath = Root + "/Prefabs/Network/NetworkManager.prefab";
+        internal const string NetworkPrefabPath = Root + "/Prefabs/Network/NetworkManager.prefab";
         const string MatchPrefabPath = Root + "/Prefabs/Network/Match.prefab";
         internal const string BagPrefabPath = Root + "/Prefabs/Loot/LootBag.prefab";
         const string SandboxPath = Root + "/Scenes/Dev/Sandbox.unity";
@@ -594,7 +594,7 @@ namespace StealAndRun.EditorTools
         static void UpdateBuildSettings()
         {
             var list = new System.Collections.Generic.List<EditorBuildSettingsScene>();
-            foreach (var path in new[] { BootPath, SandboxPath })
+            foreach (var path in new[] { BootPath, SandboxPath, CitySetup.ScenePath })
                 if (File.Exists(path)) list.Add(new EditorBuildSettingsScene(path, true));
             EditorBuildSettings.scenes = list.ToArray();
         }
@@ -647,7 +647,7 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>A row of spawn points on a coloured pad, all facing the same way.</summary>
-        static Transform[] TeamBase(string name, Transform spawnRoot, Transform world, Vector3 centre, float yaw, int count, Material pad)
+        internal static Transform[] TeamBase(string name, Transform spawnRoot, Transform world, Vector3 centre, float yaw, int count, Material pad)
         {
             const float spacing = 3f;
             Deco(name + "_Pad", world, centre + Vector3.up * 0.015f, new Vector3(6f, 0.02f, spacing * count + 3f), pad);
@@ -663,7 +663,7 @@ namespace StealAndRun.EditorTools
             return result;
         }
 
-        static void FillArray(SerializedProperty array, Transform[] items)
+        internal static void FillArray(SerializedProperty array, Transform[] items)
         {
             array.arraySize = items.Length;
             for (int i = 0; i < items.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = items[i];

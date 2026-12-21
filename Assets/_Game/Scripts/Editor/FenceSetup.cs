@@ -78,7 +78,11 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>A booth with a counter and a painted bay for each fence, and the placer that spawns their networked part.</summary>
-        public static void AddSandboxFences(Transform world)
+        public static void AddSandboxFences(Transform world) =>
+            AddFences(world, System.Array.ConvertAll(Kinds, k => (k.position, k.yaw)));
+
+        /// <summary>The fences at <paramref name="sites"/>, one per kind in order: pawn broker, laundromat, dock container.</summary>
+        public static void AddFences(Transform world, (Vector3 at, float yaw)[] sites)
         {
             BuildPrefabs();
             var wall = ProjectSetup.Mat("Grey_FenceBooth", new Color(0.5f, 0.5f, 0.52f));
@@ -94,6 +98,8 @@ namespace StealAndRun.EditorTools
             for (int i = 0; i < Kinds.Length; i++)
             {
                 var k = Kinds[i];
+                k.position = sites[i].at;
+                k.yaw = sites[i].yaw;
                 var rot = Quaternion.Euler(0f, k.yaw, 0f);
                 var shell = new GameObject(k.file + "_Booth").transform;
                 shell.SetParent(world, false);

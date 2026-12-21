@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using StealAndRun.AI;
+using StealAndRun.Match;
+using StealAndRun.Net;
 using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -18,7 +20,7 @@ namespace StealAndRun.EditorTools
     public static class CitySetup
     {
         const string LayoutPath = ProjectSetup.Root + "/Data/City/BayCity.txt";
-        const string ScenePath = ProjectSetup.Root + "/Scenes/City.unity";
+        internal const string ScenePath = ProjectSetup.Root + "/Scenes/City.unity";
         const string NavPath = ProjectSetup.Root + "/Scenes/City_NavMesh.asset";
         const string SandboxScenePath = ProjectSetup.Root + "/Scenes/Dev/Sandbox.unity";
         const string BalancePath = ProjectSetup.Root + "/Data/Balance.asset";
@@ -44,7 +46,7 @@ namespace StealAndRun.EditorTools
         public static void BuildCityScene()
         {
             CityKit.BuildKit();
-            var layout = LoadLayout();
+            var layout = ClearSites(LoadLayout());
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var sun = new GameObject("Sun").AddComponent<Light>();
@@ -60,7 +62,18 @@ namespace StealAndRun.EditorTools
             CityKit.Lay(layout, city, Origin(layout));
             AddEdgeWalls(world, layout);
             AddLanes(world, layout);
-            AddRoadblockPlaces(world, layout);
+            var roadblockPlaces = AddRoadblockPlaces(world, layout);
+            AddSidewalks(layout);
+            AddSites(world, layout, roadblockPlaces);
+
+            var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
+            var cam = cameraObject.AddComponent<Camera>();
+            cam.fieldOfView = 65f;
+            cam.farClipPlane = 1000f;
+            cameraObject.AddComponent<AudioListener>();
+            cameraObject.transform.SetPositionAndRotation(new Vector3(0f, 120f, -260f), Quaternion.Euler(30f, 0f, 0f));
+            var dev = new GameObject("DevAutoHost");
+            ProjectSetup.Set(dev.AddComponent<DevAutoHost>(), "networkPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(ProjectSetup.NetworkPrefabPath));
 
             var navObject = new GameObject("NavMesh");
             var surface = navObject.AddComponent<NavMeshSurface>();
@@ -245,6 +258,7 @@ namespace StealAndRun.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             TrafficSetup.AddLights(world, graph, net, finalStops);
+            TrafficSetup.AddTrafficSpawner(graph);
             Debug.Log($"[City] lanes: {net.nodes.Count} points, {net.links.Count} links, {junctionCentres.Count} junctions, {finalStops.Length} stop lines");
         }
 
@@ -255,7 +269,7 @@ namespace StealAndRun.EditorTools
         /// middle of a few long straights across the mainland. Each is a place with two cars across the road; the
         /// dispatcher is wired to them in M11.3.
         /// </summary>
-        static void AddRoadblockPlaces(Transform world, string[] layout)
+        static Transform[] AddRoadblockPlaces(Transform world, string[] layout)
         {
             var root = new GameObject("RoadblockPlaces").transform;
             root.SetParent(world, false);
@@ -314,6 +328,139 @@ namespace StealAndRun.EditorTools
                 }
             }
             Debug.Log($"[City] {places.Count} roadblock places");
+            var result = new Transform[root.childCount];
+            for (int i = 0; i < result.Length; i++) result[i] = root.GetChild(i);
+            return result;
+        }
+
+        // ------------------------------------------------------------ sites
+
+        // Where things stand (GDD §10): cell rectangles (first column, first row, last column, last row) that are cleared to
+        // pavement before the city is laid, each with its road on the south side, so every door (local -z) faces south.
+        static readonly (string name, int c0, int r0, int c1, int r1)[] Sites =
+        {
+            ("Station", 52, 5, 53, 7),          // Downtown, the island's north-east block
+            ("Armory", 54, 6, 55, 7),
+            ("Bank", 46, 12, 47, 13),
+            ("Jewelry", 40, 12, 41, 13),
+            ("PawnBroker", 40, 18, 41, 19),     // Downtown back alley
+            ("Store", 16, 30, 17, 31),          // Midtown
+            ("GunShop", 22, 30, 23, 31),
+            ("Laundromat", 22, 36, 23, 37),
+            ("Garage", 28, 36, 29, 37),
+            ("ParkedCars", 34, 36, 35, 37),
+            ("Spawn", 34, 42, 35, 43),
+            ("Safehouse", 16, 53, 17, 55),      // the Docks, south-west: opposite corner from the Station
+            ("SafehouseLot", 18, 53, 19, 55),
+            ("DockContainer", 46, 54, 47, 55),
+        };
+
+        static string[] ClearSites(string[] layout)
+        {
+            var rows = layout.Select(r => r.ToCharArray()).ToArray();
+            foreach (var s in Sites)
+                for (int r = s.r0; r <= s.r1; r++)
+                    for (int c = s.c0; c <= s.c1; c++)
+                    {
+                        if (CityKit.IsRoad(rows[r][c]) || rows[r][c] == '~') throw new System.InvalidOperationException($"Site {s.name} covers road or water at column {c}, row {r}");
+                        rows[r][c] = 's';
+                    }
+            return rows.Select(r => new string(r)).ToArray();
+        }
+
+        static Vector3 SiteCentre(string[] layout, string name)
+        {
+            var s = Sites.First(x => x.name == name);
+            return (CellCentre(layout, s.c0, s.r0) + CellCentre(layout, s.c1, s.r1)) * 0.5f;
+        }
+
+        /// <summary>Bases, spawn points, targets, fences, garage, shops, wardrobe, parked cars and the police.</summary>
+        static void AddSites(Transform world, string[] layout, Transform[] roadblockPlaces)
+        {
+            const float South = 0f; // a door facing south (local -z is south at yaw 0)
+            Vector3 At(string name) => SiteCentre(layout, name);
+
+            // Spawn points: a ring in Midtown for anyone, and the two bases (GDD §8.3).
+            var spawnRoot = new GameObject("SpawnPoints");
+            var spawnPoints = spawnRoot.AddComponent<SpawnPoints>();
+            var ring = new Transform[8];
+            for (int i = 0; i < ring.Length; i++)
+            {
+                float angle = i * Mathf.PI * 2f / ring.Length;
+                var p = new GameObject($"Spawn_{i + 1}").transform;
+                p.SetParent(spawnRoot.transform, false);
+                p.SetPositionAndRotation(At("Spawn") + new Vector3(Mathf.Sin(angle) * 5f, 0.2f, Mathf.Cos(angle) * 5f), Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f));
+                ring[i] = p;
+            }
+            var robberPoints = ProjectSetup.TeamBase("Safehouse", spawnRoot.transform, world, At("Safehouse") + Vector3.up * 0.15f, 180f, 5,
+                ProjectSetup.Mat("Grey_Safehouse", TeamColors.Robbers));
+            var copPoints = ProjectSetup.TeamBase("Station", spawnRoot.transform, world, At("Station") + Vector3.up * 0.15f, 180f, 3,
+                ProjectSetup.Mat("Grey_Station", TeamColors.Cops));
+            var so = new SerializedObject(spawnPoints);
+            ProjectSetup.FillArray(so.FindProperty("points"), ring);
+            ProjectSetup.FillArray(so.FindProperty("robberPoints"), robberPoints);
+            ProjectSetup.FillArray(so.FindProperty("copPoints"), copPoints);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Targets (GDD §4.1), fences (§4.4), garage (§8.2), shops (§8.1), the Safehouse wardrobe (§8.3).
+            TargetSetup.AddTargets(world, (At("Store"), South), (At("Jewelry"), South), (At("Bank"), South));
+            FenceSetup.AddFences(world, new[] { (At("PawnBroker"), South), (At("Laundromat"), South), (At("DockContainer"), South) });
+            GarageSetup.AddGarage(world, At("Garage"), South);
+            ShopSetup.AddShops(world, new[] { (At("GunShop"), South), (At("Armory"), South) });
+            SafehouseSetup.AddSafehouse(world, At("Safehouse") + new Vector3(-4.3f, 0.15f, 0f), -90f);
+
+            // Cars: the robbers' open lot beside the Safehouse, noses to the road; locked cars to steal in Midtown.
+            var lot = At("SafehouseLot");
+            var parked = At("ParkedCars");
+            VehicleSetup.AddVehicles(
+                new[] { ("Sedan", lot + new Vector3(-4f, 0.35f, 0f), 180f), ("Sports", lot + new Vector3(0f, 0.35f, 0f), 180f), ("Van", lot + new Vector3(4f, 0.35f, 0f), 180f) },
+                new[] { ("Compact", parked + new Vector3(-6f, 0.35f, 0f), 180f), ("SUV", parked + new Vector3(-2f, 0.35f, 0f), 180f),
+                        ("Pickup", parked + new Vector3(2f, 0.35f, 0f), 180f), ("Muscle", parked + new Vector3(6f, 0.35f, 0f), 180f) });
+
+            // AI police: four officers beside the human cops' pad at the Station; roadblocks at the city's places (GDD §9.3).
+            var station = At("Station");
+            var policeSpawns = Enumerable.Range(0, 4).Select(i => (station + new Vector3(4.5f, 0.2f, -4.5f + i * 3f), 180f)).ToArray();
+            AISetup.AddPolice(policeSpawns, null, roadblockPlaces);
+        }
+
+        // ------------------------------------------------------------ sidewalks
+
+        /// <summary>
+        /// The pedestrians' sidewalk graph (GDD §9.1): every road cell has a point at each of its four sidewalk corners.
+        /// Corners join along a side that is sidewalk, across a road arm only at a junction (a crossing), and to the
+        /// next road cell's corners where the sidewalk carries on.
+        /// </summary>
+        static void AddSidewalks(string[] layout)
+        {
+            float e = CityKit.Cell * 0.5f - 0.75f; // the middle of a 1.5 m sidewalk
+            var nodes = new List<Vector3>();
+            var index = new Dictionary<(int c, int r, int corner), int>();
+            var links = new List<Vector2Int>();
+            bool Road(int c, int r) => r >= 0 && r < layout.Length && c >= 0 && c < layout[r].Length && CityKit.IsRoad(layout[r][c]);
+            // Corners: 0 NE, 1 SE, 2 SW, 3 NW.
+            Vector3[] offsets = { new Vector3(e, 0.15f, e), new Vector3(e, 0.15f, -e), new Vector3(-e, 0.15f, -e), new Vector3(-e, 0.15f, e) };
+            int Corner(int c, int r, int k)
+            {
+                if (index.TryGetValue((c, r, k), out int n)) return n;
+                nodes.Add(CellCentre(layout, c, r) + offsets[k]);
+                return index[(c, r, k)] = nodes.Count - 1;
+            }
+            for (int r = 0; r < layout.Length; r++)
+                for (int c = 0; c < layout[r].Length; c++)
+                {
+                    if (!Road(c, r)) continue;
+                    bool n = Road(c, r - 1), east = Road(c + 1, r), s = Road(c, r + 1), w = Road(c - 1, r);
+                    bool junction = (n ? 1 : 0) + (east ? 1 : 0) + (s ? 1 : 0) + (w ? 1 : 0) >= 3;
+                    void Side(bool road, int a, int b) { if (!road || junction) links.Add(new Vector2Int(Corner(c, r, a), Corner(c, r, b))); }
+                    Side(n, 3, 0);
+                    Side(east, 0, 1);
+                    Side(s, 1, 2);
+                    Side(w, 2, 3);
+                    if (n) { links.Add(new Vector2Int(Corner(c, r, 0), Corner(c, r - 1, 1))); links.Add(new Vector2Int(Corner(c, r, 3), Corner(c, r - 1, 2))); }
+                    if (east) { links.Add(new Vector2Int(Corner(c, r, 0), Corner(c + 1, r, 3))); links.Add(new Vector2Int(Corner(c, r, 1), Corner(c + 1, r, 2))); }
+                }
+            AISetup.AddPedestrians(nodes.ToArray(), links);
+            Debug.Log($"[City] sidewalks: {nodes.Count} points, {links.Count} links");
         }
     }
 }

@@ -62,7 +62,10 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>A shed open to the road with a painted bay and two coloured panels, and the placer that spawns the networked part.</summary>
-        public static void AddSandboxGarage(Transform world)
+        public static void AddSandboxGarage(Transform world) => AddGarage(world, SandboxPosition, SandboxYaw);
+
+        /// <summary>The garage at <paramref name="position"/>, its open side (local -z) turned by <paramref name="yaw"/>.</summary>
+        public static void AddGarage(Transform world, Vector3 position, float yaw)
         {
             var prefab = BuildPrefab();
             var wall = ProjectSetup.Mat("Grey_Garage", new Color(0.42f, 0.44f, 0.48f));
@@ -70,15 +73,15 @@ namespace StealAndRun.EditorTools
             var spray = ProjectSetup.Mat("Grey_GarageRespray", new Color(0.85f, 0.3f, 0.55f));
             var wrench = ProjectSetup.Mat("Grey_GarageRepair", new Color(0.3f, 0.75f, 0.4f));
 
-            var rot = Quaternion.Euler(0f, SandboxYaw, 0f);
+            var rot = Quaternion.Euler(0f, yaw, 0f);
             var shell = new GameObject("Garage_Shed").transform;
             shell.SetParent(world, false);
 
             GameObject Part(string name, Vector3 local, Vector3 size, Material mat, bool solid, int layer = Layers.World)
             {
                 var go = solid
-                    ? ProjectSetup.Box(name, shell, SandboxPosition + rot * local, size, mat, layer)
-                    : ProjectSetup.Deco(name, shell, SandboxPosition + rot * local, size, mat);
+                    ? ProjectSetup.Box(name, shell, position + rot * local, size, mat, layer)
+                    : ProjectSetup.Deco(name, shell, position + rot * local, size, mat);
                 go.transform.rotation = rot;
                 return go;
             }
@@ -97,7 +100,7 @@ namespace StealAndRun.EditorTools
             var placer = placerRoot.AddComponent<NetworkPlacer>();
             var point = new GameObject("Garage").transform;
             point.SetParent(placerRoot.transform, false);
-            point.SetPositionAndRotation(SandboxPosition, rot);
+            point.SetPositionAndRotation(position, rot);
             var so = new SerializedObject(placer);
             var list = so.FindProperty("entries");
             list.arraySize = 1;

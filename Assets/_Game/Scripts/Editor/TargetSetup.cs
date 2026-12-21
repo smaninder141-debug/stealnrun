@@ -136,13 +136,12 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>The bank's building: shell, teller counter, the vault's walls (its door is the networked part's).</summary>
-        static void AddBankBuilding(Transform world, Material fittings)
+        static void AddBankBuilding(Transform world, Material fittings, (Vector3 at, float yaw) site)
         {
             var stone = ProjectSetup.Mat("Grey_Bank", new Color(0.82f, 0.78f, 0.66f));
             var vaultWall = ProjectSetup.Mat("Grey_VaultWall", new Color(0.4f, 0.42f, 0.45f));
-            var o = BankSandboxPosition;
+            var o = Vector3.zero; // built in its own space, then put in place
             var shell = new GameObject("Bank_Building").transform;
-            shell.SetParent(world, false);
             float w = BankSize.x, h = BankSize.y, d = BankSize.z, t = 0.3f, door = 3f, doorHeight = 2.8f;
             void Wall(string name, Vector3 centre, Vector3 size, Material mat) =>
                 ProjectSetup.Box(name, shell, o + centre, size, mat, Layers.VisionBlocker);
@@ -165,6 +164,14 @@ namespace StealAndRun.EditorTools
             Wall("Vault_Front_L", new Vector3((VaultLeftX + doorL) * 0.5f, h * 0.5f, VaultFrontZ), new Vector3(doorL - VaultLeftX, h, t), vaultWall);
             Wall("Vault_Front_R", new Vector3((doorR + right) * 0.5f, h * 0.5f, VaultFrontZ), new Vector3(right - doorR, h, t), vaultWall);
             Wall("Vault_OverDoor", new Vector3(VaultDoorX, (2.5f + h) * 0.5f, VaultFrontZ), new Vector3(VaultDoorWidth, h - 2.5f, t), vaultWall);
+            Place(shell, world, site);
+        }
+
+        /// <summary>A shell built round the origin goes to its site: under <paramref name="world"/>, moved and turned.</summary>
+        static void Place(Transform shell, Transform world, (Vector3 at, float yaw) site)
+        {
+            shell.SetParent(world, false);
+            shell.SetPositionAndRotation(site.at, Quaternion.Euler(0f, site.yaw, 0f));
         }
 
         static RobberyTargetDef JewelryDef()
@@ -342,17 +349,20 @@ namespace StealAndRun.EditorTools
             return pivot;
         }
 
-        /// <summary>The Sandbox's one store: a shell north of the test course, door facing the spawn ring.</summary>
-        public static void AddSandboxTargets(Transform world)
+        /// <summary>The Sandbox's targets: the store north of the test course, the jewelry store and the bank.</summary>
+        public static void AddSandboxTargets(Transform world) =>
+            AddTargets(world, (new Vector3(0f, 0f, 18f), 0f), (JewelrySandboxPosition, 0f), (BankSandboxPosition, 0f));
+
+        /// <summary>The three targets at their sites (door, local -z, facing the road), and the placer that spawns their networked parts.</summary>
+        public static void AddTargets(Transform world, (Vector3 at, float yaw) storeSite, (Vector3 at, float yaw) jewelrySite, (Vector3 at, float yaw) bankSite)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StorePrefabPath);
             if (prefab == null) prefab = BuildStorePrefab();
 
             var wall = ProjectSetup.Mat("Grey_Store", new Color(0.78f, 0.80f, 0.72f));
             var fittings = ProjectSetup.Mat("Grey_StoreFittings", new Color(0.45f, 0.35f, 0.28f));
-            var origin = new Vector3(0f, 0f, 18f);
+            var origin = Vector3.zero;
             var shell = new GameObject("ConvenienceStore_Building").transform;
-            shell.SetParent(world, false);
 
             float w = StoreSize.x, h = StoreSize.y, d = StoreSize.z, t = 0.3f, door = 2.4f, doorHeight = 2.5f;
             void Wall(string name, Vector3 centre, Vector3 size) =>
@@ -369,13 +379,13 @@ namespace StealAndRun.EditorTools
             ProjectSetup.Box("Counter", shell, origin + new Vector3(0f, 0.5f, CounterZ), new Vector3(4f, 1f, 0.7f), fittings);
             ProjectSetup.Box("Shelf_L", shell, origin + new Vector3(-3.2f, 0.8f, -1f), new Vector3(0.6f, 1.6f, 3f), fittings);
             ProjectSetup.Box("Shelf_R", shell, origin + new Vector3(3.2f, 0.8f, -1f), new Vector3(0.6f, 1.6f, 3f), fittings);
+            Place(shell, world, storeSite);
 
             // The jewelry store: a shell in the south-east of the block, door facing the south road.
             var jewelryPrefab = BuildJewelryPrefab();
             var jewelWall = ProjectSetup.Mat("Grey_Jewelry", new Color(0.72f, 0.68f, 0.82f));
-            var jo = JewelrySandboxPosition;
+            var jo = Vector3.zero;
             var jshell = new GameObject("JewelryStore_Building").transform;
-            jshell.SetParent(world, false);
             w = JewelrySize.x; h = JewelrySize.y; d = JewelrySize.z;
             void JWall(string name, Vector3 centre, Vector3 size) =>
                 ProjectSetup.Box(name, jshell, jo + centre, size, jewelWall, Layers.VisionBlocker);
@@ -387,27 +397,28 @@ namespace StealAndRun.EditorTools
             JWall("Front_OverDoor", new Vector3(0f, (doorHeight + h) * 0.5f, -d * 0.5f), new Vector3(door, h - doorHeight, t));
             JWall("Roof", new Vector3(0f, h + 0.1f, 0f), new Vector3(w + t, 0.2f, d + t));
             ProjectSetup.Box("Counter", jshell, jo + new Vector3(0f, 0.5f, JewelryCounterZ), new Vector3(4f, 1f, 0.7f), fittings);
+            Place(jshell, world, jewelrySite);
 
             // The bank: west of the middle, door facing south.
             var bankPrefab = BuildBankPrefab();
-            AddBankBuilding(world, fittings);
+            AddBankBuilding(world, fittings, bankSite);
 
             var root = new GameObject("NetworkPlacer");
             var spawner = root.AddComponent<NetworkPlacer>();
             var so = new SerializedObject(spawner);
             var entries = so.FindProperty("entries");
             entries.arraySize = 3;
-            void Place(int index, string name, GameObject what, Vector3 at)
+            void Spot(int index, string name, GameObject what, (Vector3 at, float yaw) site)
             {
                 var point = new GameObject(name).transform;
                 point.SetParent(root.transform, false);
-                point.position = at;
+                point.SetPositionAndRotation(site.at, Quaternion.Euler(0f, site.yaw, 0f));
                 entries.GetArrayElementAtIndex(index).FindPropertyRelative("prefab").objectReferenceValue = what;
                 entries.GetArrayElementAtIndex(index).FindPropertyRelative("point").objectReferenceValue = point;
             }
-            Place(0, "Target_ConvenienceStore", prefab, origin);
-            Place(1, "Target_JewelryStore", jewelryPrefab, jo);
-            Place(2, "Target_Bank", bankPrefab, BankSandboxPosition);
+            Spot(0, "Target_ConvenienceStore", prefab, storeSite);
+            Spot(1, "Target_JewelryStore", jewelryPrefab, jewelrySite);
+            Spot(2, "Target_Bank", bankPrefab, bankSite);
             so.ApplyModifiedPropertiesWithoutUndo();
         }
     }

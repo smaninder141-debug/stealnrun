@@ -41,24 +41,27 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>The wardrobe cabinet beside the Safehouse pad, and the placer that spawns its networked part.</summary>
-        public static void AddSandboxSafehouse(Transform world)
+        public static void AddSandboxSafehouse(Transform world) => AddSafehouse(world, SandboxPosition, SandboxYaw);
+
+        /// <summary>The wardrobe at <paramref name="position"/>, its doors (local -z) turned by <paramref name="yaw"/>.</summary>
+        public static void AddSafehouse(Transform world, Vector3 position, float yaw)
         {
             BuildPrefabs();
             var wood = ProjectSetup.Mat("Grey_Wardrobe", new Color(0.42f, 0.3f, 0.22f));
             var doors = ProjectSetup.Mat("Grey_WardrobeDoors", new Color(0.55f, 0.42f, 0.3f));
-            var rot = Quaternion.Euler(0f, SandboxYaw, 0f);
+            var rot = Quaternion.Euler(0f, yaw, 0f);
             var shell = new GameObject("Safehouse_Wardrobe").transform;
             shell.SetParent(world, false);
-            var body = ProjectSetup.Box("Cabinet", shell, SandboxPosition + Vector3.up * 1.1f, new Vector3(1.6f, 2.2f, 0.7f), wood);
+            var body = ProjectSetup.Box("Cabinet", shell, position + Vector3.up * 1.1f, new Vector3(1.6f, 2.2f, 0.7f), wood);
             body.transform.rotation = rot;
-            var face = ProjectSetup.Deco("Doors", shell, SandboxPosition + rot * new Vector3(0f, 1.1f, -0.37f), new Vector3(1.4f, 2.0f, 0.04f), doors);
+            var face = ProjectSetup.Deco("Doors", shell, position + rot * new Vector3(0f, 1.1f, -0.37f), new Vector3(1.4f, 2.0f, 0.04f), doors);
             face.transform.rotation = rot;
 
             var placerRoot = new GameObject("SafehousePlacer");
             var placer = placerRoot.AddComponent<NetworkPlacer>();
             var point = new GameObject("Wardrobe").transform;
             point.SetParent(placerRoot.transform, false);
-            point.SetPositionAndRotation(SandboxPosition, rot);
+            point.SetPositionAndRotation(position, rot);
             var so = new SerializedObject(placer);
             var list = so.FindProperty("entries");
             list.arraySize = 1;
