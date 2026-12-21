@@ -423,20 +423,22 @@ AI units patrol on foot and in cruisers and respond to heat. They are the baseli
 - **Back in the car:** on foot, it walks back to its cruiser and drives on once its job is better done by car: nothing to do on foot (patrol), the robber it is after or the search circle is more than **40 m** away, or the robber drives off faster than it runs.
 - **Rams** hurt both cars as crashes do (section 7). A cruiser at 0 health burns like any car: the officer gets out and works on foot. A downed officer is back at the Station with its cruiser (a new one if it burned), and so is everything at the Lobby and at Prep.
 
-## 10. The map — Brightwater
+## 10. The map — Brightwater (Bay City layout)
 
-One city, about **700 × 700 m**, built on a 10 m block grid with a river through the middle.
+One city, about **600 × 600 m**, built on a 10 m grid. **Downtown is an island** in a bay in the north-east, reached by only two ways: the **Bay Bridge** (west) and the **Bay Tunnel** (south). Everywhere else is the mainland. City blocks are about 50 × 50 m between roads.
 
 | District | Contains | Feel |
 |---|---|---|
-| **Downtown** (north-east) | Bank, jewelry store, Police Station, two multi-storey parking garages, towers 30–80 m, pawn broker | Dense, tall, many cops, the big scores |
-| **Midtown strip** (centre) | Convenience stores, electronics shops, gun shop, laundromat, ATMs, garage | Busy streets, most civilians |
-| **Riverside Park** (centre-west) | Paths, pond, trees, bandstand | Open ground, no cars, good for losing a car chase on foot |
-| **Maple Heights** (west) | Ten houses with yards and fences, cul-de-sacs, garage | Quiet, few witnesses, low pay |
-| **Docks** (south) | Warehouses, container yard, dock fence, chop garage, Safehouse, gun shop | Wide roads, hiding places, far from the Station |
+| **Downtown** (the island, north-east) | Bank, jewelry store, Police Station, pawn broker, towers 30–80 m | Dense, tall, many cops, the big scores; two ways in |
+| **Midtown** (centre and north) | Convenience stores, gun shop, garage, laundromat | Busy streets, most civilians |
+| **Riverside Park** (west) | Grass, paths, a pond | Open ground, no cars, good for losing a car chase on foot |
+| **Maple Heights** (south-west) | Houses with yards | Quiet, few witnesses, low pay |
+| **Docks** (south) | Warehouses, yards, Safehouse, chop garage, gun shop | Wide yards, hiding places, far from the Station |
+
+**Basic for now (ROADMAP M11; the rest is M24):** one road width (two lanes, 7 m, with sidewalks), flat ground, plain building shells, and the Bay Tunnel as a covered crossing at road level. Wider avenues (17 / 12 m), hills, a real underwater tunnel, parking garages, rooftops and interiors come later. The layout is a text map, `Assets/_Game/Data/City/BayCity.txt`.
 
 **Layout rules**
-1. Two bridges and one tunnel cross the river: natural chokepoints for roadblocks and stake-outs.
+1. Only the Bay Bridge and the Bay Tunnel reach the island: natural chokepoints for roadblocks and stake-outs, and the place a match meets in the middle.
 2. A ring road gives fast driving; alleys, parking garages, the park and the container yard give ways to break line of sight.
 3. The Safehouse and the Station are at opposite corners.
 4. High-value targets are closest to the Station; fences are far from them. Distance is the difficulty.

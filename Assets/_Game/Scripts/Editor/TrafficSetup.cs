@@ -19,7 +19,7 @@ namespace StealAndRun.EditorTools
 
         static readonly Vector3 East = Vector3.right, West = Vector3.left, North = Vector3.forward, South = Vector3.back;
 
-        sealed class Net
+        internal sealed class Net
         {
             public readonly List<Vector3> nodes = new List<Vector3>();
             public readonly List<Vector2Int> links = new List<Vector2Int>();
@@ -209,7 +209,7 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>A white stop line across the lane and a light on a pole at the kerb, facing the drivers.</summary>
-        static void AddLights(Transform world, LaneGraph graph, Net net, (int node, int junction, int group)[] stops)
+        internal static void AddLights(Transform world, LaneGraph graph, Net net, (int node, int junction, int group)[] stops)
         {
             var white = ProjectSetup.Mat("Grey_Crossing", new Color(0.92f, 0.92f, 0.9f));
             var pole = ProjectSetup.Mat("Grey_SignalPole", new Color(0.12f, 0.12f, 0.13f));

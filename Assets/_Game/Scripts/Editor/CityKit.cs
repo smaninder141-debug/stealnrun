@@ -126,6 +126,22 @@ namespace StealAndRun.EditorTools
                     ProjectSetup.Deco("Line", root, new Vector3(0f, 0.01f, -2.5f + i * 5f), new Vector3(0.2f, 0.02f, 3f), line);
             });
 
+            // Tunnel (basic): a covered crossing at road level, a concrete tube over a water cell. A real tunnel under
+            // the water is later (GDD §10).
+            Save("Tunnel", root =>
+            {
+                ProjectSetup.Box("Bed", root, new Vector3(0f, (Bottom + RiverBed) * 0.5f, 0f), new Vector3(Cell, RiverBed - Bottom, Cell), earth);
+                ProjectSetup.Deco("Water", root, new Vector3(0f, WaterLevel, 0f), new Vector3(Cell, 0.05f, Cell), water);
+                ProjectSetup.Box("Deck", root, new Vector3(0f, -0.3f, 0f), new Vector3(Cell, 0.6f, Cell), asphalt);
+                SidewalkStrip(root, new Vector3(-edge, 0f, 0f), new Vector3(Walk, 0f, Cell), pavement);
+                SidewalkStrip(root, new Vector3(edge, 0f, 0f), new Vector3(Walk, 0f, Cell), pavement);
+                foreach (var x in new[] { -h - 0.2f, h + 0.2f })
+                    ProjectSetup.Box("Wall", root, new Vector3(x, 2.5f, 0f), new Vector3(0.4f, 5f, Cell), concrete, Layers.VisionBlocker);
+                ProjectSetup.Box("Roof", root, new Vector3(0f, 5.2f, 0f), new Vector3(Cell + 0.8f, 0.4f, Cell), concrete, Layers.VisionBlocker);
+                for (int i = 0; i < 2; i++)
+                    ProjectSetup.Deco("Line", root, new Vector3(0f, 0.01f, -2.5f + i * 5f), new Vector3(0.2f, 0.02f, 3f), line);
+            });
+
             // Building shells: a closed box filling the cell, on a sidewalk-height plinth.
             for (int i = 0; i < BuildingHeights.Length; i++)
             {
@@ -198,10 +214,13 @@ namespace StealAndRun.EditorTools
             "12s34s~~s123",
         };
 
+        /// <summary>A cell cars drive on: road, bridge or tunnel.</summary>
+        public static bool IsRoad(char cell) => cell == '#' || cell == 'B' || cell == 'T';
+
         /// <summary>Lay <paramref name="layout"/> out under <paramref name="parent"/>, its north-west cell at <paramref name="origin"/>.</summary>
         public static void Lay(string[] layout, Transform parent, Vector3 origin)
         {
-            bool Road(int c, int r) => r >= 0 && r < layout.Length && c >= 0 && c < layout[r].Length && (layout[r][c] == '#' || layout[r][c] == 'B');
+            bool Road(int c, int r) => r >= 0 && r < layout.Length && c >= 0 && c < layout[r].Length && IsRoad(layout[r][c]);
             for (int r = 0; r < layout.Length; r++)
                 for (int c = 0; c < layout[r].Length; c++)
                 {
@@ -212,6 +231,7 @@ namespace StealAndRun.EditorTools
                     {
                         case '#': (piece, yaw) = Pick(links); break;
                         case 'B': piece = "Bridge"; yaw = (links & (E | W)) != 0 ? 90f : 0f; break;
+                        case 'T': piece = "Tunnel"; yaw = (links & (E | W)) != 0 ? 90f : 0f; break;
                         case '~': piece = "River"; break;
                         case 's': piece = "Sidewalk"; break;
                         case '.': piece = "Grass"; break;
