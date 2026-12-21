@@ -238,6 +238,8 @@ namespace StealAndRun
             public float counterRange = 2.5f;
             [Tooltip("A robber smashes a display case from this close to its front (m).")]
             public float smashRange = 1.6f;
+            [Tooltip("Robbers this close to a bank being robbed see the vault's countdown (m).")]
+            public float bankCountdownRange = 30f;
 
             [Header("Garage - GDD 8.2")]
             [Tooltip("A respray: the car is no longer hot.")]

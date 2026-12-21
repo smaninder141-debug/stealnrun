@@ -108,6 +108,7 @@ Reference pace: a competent crew should reach about 110 % of the target in 15 mi
 - Tier 3 is designed for 3+ robbers: one drills, one watches the door, one drives.
 - **Convenience store hold-up:** aim a gun at the clerk from within 8 m, the clerk within 25° of where you face, nothing solid in between (cops cannot). The register empties only while a gun is on the clerk (stop and it pauses). The clerk presses the alarm 5–12 s after the hold-up starts, whatever the robbers do next. The alarm rings until the store re-arms, 4 min after the hold-up started; the bag appears on the counter.
 - **Jewelry store:** hold Interact at a display case, within 1.6 m of its front, for 2 s to smash it; one robber per case, so a crew empties the store faster. The alarm rings when the first case is started. When the sixth case breaks the four bags appear in front of the counter. Robbers only; no tool needed.
+- **Bank, basic for now (ROADMAP M23 for the drill):** aim a gun at the teller, as at the convenience store, and the robbery starts. The vault opens by itself 60 s later, whoever stays; its 10 bags lie inside. The silent alarm trips 15 s after the start: no light or bell, only the cops' map shows it. Robbers within 30 m of the bank see the vault's countdown.
 - **Re-arm** counts from the start of the robbery. A target's bag that times out (section 4.2) goes back to the target: it is gone and nobody is paid.
 
 ### 4.2 Loot bags
