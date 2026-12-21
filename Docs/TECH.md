@@ -109,7 +109,7 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 
 ## 7. Editor tooling
 
-- **City builder** editor scripts place kit pieces on the 10 m grid from a layout description, so the map is reviewable and regenerable.
+- **City builder** editor scripts place kit pieces on the 10 m grid from a layout description, so the map is reviewable and regenerable. The kit is `Editor/CityKit` (M11.1): square static prefabs in `Prefabs/City`, walking surface at y = 0, ground down to -3.2 m so the river channel has banks. A layout is a character map, rows north to south: `#` road (piece and turn picked from the road neighbours), `B` bridge, `~` river, `s` sidewalk, `.` grass, `1`-`6` building 6 to 80 m.
 - **Validators:** every target has two exits and a re-arm time; every spawn point is on the NavMesh; lane graph is connected; no missing `NetworkObject` on a network prefab; network prefab list is complete.
 - **Data creation menus** create all defs by script.
 

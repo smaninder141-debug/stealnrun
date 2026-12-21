@@ -47,6 +47,7 @@ namespace StealAndRun.EditorTools
             FenceSetup.BuildPrefabs();
             GarageSetup.BuildPrefab();
             ShopSetup.BuildPrefabs();
+            CityKit.BuildKit();
             SafehouseSetup.BuildPrefabs();
             AISetup.BuildPedestrianPrefab();
             AISetup.BuildPoliceUnitPrefab();
