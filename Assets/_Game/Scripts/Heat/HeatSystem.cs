@@ -275,6 +275,25 @@ namespace StealAndRun.Heat
             return true;
         }
 
+        /// <summary>
+        /// Server: <paramref name="car"/> was resprayed at a garage (GDD §8.2): it is no longer hot, and everyone sitting
+        /// in it, and <paramref name="payer"/>, loses <paramref name="drop"/> heat.
+        /// </summary>
+        public void ServerRespray(Vehicle car, PlayerAvatar payer, int drop)
+        {
+            if (!IsServer || car == null) return;
+            car.ServerWriteHot(false, false);
+            foreach (var robber in PlayerAvatar.All)
+            {
+                if (robber == null || robber.Heat == null || robber.Match.Team != Team.Robbers) continue;
+                if (robber != payer && robber.CurrentVehicle != car) continue;
+                int was = robber.Heat.Level;
+                if (was <= 0) continue;
+                ServerSetLevel(robber, was - drop, robber.Heat.LastKnown);
+                Debug.Log($"[Heat] {robber.PlayerName.Value}: respray, heat {was} -> {robber.Heat.Level}");
+            }
+        }
+
         /// <summary>Server: clean again (busted, or a new match).</summary>
         public void ServerClear(PlayerAvatar who)
         {

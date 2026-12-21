@@ -232,6 +232,14 @@ namespace StealAndRun
             public float sellSeconds = 3f;
             [Tooltip("How close (m) to the counter you stand to sell.")]
             public float counterRange = 2.5f;
+
+            [Header("Garage - GDD 8.2")]
+            [Tooltip("A respray: the car is no longer hot.")]
+            public int resprayCost = 500;
+            [Tooltip("A respray takes this much heat off everyone in the car and the robber who pays.")]
+            public int resprayHeatDrop = 2;
+            [Tooltip("A repair: full body and tyres.")]
+            public int repairCost = 300;
             [Tooltip("Extra pay on a fence's favourite categories.")]
             public float favouriteBonus = 0.25f;
             [Tooltip("Each bag sold lowers that fence's price by this much (0.08 = 8 points).")]

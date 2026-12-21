@@ -309,6 +309,8 @@ Dots to numbers (in `VehicleDef`): Accel ● to ●●●●● = 3.5 / 5 / 6.5 
 ### 8.2 Garages (3 chop-and-spray shops)
 Drive in; the door closes behind you. Not usable while Spotted.
 
+Basic for now (ROADMAP M22 for the rest): an open shed with no door; park in the bay, get out, and press Interact at the respray or the repair panel. Robbers only, paid from the wallet. A respray takes the 2 heat off everyone sitting in the car and the robber who pays.
+
 | Service | Cost | Effect |
 |---|---|---|
 | **Respray** | $500 | Car is no longer hot. Everyone inside loses 2 heat |

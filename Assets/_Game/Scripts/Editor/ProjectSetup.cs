@@ -45,6 +45,7 @@ namespace StealAndRun.EditorTools
             BuildLootBagPrefab();
             TargetSetup.BuildAll();
             FenceSetup.BuildPrefabs();
+            GarageSetup.BuildPrefab();
             SafehouseSetup.BuildPrefabs();
             AISetup.BuildPedestrianPrefab();
             AISetup.BuildPoliceUnitPrefab();
@@ -523,6 +524,9 @@ namespace StealAndRun.EditorTools
 
             // Fences: pawn broker, laundromat, dock container (GDD §4.4).
             FenceSetup.AddSandboxFences(world);
+
+            // The garage: respray and repair (GDD §8.2).
+            GarageSetup.AddSandboxGarage(world);
 
             // The Safehouse wardrobe: change clothes to clear heat (GDD §8.3).
             SafehouseSetup.AddSandboxSafehouse(world);

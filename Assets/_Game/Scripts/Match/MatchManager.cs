@@ -176,6 +176,18 @@ namespace StealAndRun.Match
         }
 
         /// <summary>
+        /// Server, from a shop or garage: <paramref name="buyer"/> pays <paramref name="cost"/> from their wallet. False
+        /// (and nothing changes) outside play or when they have less than that. The Crew Take is not touched: it counts
+        /// what was fenced, not what is left (GDD §3.4).
+        /// </summary>
+        public bool ServerSpend(MatchPlayer buyer, int cost)
+        {
+            if (!IsServer || Phase != MatchPhase.Play || buyer == null || cost < 0 || buyer.Wallet < cost) return false;
+            buyer.ServerSetWallet(buyer.Wallet - cost);
+            return true;
+        }
+
+        /// <summary>
         /// Server, from a fence: <paramref name="seller"/> sold a bag for <paramref name="payout"/>. It goes into
         /// their wallet and onto the Crew Take (GDD §3.4); reaching the target ends the match, robbers win.
         /// </summary>
