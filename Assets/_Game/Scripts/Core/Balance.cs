@@ -441,6 +441,10 @@ namespace StealAndRun
             [Range(1, 5)] public int roadblockFromHeat = 4;
             [Tooltip("A roadblock goes up at the place nearest the robber that is at least this far from them (m).")]
             public float roadblockMinDistance = 50f;
+            [Tooltip("A roadblock a cop player asked for stands this long (s).")]
+            public float roadblockRequestSeconds = 45f;
+            [Tooltip("After a cop's request, the next one is taken this much later (s), whoever asks.")]
+            public float roadblockRequestCooldown = 90f;
         }
 
         [Serializable]

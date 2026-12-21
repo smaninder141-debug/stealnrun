@@ -221,6 +221,7 @@ Patrol / stake out ─► alarm or witness call on the map ─► respond ─►
 | Weapon slot / next / holster | 1–5 (same key again holsters), scroll, H | D-pad left / right, down |
 | Throw / drop bag | G | RB |
 | Siren (cop at the wheel) | Q | D-pad up |
+| Request a roadblock (cops) | B | — (later) |
 | Map · Scoreboard | M · Tab | Back · hold Back |
 | Voice / ping | V / middle mouse | LB |
 
@@ -375,6 +376,7 @@ AI units patrol on foot and in cruisers and respond to heat. They are the baseli
 - **The dispatcher.** The patrols (2 officers on foot and 1 cruiser) are always there. When the highest heat among the robbers calls for more units than that, more leave the Station by cruiser, one every **4 s**, up to the table's number and the cap. No more officers go after one robber than the table's number for that robber's heat, unless they see the robber themselves.
 - **Roadblock** (from heat **4**): two of the units park their cruisers across the road, one on each lane, at the roadblock place nearest the hottest robber that is at least **50 m** from them, and stand beside their cars. They act like any officer when they see a robber. Roadblock places are the bridges in Brightwater.
 - **Standing down:** once the highest heat has been lower for **30 s**, the roadblock is lifted and the units no longer needed leave, each once no player within **60 m** can see it go. At the Lobby and at Prep only the patrols are left.
+- **A cop player's roadblock** (section 5): it goes up at the roadblock place nearest that cop, stands **45 s**, and the next request by any cop is taken **90 s** after it was asked for. Refused while a roadblock is already up, while the cap leaves no room for its two units, or while a car is in the way.
 - Basic for now (ROADMAP M21): no armored police truck yet, and a roadblock does not move with the chase.
 - AI cops arrest downed robbers, recover bags, and can be outrun, outsmarted and hidden from — they obey the same Spotted/Hunted rules as players.
 

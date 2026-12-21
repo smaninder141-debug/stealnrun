@@ -41,6 +41,8 @@ namespace StealAndRun.AI
         readonly List<Vector3> _places = new List<Vector3>();
         int _roadblock = -1, _heldHeat;
         float _nextLook, _nextDispatch, _heldUntil;
+        // A cop player's request (GDD §5): the roadblock stands until then, and the next request is taken from then.
+        float _requestUntil = -1f, _requestReadyAt;
 
         /// <summary>Server: the heat it answers now (a fall is followed late).</summary>
         public int Heat => _heldHeat;
@@ -107,7 +109,8 @@ namespace StealAndRun.AI
 
             int crew = CrewAt(0);
             bool block = DispatchMath.Roadblock(_heldHeat, p.roadblockFromHeat, Wanted, patrols, crew, RoadblockPlaces);
-            if (!block && _roadblock >= 0) LiftRoadblock();
+            bool asked = now < _requestUntil; // a cop's roadblock stands its time whatever the heat
+            if (!block && !asked && _roadblock >= 0) LiftRoadblock();
             if (block && _roadblock < 0 && hottest != null && spawner.Units.Count + crew <= Wanted) PutUpRoadblock(hottest);
 
             int alive = spawner.Units.Count;
@@ -129,17 +132,46 @@ namespace StealAndRun.AI
 
         // ------------------------------------------------------------ roadblock
 
+        /// <summary>
+        /// Server: a cop player asks for a roadblock (GDD §5). It goes up at the place nearest them and stands
+        /// <c>roadblockRequestSeconds</c>; the next request is taken <c>roadblockRequestCooldown</c> after this one.
+        /// The answer is one line for the cop's screen.
+        /// </summary>
+        public string ServerRequestRoadblock(PlayerAvatar cop)
+        {
+            var p = balance.police;
+            float now = Time.time;
+            if (!MatchManager.PlayingNow || !PoliceSpawner.Enabled) return "No units on duty";
+            if (RoadblockPlaces == 0) return "No place for a roadblock here";
+            if (_roadblock >= 0) return $"A roadblock is already up at {PlaceName(_roadblock)}";
+            if (now < _requestReadyAt) return $"Next roadblock in {Mathf.CeilToInt(_requestReadyAt - now)} s";
+            Cap = DispatchMath.Cap(TeamManager.Count(Team.Cops), p.unitCap, p.capPerHumanCop);
+            if (spawner.Units.Count + CrewAt(0) > Cap) return "No units free";
+            if (!PutUpRoadblock(cop.transform.position, 0f, cop.PlayerName.Value.ToString())) return "The road is not clear: try again";
+            _requestUntil = now + p.roadblockRequestSeconds;
+            _requestReadyAt = now + p.roadblockRequestCooldown;
+            return $"Roadblock at {PlaceName(_roadblock)} for {p.roadblockRequestSeconds:0} s";
+        }
+
+        string PlaceName(int place) => roadblockPoints[place].name.Replace("Roadblock_", "");
+
         void PutUpRoadblock(PlayerAvatar robber)
         {
             var heat = robber.Heat;
             Vector3 at = heat == null || heat.Spotted || heat.Level <= 0 ? robber.transform.position : heat.LastKnown;
+            PutUpRoadblock(at, balance.police.roadblockMinDistance, robber.PlayerName.Value.ToString());
+        }
+
+        /// <summary>The roadblock at the place nearest <paramref name="at"/> that is at least <paramref name="minDistance"/> from it.</summary>
+        bool PutUpRoadblock(Vector3 at, float minDistance, string who)
+        {
             _places.Clear();
             foreach (var point in roadblockPoints) _places.Add(point != null ? point.position : at);
-            int place = DispatchMath.PickRoadblock(_places, at, balance.police.roadblockMinDistance);
-            if (place < 0) return;
+            int place = DispatchMath.PickRoadblock(_places, at, minDistance);
+            if (place < 0) return false;
             var root = roadblockPoints[place];
             for (int i = 0; i < root.childCount; i++)
-                if (!Clear(root.GetChild(i).position)) return; // someone is parked or driving there: look again shortly
+                if (!Clear(root.GetChild(i).position)) return false; // someone is parked or driving there: look again shortly
 
             for (int i = 0; i < root.childCount; i++)
             {
@@ -153,9 +185,10 @@ namespace StealAndRun.AI
                 _extras.Add(unit);
                 _crew.Add(unit);
             }
-            if (_crew.Count == 0) return;
+            if (_crew.Count == 0) return false;
             _roadblock = place;
-            Debug.Log($"[Dispatch] roadblock up at {root.name} with {_crew.Count} unit(s), {PoliceMath.Flat(root.position, at):0} m from {robber.PlayerName.Value}");
+            Debug.Log($"[Dispatch] roadblock up at {root.name} with {_crew.Count} unit(s), {PoliceMath.Flat(root.position, at):0} m from {who}");
+            return true;
         }
 
         void LiftRoadblock()
@@ -217,7 +250,8 @@ namespace StealAndRun.AI
             _crew.Clear();
             _roadblock = -1;
             _heldHeat = 0;
-            _heldUntil = _nextDispatch = 0f;
+            _heldUntil = _nextDispatch = _requestReadyAt = 0f;
+            _requestUntil = -1f;
             Wanted = spawner != null ? spawner.Units.Count : 0;
         }
 

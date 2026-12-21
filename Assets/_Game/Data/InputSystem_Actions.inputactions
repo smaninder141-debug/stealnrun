@@ -202,6 +202,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "Roadblock",
+                    "type": "Button",
+                    "id": "04b3b056-6246-4c41-a09b-9a013bbab5b0",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -820,6 +829,17 @@
                     "action": "Slot5",
                     "isComposite": false,
                     "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "034eba4d-732c-4319-b5a5-9c91e827875a",
+                    "path": "<Keyboard>/b",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Roadblock",
+                    "isComposite": false,
+                    "isPartOfComposite": false
                 }
             ]
         },
@@ -1002,6 +1022,15 @@
                     "name": "Slot5",
                     "type": "Button",
                     "id": "4f282870-14e4-4b0e-acb7-1f7866723277",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "Roadblock",
+                    "type": "Button",
+                    "id": "2608460c-d650-4cbc-bf50-a7872285ecea",
                     "expectedControlType": "Button",
                     "processors": "",
                     "interactions": "",
@@ -1479,6 +1508,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Slot5",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e5da3f46-8367-47a8-b226-f7875e2cec05",
+                    "path": "<Keyboard>/b",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Roadblock",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

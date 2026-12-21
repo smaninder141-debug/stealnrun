@@ -159,6 +159,7 @@ namespace StealAndRun.EditorTools
             var weapons = root.AddComponent<StealAndRun.Combat.WeaponHandler>();
             var matchPlayer = root.AddComponent<MatchPlayer>();
             var carry = root.AddComponent<PlayerCarry>();
+            var copTools = root.AddComponent<CopTools>();
             var interactor = root.AddComponent<PlayerInteractor>();
             var heat = root.AddComponent<StealAndRun.Heat.PlayerHeat>();
 
@@ -203,6 +204,9 @@ namespace StealAndRun.EditorTools
             Set(avatar, "hitbox", hitbox);
             Set(avatar, "match", matchPlayer);
             Set(avatar, "carry", carry);
+            Set(avatar, "copTools", copTools);
+            Set(copTools, "avatar", avatar);
+            Set(copTools, "input", input);
             Set(carry, "balance", balance);
             Set(carry, "avatar", avatar);
             Set(carry, "motor", motor);

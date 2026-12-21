@@ -33,6 +33,7 @@ namespace StealAndRun.Player
         [SerializeField] CapsuleCollider hitbox;
         [SerializeField] MatchPlayer match;
         [SerializeField] PlayerCarry carry;
+        [SerializeField] CopTools copTools;
         [SerializeField] PlayerInteractor interactor;
         [SerializeField] PlayerHeat heat;
         [SerializeField] OutfitView outfitView;
@@ -58,6 +59,8 @@ namespace StealAndRun.Player
         public MatchPlayer Match => match;
         /// <summary>Loot bag in hand.</summary>
         public PlayerCarry Carry => carry;
+        /// <summary>A cop's tools (GDD §5).</summary>
+        public CopTools CopTools => copTools;
         public PlayerInteractor Interactor => interactor;
         /// <summary>This player's heat (only robbers ever have any).</summary>
         public PlayerHeat Heat => heat;
