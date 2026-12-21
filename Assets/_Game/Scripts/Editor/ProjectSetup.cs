@@ -46,6 +46,7 @@ namespace StealAndRun.EditorTools
             TargetSetup.BuildAll();
             FenceSetup.BuildPrefabs();
             GarageSetup.BuildPrefab();
+            ShopSetup.BuildPrefabs();
             SafehouseSetup.BuildPrefabs();
             AISetup.BuildPedestrianPrefab();
             AISetup.BuildPoliceUnitPrefab();
@@ -527,6 +528,9 @@ namespace StealAndRun.EditorTools
 
             // The garage: respray and repair (GDD §8.2).
             GarageSetup.AddSandboxGarage(world);
+
+            // The gun shop and the Station armory (GDD §8.1).
+            ShopSetup.AddSandboxShops(world);
 
             // The Safehouse wardrobe: change clothes to clear heat (GDD §8.3).
             SafehouseSetup.AddSandboxSafehouse(world);

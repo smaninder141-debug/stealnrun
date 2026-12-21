@@ -187,6 +187,14 @@ namespace StealAndRun.Match
             return true;
         }
 
+        /// <summary>Server, from the Station armory: the department pays <paramref name="cost"/> from its budget. False (and nothing changes) outside play or when the budget is less than that.</summary>
+        public bool ServerSpendBudget(int cost)
+        {
+            if (!IsServer || Phase != MatchPhase.Play || cost < 0 || _budget.Value < cost) return false;
+            _budget.Value -= cost;
+            return true;
+        }
+
         /// <summary>
         /// Server, from a fence: <paramref name="seller"/> sold a bag for <paramref name="payout"/>. It goes into
         /// their wallet and onto the Crew Take (GDD §3.4); reaching the target ends the match, robbers win.
@@ -257,6 +265,7 @@ namespace StealAndRun.Match
             foreach (var player in MatchPlayer.All)
             {
                 player.Avatar.Health.ServerRespawn();
+                player.Avatar.Weapons.ServerResetLoadout();
                 player.Avatar.Weapons.ServerRefill();
             }
         }

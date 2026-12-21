@@ -111,6 +111,22 @@ namespace StealAndRun.Combat
             _lockedUntil.Value = System.Math.Max(_lockedUntil.Value, NetworkManager.ServerTime.Time + seconds);
         }
 
+        /// <summary>
+        /// Tests and dev checks, which were written with every gun in hand: everyone owns every weapon their team may
+        /// carry, as with <c>combat.devAllWeapons</c>.
+        /// </summary>
+        public static bool AllWeaponsForDev;
+
+        /// <summary>Server: a weapon bought at a gun shop or the armory (GDD §8.1): theirs until the next match starts.</summary>
+        public void ServerGive(int index)
+        {
+            if (!IsServer || index < 0 || index >= catalog.Count || !catalog.weapons[index].AvailableTo(avatar.Match.Team)) return;
+            _ownedMask.Value |= 1u << index;
+        }
+
+        /// <summary>Server, match reset: back to the free gear of their team.</summary>
+        public void ServerResetLoadout() { if (IsServer) ServerGiveLoadout(avatar.Match.Team); }
+
         void ServerGiveLoadout(Team team)
         {
             uint mask = 0;
@@ -118,7 +134,7 @@ namespace StealAndRun.Combat
             {
                 var def = catalog.weapons[i];
                 if (!def.AvailableTo(team)) continue;
-                if (balance.combat.devAllWeapons || def.PriceFor(team) == 0) mask |= 1u << i;
+                if (balance.combat.devAllWeapons || AllWeaponsForDev || def.PriceFor(team) == 0) mask |= 1u << i;
             }
             _ownedMask.Value = mask;
         }

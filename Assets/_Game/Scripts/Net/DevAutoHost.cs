@@ -47,6 +47,9 @@ namespace StealAndRun.Net
             }
             // The police check stages officers on foot: no cruiser then (GDD §9.3's cruisers have a check of their own).
             if (!UnderTest) StealAndRun.AI.PoliceSpawner.Cruisers = DevHost.Mode != "police";
+            // The dev checks (dev.host, dev.bot) were written with every gun in hand, before the gun shop existed.
+            if (!UnderTest) StealAndRun.Combat.WeaponHandler.AllWeaponsForDev =
+                DevHost.Mode != null || !string.IsNullOrEmpty(PlayerPrefs.GetString("dev.bot", ""));
             // The police and cruiser checks stage the patrols alone: no dispatcher then (it has a check of its own).
             if (!UnderTest) StealAndRun.AI.PoliceDispatcher.Enabled = !DevCheckOfPatrols();
             if (connection.StartHost())

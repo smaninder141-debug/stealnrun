@@ -115,6 +115,7 @@ namespace StealAndRun.Player
         public const int Fence = 15;   // sell at the counter: before the trunk of the car in its bay
         public const int Wardrobe = 15; // change clothes at the Safehouse
         public const int Garage = 15;   // respray or repair the car in the bay
+        public const int Shop = 15;     // the gun shop's or the armory's counter
         public const int Trunk = 20;
         public const int CarDoor = 30;
         public const int HoldUp = 40;  // aim at a clerk (never competes with E)

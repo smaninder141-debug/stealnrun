@@ -106,6 +106,10 @@ namespace StealAndRun
             [Tooltip("Health per second once regeneration starts.")]
             public float regenPerSecond = 10f;
             public float armorVest = 50f;
+            [Tooltip("An armor vest at a gun shop (robbers, from the wallet).")]
+            public int armorRobberPrice = 1500;
+            [Tooltip("An armor vest at the Station armory (cops, from the department budget).")]
+            public int armorCopPrice = 1000;
             public float headshotMultiplier = 1.5f;
             [Tooltip("Hits this far below the top of the body count as the head (m).")]
             public float headZone = 0.32f;
@@ -130,7 +134,7 @@ namespace StealAndRun
 
             [Header("Development")]
             [Tooltip("Hand every weapon to every player. Switch off when the gun shop exists (milestone 7).")]
-            public bool devAllWeapons = true;
+            public bool devAllWeapons = false;
 
             [Header("Aiming")]
             public float aimFov = 48f;

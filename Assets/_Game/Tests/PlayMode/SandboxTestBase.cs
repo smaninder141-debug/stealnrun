@@ -35,6 +35,8 @@ namespace StealAndRun.Tests
         /// <summary>With police, the dispatcher too (GDD §9.3) only where a test class is about it: the other police
         /// tests count on the patrols alone, whatever heat they give the robber.</summary>
         protected virtual bool WithDispatcher => false;
+        /// <summary>Everyone owns every weapon of their team, as before the gun shop existed (GDD §8.1).</summary>
+        protected virtual bool WithAllWeapons => true;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -45,6 +47,8 @@ namespace StealAndRun.Tests
             StealAndRun.AI.PoliceSpawner.Cruisers = WithCruisers;
             StealAndRun.AI.PoliceDispatcher.Enabled = WithDispatcher;
             StealAndRun.AI.PoliceDispatcher.TestHeat = null;
+            // The tests were written with every gun in hand; the shop tests switch this off themselves.
+            StealAndRun.Combat.WeaponHandler.AllWeaponsForDev = WithAllWeapons;
             // The test, not dev keys left in this editor's PlayerPrefs, decides what DevAutoHost's session has.
             StealAndRun.Net.DevAutoHost.UnderTest = true;
 
@@ -98,6 +102,7 @@ namespace StealAndRun.Tests
             StealAndRun.AI.PoliceSpawner.Cruisers = true;
             StealAndRun.AI.PoliceDispatcher.Enabled = true;
             StealAndRun.AI.PoliceDispatcher.TestHeat = null;
+            StealAndRun.Combat.WeaponHandler.AllWeaponsForDev = false;
             StealAndRun.Net.DevAutoHost.UnderTest = false;
             yield return null;
         }

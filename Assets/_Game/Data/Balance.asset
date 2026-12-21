@@ -64,6 +64,8 @@ MonoBehaviour:
     regenDelay: 6
     regenPerSecond: 10
     armorVest: 50
+    armorRobberPrice: 1500
+    armorCopPrice: 1000
     headshotMultiplier: 1.5
     headZone: 0.32
     downedSeconds: 20
@@ -76,7 +78,7 @@ MonoBehaviour:
     carHitMaxDamage: 95
     knockdownSeconds: 1.5
     carHitShove: 0.6
-    devAllWeapons: 1
+    devAllWeapons: 0
     aimFov: 48
     faceViewAfterShot: 0.8
     eyeHeightFraction: 0.86
@@ -109,6 +111,9 @@ MonoBehaviour:
     bustWalletLoss: 0.3
     sellSeconds: 3
     counterRange: 2.5
+    resprayCost: 500
+    resprayHeatDrop: 2
+    repairCost: 300
     favouriteBonus: 0.25
     demandDropPerSale: 0.08
     demandFloor: 0.6
@@ -209,6 +214,16 @@ MonoBehaviour:
     ramClosingKmh: 15
     stoppedCarSeconds: 2
     remountRange: 40
+    unitsByHeat: 000000000100000002000000040000000600000008000000
+    unitCap: 12
+    capPerHumanCop: 2
+    dispatchSeconds: 4
+    standDownSeconds: 30
+    retireRange: 60
+    roadblockFromHeat: 4
+    roadblockMinDistance: 50
+    roadblockRequestSeconds: 45
+    roadblockRequestCooldown: 90
   network:
     port: 7777
     maxPlayers: 8

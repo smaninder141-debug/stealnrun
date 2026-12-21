@@ -290,6 +290,7 @@ Dots to numbers (in `VehicleDef`): Accel ● to ●●●●● = 3.5 / 5 / 6.5 
 | Charge | opens the armored truck | | | | $2,000 | — |
 | Spike strip | | | 2 | | — | $1,000 |
 
+- Basic for now (ROADMAP M22 for the rest): press Interact at the counter for one menu with the SMG, shotgun, rifle and armor vest. Robbers pay from their wallet at a gun shop, cops from the department budget at the armory. Crowbar, charge and spike strips are not sold yet.
 - Headshots ×1.5. Hip fire spreads; aiming tightens. Target time-to-down: about 1 second at best range.
 - Detail numbers (in `WeaponDef`):
 
@@ -303,7 +304,7 @@ Dots to numbers (in `VehicleDef`): Accel ● to ●●●●● = 3.5 / 5 / 6.5 
 - The taser is slot 5, cops only: one dart, 3 s reload, 12 m reach, no damage, not usable from a car. It stuns whoever it hits.
 - Magazines are refilled from an unlimited reserve; an empty gun reloads by itself. Weapons start holstered: a drawn gun is evidence (§5).
 - Bullets damage cars at face value; a hit low on a wheel flattens that tyre.
-- Bought weapons are kept for the whole match, even through an arrest. Losing gear on arrest would snowball.
+- Bought weapons are kept for the whole match, even through an arrest, and are gone when the next match starts. Losing gear on arrest would snowball.
 - Guns are deliberately a tool for the *Run* step and for tier 2–3 jobs, not the point of the game: firing always raises heat.
 
 ### 8.2 Garages (3 chop-and-spray shops)
