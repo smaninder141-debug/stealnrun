@@ -4,10 +4,11 @@ using UnityEngine;
 namespace StealAndRun.Audio
 {
     /// <summary>
-    /// A car engine made live, sample by sample (GDD §12), the way procedural engine synths do it: every cylinder fires a
-    /// pressure pulse once per two crank turns, in firing order (a V8's uneven gaps give its burble); the pulses ring
-    /// through an exhaust pipe and muffler (waveguides) and an intake (a resonant filter with throttle hiss), with a
-    /// little valve-train ticking; then a soft clip adds grit. RPM comes from road speed through a simple gearbox, load
+    /// A car engine made live, sample by sample (GDD §12): every cylinder fires once per two crank turns, in firing order
+    /// (a V8's uneven gaps give its burble). Each firing is a sharp pressure pulse plus a burst of turbulent noise, a little
+    /// random in strength and timing as real combustion is; they pass through fixed resonances of the body and the
+    /// exhaust pipe and a rasp band that the muffler tames, then a soft clip adds grit. (A first version rang the pulses
+    /// through sustaining delay-line pipes: it droned like a spaceship. Fixed band-pass resonances keep the firings sharp.) RPM comes from road speed through a simple gearbox, load
     /// from how hard the car is speeding up, so it shifts, revs and idles like a car. Each kind of car has its own engine.
     ///
     /// The source plays a clip of constant ones and this filter multiplies its signal into it, so Unity's 3D distance
@@ -53,12 +54,19 @@ namespace StealAndRun.Audio
 
         Spec _spec;
         int _rate;
-        Waveguide _exhaust, _muffler, _intake;
-        Biquad _exhaustTone, _intakeTone, _tickTone, _raspTone, _dcBlock, _cabin;
+        // Body and exhaust resonances (fixed, like the real pipe and shell; not ringing delay lines), the rasp band,
+        // the intake hiss, and clean-up.
+        Biquad _thump, _pipe, _pipeOvertone, _rasp, _intake, _dcBlock, _cabin;
         Noise _noise = new Noise(1);
-        double _cycle;              // 0..1 over two crank turns
-        float[] _jitter;            // each firing's own strength, for a slightly uneven, living sound
-
+        // Firings: each is an impulse with a fast attack and a quick decay (two one-pole envelopes), so overlapping
+        // firings add up. _fast and _slow make the pressure pulse; _burst shapes its noise.
+        float _fast, _slow, _burst;
+        double _untilNext;          // samples to the next firing
+        int _nextCylinder;
+        // No two cylinders are quite alike: each has its own strength and timing. This puts sound at half and quarter
+        // the firing rate ("half orders"), the lumpy, mechanical character that tells an engine from an electronic buzz.
+        float[] _cylinderStrength, _cylinderTiming;
+        Biquad _mechanical;
         // Set on the main thread, read on the audio thread.
         volatile float _rpm, _load, _gain;
         int _gear;
@@ -74,19 +82,24 @@ namespace StealAndRun.Audio
         {
             _spec = For(def);
             _rate = AudioSettings.outputSampleRate;
-            int pipe = Mathf.RoundToInt(_rate * 2f * _spec.pipeMetres / 343f);       // there and back at the speed of sound
-            _exhaust = new Waveguide(pipe, 0.55f + 0.3f * (1f - _spec.muffler), 0.35f + 0.4f * _spec.muffler);
-            _muffler = new Waveguide(Mathf.RoundToInt(pipe * 0.37f), 0.35f * _spec.muffler, 0.6f);
-            _intake = new Waveguide(Mathf.RoundToInt(pipe * 0.55f), 0.4f, 0.5f);
-            _exhaustTone = Biquad.LowPass(Mathf.Lerp(4200f, 1600f, _spec.muffler), 0.8f, _rate);
-            _raspTone = Biquad.BandPass(Mathf.Lerp(1500f, 900f, _spec.muffler), 0.9f, _rate);
-            _intakeTone = Biquad.BandPass(420f, 1.2f, _rate);
-            _tickTone = Biquad.HighPass(3500f, 0.7f, _rate);
-            _dcBlock = Biquad.HighPass(25f, 0.7f, _rate);
-            _cabin = Biquad.LowPass(5200f, 0.7f, _rate);
-            _jitter = new float[_spec.cylinders];
-            for (int i = 0; i < _jitter.Length; i++) _jitter[i] = 1f;
+            float pipeHz = 343f / (2f * _spec.pipeMetres);                          // the exhaust's first resonance
+            _thump = Biquad.LowPass(220f, 0.7f, _rate);
+            _pipe = Biquad.BandPass(pipeHz, 0.9f, _rate);
+            _pipeOvertone = Biquad.BandPass(pipeHz * 3.1f, 1.1f, _rate);
+            _rasp = Biquad.BandPass(Mathf.Lerp(1700f, 1000f, _spec.muffler), 0.7f, _rate);
+            _intake = Biquad.BandPass(520f, 1.0f, _rate);
+            _dcBlock = Biquad.HighPass(28f, 0.7f, _rate);
+            _cabin = Biquad.LowPass(Mathf.Lerp(7000f, 4000f, _spec.muffler), 0.7f, _rate);
             _noise = new Noise((uint)GetInstanceID() * 2654435761u);
+            var shape = new Noise((uint)(_spec.cylinders * 7919 + (int)_spec.idleRpm)); // the same imbalance for every car of a kind
+            _cylinderStrength = new float[_spec.cylinders];
+            _cylinderTiming = new float[_spec.cylinders];
+            for (int c = 0; c < _spec.cylinders; c++)
+            {
+                _cylinderStrength[c] = 1f + shape.Next() * 0.28f;
+                _cylinderTiming[c] = shape.Next() * 0.06f;
+            }
+            _mechanical = Biquad.BandPass(2400f, 0.6f, _rate);
             _smoothedRpm = _spec.idleRpm;
             _lastPosition = transform.position;
 
@@ -145,44 +158,48 @@ namespace StealAndRun.Audio
                 System.Array.Clear(data, 0, data.Length);
                 return;
             }
-            float rpm = _rpm, load = _load;
-            double step = rpm / 120.0 / _rate;              // one cycle = two crank turns
+            float rpm = Mathf.Max(200f, _rpm), load = _load;
             int n = _spec.cylinders;
-            float width = Mathf.Lerp(0.5f, 0.75f, load) / n;  // how long each exhaust valve stays open, as a share of the cycle
-            float drive = 1f + _spec.gruff * load;
+            double cycleSamples = 120.0 / rpm * _rate;           // one cycle = two crank turns
+            // A firing's pressure pulse: attack ~0.3 ms, decay a share of the gap between firings (short and punchy at
+            // idle, smoother when revving), as a blast of gas leaves the valve and the pipe.
+            float gap = (float)(cycleSamples / n);
+            float decay = Mathf.Clamp(gap * 0.22f, 0.0015f * _rate, 0.006f * _rate);
+            float slowK = Mathf.Exp(-1f / decay), fastK = Mathf.Exp(-1f / (0.0003f * _rate)), burstK = Mathf.Exp(-1f / (decay * 1.1f));
+            float drive = 1f + _spec.gruff * (0.3f + 0.7f * load);
+            float noisy = 0.9f + 0.9f * load;                   // how much of each firing is turbulence rather than thump
+            float open = 1f - 0.6f * _spec.muffler;
 
             for (int i = 0; i < data.Length; i += channels)
             {
-                double before = _cycle;
-                _cycle += step;
-                if (_cycle >= 1.0) _cycle -= 1.0;
-
-                // Firing pulses: a smooth hump while each cylinder's valve is open.
-                float pulse = 0f;
-                for (int c = 0; c < n; c++)
+                _untilNext -= 1.0;
+                if (_untilNext <= 0.0)
                 {
-                    float x = (float)(_cycle - _spec.firing[c]);
-                    if (x < 0f) x += 1f;
-                    if (x < width)
-                    {
-                        if (x < (float)step * 1.5f) _jitter[c] = 0.85f + 0.3f * (_noise.Next() * 0.5f + 0.5f); // a new firing
-                        float u = x / width;
-                        pulse += Mathf.Sin(u * Mathf.PI) * (1f - u) * _jitter[c];
-                    }
+                    // Fire: a little random in strength and timing, as real combustion is.
+                    float strength = (0.55f + 0.45f * load) * _cylinderStrength[_nextCylinder] * (0.85f + 0.3f * (_noise.Next() * 0.5f + 0.5f));
+                    _fast += strength;
+                    _slow += strength;
+                    _burst += strength;
+                    int c = _nextCylinder;
+                    _nextCylinder = (c + 1) % n;
+                    float share = _spec.firing[_nextCylinder] - _spec.firing[c];
+                    if (share <= 0f) share += 1f;
+                    share += _cylinderTiming[_nextCylinder] / n - _cylinderTiming[c] / n;
+                    _untilNext += cycleSamples * Mathf.Max(0.2f / n, share) * (1.0 + _noise.Next() * 0.02);
                 }
-                pulse = pulse * (0.4f + 0.6f * load) - 0.25f;   // pressure swings around rest
+                _fast *= fastK; _slow *= slowK; _burst *= burstK;
+                float pressure = _slow - _fast;                   // rises in ~0.3 ms, dies away over the decay
+                float turbulence = _noise.Next() * _burst;
 
-                float exhaust = _exhaust.Run(pulse);
-                exhaust = _exhaustTone.Run(exhaust + _muffler.Run(exhaust) * 0.5f);
-                float intake = _intakeTone.Run(_intake.Run(pulse * 0.3f) + _noise.Next() * 0.15f * load);
-                float hump = Mathf.Max(0f, pulse + 0.25f);
-                float tick = _tickTone.Run(_noise.Next()) * hump * 0.04f;
-                // Rasp: turbulent gas rushing out with each firing — noise that pulses with the cylinders.
-                float rasp = _raspTone.Run(_noise.Next()) * hump * (0.25f + 0.75f * load) * (1.2f - 0.7f * _spec.muffler);
-
-                float s = exhaust + intake * 0.5f + tick + rasp * 1.4f;
+                float x = pressure + turbulence * noisy;
+                float s = _thump.Run(x) * 1.2f
+                        + _pipe.Run(x) * 1.1f
+                        + _pipeOvertone.Run(x) * 0.45f * open
+                        + _rasp.Run(turbulence) * 0.9f * open * (0.4f + 0.6f * load)
+                        + _intake.Run(_noise.Next()) * 0.05f * load
+                        + _mechanical.Run(_noise.Next()) * 0.025f;      // valve train and belts, always there
                 s = _dcBlock.Run(s);
-                s = (float)System.Math.Tanh(s * drive) / drive * 1.15f;
+                s = (float)System.Math.Tanh(s * drive) / drive * 1.1f;
                 s = _cabin.Run(s) * gain;
 
                 for (int ch = 0; ch < channels; ch++) data[i + ch] *= s;
