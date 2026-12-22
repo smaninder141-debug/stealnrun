@@ -341,6 +341,22 @@ namespace StealAndRun.EditorTools
             var heatSystem = root.AddComponent<StealAndRun.Heat.HeatSystem>();
             root.AddComponent<StealAndRun.UI.CopMarkers>();
             root.AddComponent<StealAndRun.UI.MapScreen>();
+            var daylight = new SerializedObject(root.AddComponent<StealAndRun.UI.Daylight>());
+            var presets = daylight.FindProperty("presets");
+            presets.arraySize = 3;
+            // Morning: low sun in the east, warm; day: high, white; evening: low in the west, orange, dimmer (GDD §12).
+            void Preset(int i, Vector3 angles, Color sun, float intensity, Color ambient)
+            {
+                var p = presets.GetArrayElementAtIndex(i);
+                p.FindPropertyRelative("sunAngles").vector3Value = angles;
+                p.FindPropertyRelative("sunColour").colorValue = sun;
+                p.FindPropertyRelative("sunIntensity").floatValue = intensity;
+                p.FindPropertyRelative("ambient").colorValue = ambient;
+            }
+            Preset(0, new Vector3(20f, -80f, 0f), new Color(1f, 0.86f, 0.72f), 1.0f, new Color(0.52f, 0.55f, 0.62f));
+            Preset(1, new Vector3(48f, -35f, 0f), new Color(1f, 0.96f, 0.88f), 1.2f, new Color(0.58f, 0.6f, 0.64f));
+            Preset(2, new Vector3(12f, 100f, 0f), new Color(1f, 0.6f, 0.38f), 0.85f, new Color(0.36f, 0.32f, 0.42f));
+            daylight.ApplyModifiedPropertiesWithoutUndo();
             var gameHud = root.AddComponent<StealAndRun.UI.GameHud>();
             Set(gameHud, "match", match);
             Set(match, "balance", CreateBalance());

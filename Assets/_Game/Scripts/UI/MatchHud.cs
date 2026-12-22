@@ -61,6 +61,7 @@ namespace StealAndRun.UI
                 case MatchPhase.Prep:
                     hint = team == Team.Cops ? "You start at the Station. Weapons are locked until the match begins."
                         : "You start at the Safehouse. Weapons are locked until the match begins.";
+                    hint = match.TimeOfDay + " · " + hint;
                     break;
                 case MatchPhase.Play:
                     hint = team == Team.Cops ? "Tase or down a robber, then hold E to cuff · Tab: scoreboard"

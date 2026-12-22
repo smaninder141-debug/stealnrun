@@ -24,6 +24,7 @@ namespace StealAndRun.Match
         readonly NetworkVariable<double> _phaseEndsAt = new NetworkVariable<double>(0);
         readonly NetworkVariable<Team> _winner = new NetworkVariable<Team>(Team.None);
         readonly NetworkVariable<int> _matchNumber = new NetworkVariable<int>(0);
+        readonly NetworkVariable<TimeOfDay> _timeOfDay = new NetworkVariable<TimeOfDay>(TimeOfDay.Day);
         readonly NetworkVariable<int> _crewTake = new NetworkVariable<int>(0);
         readonly NetworkVariable<int> _takeTarget = new NetworkVariable<int>(0);
         readonly NetworkVariable<int> _budget = new NetworkVariable<int>(0);
@@ -51,6 +52,14 @@ namespace StealAndRun.Match
         public static bool PlayingNow => Instance == null || Instance.Phase == MatchPhase.Play;
         /// <summary>How many matches have started in this session.</summary>
         public int MatchNumber => _matchNumber.Value;
+        /// <summary>This match's light (GDD §12): picked by the server at Prep, the same for everyone; no change of rules.</summary>
+        public TimeOfDay TimeOfDay => _timeOfDay.Value;
+
+        /// <summary>Server, tests and dev tools: set this match's light.</summary>
+        public void ServerSetTimeOfDay(TimeOfDay time)
+        {
+            if (IsServer) _timeOfDay.Value = time;
+        }
         public float SecondsLeft => Phase == MatchPhase.Lobby || !IsSpawned ? 0f
             : Mathf.Max(0f, (float)(_phaseEndsAt.Value - NetworkManager.ServerTime.Time));
         /// <summary>Guns, tasers and cuffs work in the warm-up and during play, not in Prep or Results.</summary>
@@ -146,6 +155,7 @@ namespace StealAndRun.Match
             {
                 case MatchPhase.Prep:
                     _matchNumber.Value++;
+                    _timeOfDay.Value = (TimeOfDay)UnityEngine.Random.Range(0, 3);
                     _winner.Value = Team.None;
                     TeamManager.AssignTeams(MatchPlayer.All, m.copsByPlayerCount);
                     ServerDealOutfits();
