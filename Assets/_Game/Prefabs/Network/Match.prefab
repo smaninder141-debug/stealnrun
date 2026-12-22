@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 3056311668108984800}
   - component: {fileID: 5602590094063537949}
   - component: {fileID: 4563068549521777126}
+  - component: {fileID: 6375449979321850266}
   - component: {fileID: 2483492419204535926}
   - component: {fileID: 9138571815122042961}
   m_Layer: 0
@@ -131,6 +132,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f508fd60892db941a1905df5547364f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.UI.MapScreen
+--- !u!114 &6375449979321850266
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4177023249388841223}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e09a0f2d73ac14b4dac8cda5e246b585, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StealAndRun.Runtime::StealAndRun.Audio.WorldAudio
 --- !u!114 &2483492419204535926
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -316,6 +316,7 @@ namespace StealAndRun.Combat
                 reports[i] = report;
                 ShotEffects.Tracer(origin, report.End, tracerMaterial, def.tint);
             }
+            StealAndRun.Audio.Sfx.Shot(origin, def.damage, def.pellets);
 
             playerCamera.AddRecoil(def.recoilPitch, UnityEngine.Random.Range(-def.recoilYaw, def.recoilYaw));
             FireRpc((byte)index, origin, reports);
@@ -345,6 +346,7 @@ namespace StealAndRun.Combat
             var def = catalog.Get(weapon);
             if (def == null || IsOwner) return;
             foreach (var end in ends) ShotEffects.Tracer(origin, end, tracerMaterial, def.tint);
+            StealAndRun.Audio.Sfx.Shot(origin, def.damage, def.pellets);
         }
 
         // ------------------------------------------------------------ server

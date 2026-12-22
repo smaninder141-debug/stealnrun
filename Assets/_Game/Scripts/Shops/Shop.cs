@@ -201,7 +201,7 @@ namespace StealAndRun.Shops
                 bool can = !item.owned && money >= item.price;
                 GUI.enabled = can;
                 string label = item.owned ? $"{item.name} — owned" : $"{item.name} — ${item.price:N0}";
-                if (GUI.Button(new Rect(box.x + 30f, y, w - 60f, 32f), label)) Buy(item.id);
+                if (GUI.Button(new Rect(box.x + 30f, y, w - 60f, 32f), label) && StealAndRun.Audio.Sfx.Click()) Buy(item.id);
                 GUI.enabled = true;
                 y += 40f;
             }

@@ -132,21 +132,21 @@ namespace StealAndRun.Net
             GUI.enabled = !busy;
             if (_sessions != null)
             {
-                if (GUILayout.Button("Host", _big)) HostOnline();
+                if (GUILayout.Button("Host", _big) && StealAndRun.Audio.Sfx.Click()) HostOnline();
                 GUILayout.Space(8f);
                 GUILayout.BeginHorizontal();
                 _code = GUILayout.TextField(_code, 12, new GUIStyle(GUI.skin.textField) { fontSize = 22, fixedHeight = 48, alignment = TextAnchor.MiddleCenter }, GUILayout.Width(200f));
-                if (GUILayout.Button("Join with code", _big)) JoinOnline();
+                if (GUILayout.Button("Join with code", _big) && StealAndRun.Audio.Sfx.Click()) JoinOnline();
                 GUILayout.EndHorizontal();
                 GUILayout.Space(8f);
             }
-            if (GUILayout.Button("Quit", _big)) Application.Quit();
+            if (GUILayout.Button("Quit", _big) && StealAndRun.Audio.Sfx.Click()) Application.Quit();
             GUILayout.Space(24f);
             GUILayout.Label("Same network (LAN):");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Host LAN", GUILayout.Width(100f))) HostLan();
+            if (GUILayout.Button("Host LAN", GUILayout.Width(100f)) && StealAndRun.Audio.Sfx.Click()) HostLan();
             _address = GUILayout.TextField(_address, GUILayout.Width(180f));
-            if (GUILayout.Button("Join IP")) JoinLan();
+            if (GUILayout.Button("Join IP") && StealAndRun.Audio.Sfx.Click()) JoinLan();
             GUILayout.EndHorizontal();
             GUI.enabled = true;
             GUILayout.Space(16f);
@@ -163,8 +163,8 @@ namespace StealAndRun.Net
             bool free = Cursor.lockState != CursorLockMode.Locked;
             GUILayout.BeginArea(new Rect(12, 12, 300, 46 + (code.Length > 0 ? 26 : 0) + (free ? 26 : 0)), GUI.skin.box);
             GUILayout.Label(_connection.Status);
-            if (code.Length > 0 && GUILayout.Button($"Code {code} · copy")) GUIUtility.systemCopyBuffer = code;
-            if (free && GUILayout.Button(network != null && network.IsHost ? "Leave (ends the session)" : "Leave")) Leave();
+            if (code.Length > 0 && GUILayout.Button($"Code {code} · copy") && StealAndRun.Audio.Sfx.Click()) GUIUtility.systemCopyBuffer = code;
+            if (free && GUILayout.Button(network != null && network.IsHost ? "Leave (ends the session)" : "Leave") && StealAndRun.Audio.Sfx.Click()) Leave();
             GUILayout.EndArea();
         }
     }

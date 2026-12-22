@@ -130,17 +130,17 @@ namespace StealAndRun.UI
 
             y += 12f;
             var mine = me.Match;
-            if (GUI.Button(new Rect(x, y, 110, 30), "Robbers")) mine.RequestTeamRpc(Team.Robbers);
-            if (GUI.Button(new Rect(x + 120, y, 110, 30), "Cops")) mine.RequestTeamRpc(Team.Cops);
-            if (GUI.Button(new Rect(x + 240, y, 110, 30), "Any team")) mine.RequestTeamRpc(Team.None);
-            if (GUI.Button(new Rect(x + 380, y, 140, 30), mine.Ready ? "Not ready" : "Ready")) mine.RequestReadyRpc(!mine.Ready);
+            if (GUI.Button(new Rect(x, y, 110, 30), "Robbers") && StealAndRun.Audio.Sfx.Click()) mine.RequestTeamRpc(Team.Robbers);
+            if (GUI.Button(new Rect(x + 120, y, 110, 30), "Cops") && StealAndRun.Audio.Sfx.Click()) mine.RequestTeamRpc(Team.Cops);
+            if (GUI.Button(new Rect(x + 240, y, 110, 30), "Any team") && StealAndRun.Audio.Sfx.Click()) mine.RequestTeamRpc(Team.None);
+            if (GUI.Button(new Rect(x + 380, y, 140, 30), mine.Ready ? "Not ready" : "Ready") && StealAndRun.Audio.Sfx.Click()) mine.RequestReadyRpc(!mine.Ready);
 
             y += 40f;
             var network = NetworkManager.Singleton;
             if (network != null && network.IsHost)
             {
                 GUI.enabled = match.CanStart;
-                if (GUI.Button(new Rect(x, y, 500, 30), match.CanStart ? "Start match" : "Start match (waiting for everyone to be ready)"))
+                if (GUI.Button(new Rect(x, y, 500, 30), match.CanStart ? "Start match" : "Start match (waiting for everyone to be ready)") && StealAndRun.Audio.Sfx.Click())
                     match.RequestStartRpc();
                 GUI.enabled = true;
             }

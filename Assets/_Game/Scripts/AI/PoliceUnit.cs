@@ -1526,7 +1526,9 @@ namespace StealAndRun.AI
         {
             ShotsSeen++;
             var def = catalog != null ? catalog.Get(weapon) : null;
-            if (def != null) ShotEffects.Tracer(origin, end, tracerMaterial, def.tint);
+            if (def == null) return;
+            ShotEffects.Tracer(origin, end, tracerMaterial, def.tint);
+            StealAndRun.Audio.Sfx.Shot(origin, def.damage, def.pellets);
         }
 
         void ShowWeapon(PoliceWeapon weapon)

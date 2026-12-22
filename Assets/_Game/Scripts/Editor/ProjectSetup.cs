@@ -341,6 +341,7 @@ namespace StealAndRun.EditorTools
             var heatSystem = root.AddComponent<StealAndRun.Heat.HeatSystem>();
             root.AddComponent<StealAndRun.UI.CopMarkers>();
             root.AddComponent<StealAndRun.UI.MapScreen>();
+            root.AddComponent<StealAndRun.Audio.WorldAudio>();
             var daylight = new SerializedObject(root.AddComponent<StealAndRun.UI.Daylight>());
             var presets = daylight.FindProperty("presets");
             presets.arraySize = 3;
