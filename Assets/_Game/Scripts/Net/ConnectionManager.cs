@@ -152,7 +152,7 @@ namespace StealAndRun.Net
                 return;
             }
             string reason = _network.DisconnectReason;
-            SetStatus(string.IsNullOrEmpty(reason) ? "Disconnected" : $"Disconnected: {reason}");
+            SetStatus(string.IsNullOrEmpty(reason) ? "Disconnected" : reason);
             Debug.Log("[Net] " + Status);
         }
 

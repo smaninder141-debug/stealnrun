@@ -584,7 +584,7 @@ namespace StealAndRun.EditorTools
             cameraObject.AddComponent<AudioListener>();
 
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(networkPrefab, scene);
-            Set(instance.GetComponent<ConnectUI>(), "sceneOnHost", "Sandbox");
+            Set(instance.GetComponent<ConnectUI>(), "sceneOnHost", "City"); // Bay City (GDD §10)
 
             EditorSceneManager.SaveScene(scene, BootPath);
             UpdateBuildSettings();

@@ -48,7 +48,7 @@ namespace StealAndRun.Net
                 await AuthenticationService.Instance.SignInAnonymouslyAsync();
         }
 
-        /// <summary>Makes an online session and hosts it. True once Netcode is hosting.</summary>
+        /// <summary>Makes an online session and hosts it. True once the session exists (Netcode starts hosting a moment later).</summary>
         public async Task<bool> HostOnline()
         {
             if (Busy || _connection.IsOnline) return false;
@@ -61,7 +61,7 @@ namespace StealAndRun.Net
                 _session = await MultiplayerService.Instance.CreateSessionAsync(options);
                 _connection.SetStatus($"Hosting online · code {_session.Code}");
                 Debug.Log($"[Net] Online session, join code {_session.Code}");
-                return NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost;
+                return true; // the session starts Netcode itself, a moment later
             }
             catch (Exception e)
             {
@@ -108,6 +108,16 @@ namespace StealAndRun.Net
                 catch (Exception e) { Debug.LogWarning("[Net] Leaving the session: " + e.Message); }
             }
             _connection.Leave();
+        }
+
+        /// <summary>Netcode has already stopped (a disconnect): leave the online session too, quietly.</summary>
+        public async void Forget()
+        {
+            var session = _session;
+            _session = null;
+            if (session == null) return;
+            try { await session.LeaveAsync(); }
+            catch (Exception e) { Debug.LogWarning("[Net] Leaving the session: " + e.Message); }
         }
 
         static string Short(Exception e)
