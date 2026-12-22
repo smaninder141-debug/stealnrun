@@ -377,6 +377,7 @@ namespace StealAndRun.EditorTools
             var manager = root.AddComponent<NetworkManager>();
             var transport = root.AddComponent<UnityTransport>();
             var connection = root.AddComponent<ConnectionManager>();
+            Set(root.AddComponent<SessionService>(), "balance", CreateBalance());
             root.AddComponent<ConnectUI>();
 
             manager.NetworkConfig ??= new NetworkConfig();

@@ -8,7 +8,7 @@ How the game in [GDD.md](GDD.md) is built. Read this before writing code.
 |---|---|
 | Unity | 6000.4.8f1, URP 17.4 |
 | Networking | **Netcode for GameObjects** (NGO) + Unity Transport |
-| Sessions | Direct IP until milestone 12, then Unity Multiplayer Services (Relay + Lobby, join codes) |
+| Sessions | Unity Multiplayer Services 2.6 (`com.unity.services.multiplayer`): private Relay sessions with a join code, through `Net/SessionService`; direct IP kept for LAN and development |
 | Multi-client testing | Multiplayer Play Mode (virtual players in the editor) |
 | Input | Input System (`Assets/InputSystem_Actions.inputactions`) |
 | AI navigation | AI Navigation (`NavMeshSurface`, `NavMeshAgent`) for people; a custom lane graph for traffic |

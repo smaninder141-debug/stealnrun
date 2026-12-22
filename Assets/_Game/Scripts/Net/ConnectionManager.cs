@@ -9,7 +9,7 @@ namespace StealAndRun.Net
 {
     /// <summary>
     /// Starts and stops network sessions. Lives on the NetworkManager object.
-    /// Direct IP for now; Relay join codes replace the address in milestone 12.
+    /// Direct IP (LAN and development) here; online sessions with a join code go through <see cref="SessionService"/>.
     /// </summary>
     [RequireComponent(typeof(NetworkManager), typeof(UnityTransport))]
     public sealed class ConnectionManager : MonoBehaviour
@@ -158,7 +158,7 @@ namespace StealAndRun.Net
 
         void OnTransportFailure() => SetStatus("Connection lost");
 
-        void SetStatus(string status)
+        internal void SetStatus(string status)
         {
             Status = status;
             StatusChanged?.Invoke();
