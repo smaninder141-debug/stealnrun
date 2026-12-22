@@ -17,7 +17,7 @@ namespace StealAndRun.Player
         InputAction _attack, _aim, _reload, _vehicleAttack, _vehicleReload;
         readonly InputAction[] _slots = new InputAction[5], _vehicleSlots = new InputAction[5];
         InputAction _next, _previous, _holster, _vehicleNext, _vehiclePrevious, _vehicleHolster;
-        InputAction _scoreboard, _vehicleScoreboard, _drop, _roadblock, _vehicleRoadblock;
+        InputAction _map, _vehicleMap, _scoreboard, _vehicleScoreboard, _drop, _roadblock, _vehicleRoadblock;
 
         public bool InVehicle { get; private set; }
 
@@ -68,6 +68,8 @@ namespace StealAndRun.Player
         /// <summary>Cops: ask the dispatcher for a roadblock (GDD §5), on foot or in a car.</summary>
         public bool RoadblockPressed => (InVehicle ? _vehicleRoadblock : _roadblock).WasPressedThisFrame();
         /// <summary>Opens and closes the lobby panel and the scoreboard.</summary>
+        /// <summary>Opens and closes the full-screen map (GDD §11).</summary>
+        public bool MapPressed => (InVehicle ? _vehicleMap : _map).WasPressedThisFrame();
         public bool ScoreboardPressed => (InVehicle ? _vehicleScoreboard : _scoreboard).WasPressedThisFrame();
 
         void Awake()
@@ -102,6 +104,8 @@ namespace StealAndRun.Player
             _vehiclePrevious = _vehicle.FindAction("Previous", true);
             _vehicleHolster = _vehicle.FindAction("Holster", true);
             _drop = _onFoot.FindAction("ThrowBag", true);
+            _map = _onFoot.FindAction("Map", true);
+            _vehicleMap = _vehicle.FindAction("Map", true);
             _scoreboard = _onFoot.FindAction("Scoreboard", true);
             _vehicleScoreboard = _vehicle.FindAction("Scoreboard", true);
             _roadblock = _onFoot.FindAction("Roadblock", true);

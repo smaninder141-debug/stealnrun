@@ -20,11 +20,11 @@ namespace StealAndRun.UI
     public sealed class CopMarkers : MonoBehaviour
     {
         const int RingDots = 64;
-        static readonly Color SpottedColour = new Color(1f, 0.25f, 0.2f);
-        static readonly Color HuntedColour = new Color(1f, 0.6f, 0.15f);
-        static readonly Color AlarmColour = new Color(1f, 0.9f, 0.2f);
-        static readonly Color HotCarColour = new Color(1f, 0.4f, 0.85f);
-        static readonly Color WitnessColour = new Color(0.3f, 0.95f, 1f);
+        internal static readonly Color SpottedColour = new Color(1f, 0.25f, 0.2f);
+        internal static readonly Color HuntedColour = new Color(1f, 0.6f, 0.15f);
+        internal static readonly Color AlarmColour = new Color(1f, 0.9f, 0.2f);
+        internal static readonly Color HotCarColour = new Color(1f, 0.4f, 0.85f);
+        internal static readonly Color WitnessColour = new Color(0.3f, 0.95f, 1f);
 
         GUIStyle _style;
 

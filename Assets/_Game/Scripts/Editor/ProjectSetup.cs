@@ -340,6 +340,7 @@ namespace StealAndRun.EditorTools
             var hud = root.AddComponent<StealAndRun.UI.MatchHud>();
             var heatSystem = root.AddComponent<StealAndRun.Heat.HeatSystem>();
             root.AddComponent<StealAndRun.UI.CopMarkers>();
+            root.AddComponent<StealAndRun.UI.MapScreen>();
             var gameHud = root.AddComponent<StealAndRun.UI.GameHud>();
             Set(gameHud, "match", match);
             Set(match, "balance", CreateBalance());
