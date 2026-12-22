@@ -130,6 +130,7 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - `Unity_RunCommand` code can reference `StealAndRun.Runtime`, `Unity.Netcode` and `UnityEngine.InputSystem` directly, including while in play mode.
 - Long editor jobs (builds, test runs) are started from a menu item and report to a file in `Temp/`: `test-results.txt`, `build-result.txt`.
 - A game-view screenshot in play mode: `ScreenCapture.CaptureScreenshot("Temp/game.png")`, then read the file.
+- The game for players: `Steal and Run → Build → Game (Windows)` writes `Builds/Game/StealAndRun.exe` (Boot and City, release). Share the whole `Builds/Game` folder as a zip.
 - A headless second player: `Steal and Run → Build → Dev Client (Sandbox)`, then run `Builds/DevClient/StealAndRun.exe -batchmode -nographics -logFile <path>` while the editor is hosting the Sandbox.
 
 - The dev client takes `-bot [drive|fight|loot|match|passenger|runover|idle]` (a scripted second player, see `DevBot.cs`; its log lines start with `[Bot]`) and `-port N`.

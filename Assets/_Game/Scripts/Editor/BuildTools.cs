@@ -15,15 +15,28 @@ namespace StealAndRun.EditorTools
         /// client (see DevAutoHost); with -batchmode -nographics it is a headless network test client.
         /// </summary>
         [MenuItem("Steal and Run/Build/Dev Client (Sandbox)")]
-        public static void BuildDevClient()
+        public static void BuildDevClient() =>
+            Build(new[] { "Assets/_Game/Scenes/Dev/Sandbox.unity" }, DevClientPath, BuildOptions.Development);
+
+        public const string GamePath = "Builds/Game/StealAndRun.exe";
+
+        /// <summary>
+        /// The game for players (M12.3): starts at the main menu (Boot) and plays in the City. Not a development
+        /// build, so the dev tools (auto-host, bots, dev keys) are left out. Zip the folder to share it.
+        /// </summary>
+        [MenuItem("Steal and Run/Build/Game (Windows)")]
+        public static void BuildGame() =>
+            Build(new[] { "Assets/_Game/Scenes/Boot.unity", "Assets/_Game/Scenes/City.unity" }, GamePath, BuildOptions.None);
+
+        static void Build(string[] scenes, string path, BuildOptions buildOptions)
         {
             File.WriteAllText(ResultPath, "RUNNING\n");
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/_Game/Scenes/Dev/Sandbox.unity" },
-                locationPathName = DevClientPath,
+                scenes = scenes,
+                locationPathName = path,
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.Development,
+                options = buildOptions,
             };
             BuildReport report = BuildPipeline.BuildPlayer(options);
             var s = report.summary;
