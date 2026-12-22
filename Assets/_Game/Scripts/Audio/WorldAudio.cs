@@ -7,7 +7,7 @@ using UnityEngine;
 namespace StealAndRun.Audio
 {
     /// <summary>
-    /// The looping sounds of the world (GDD §12), basic: car engines (pitch with speed), sirens, robbery alarms and car
+    /// The looping sounds of the world (GDD §12), basic: car engines (a live <see cref="EngineSynth"/> per car), sirens, robbery alarms and car
     /// alarms. Each follows replicated state, so every player hears the same. Lives on the Match object; local only.
     /// </summary>
     public sealed class WorldAudio : MonoBehaviour
@@ -18,7 +18,8 @@ namespace StealAndRun.Audio
             public Vector3 lastPosition;
         }
 
-        readonly Dictionary<Object, Loop> _engines = new Dictionary<Object, Loop>();
+        readonly Dictionary<Object, EngineSynth> _engines = new Dictionary<Object, EngineSynth>();
+        AudioListener _listener;
         readonly Dictionary<Object, Loop> _sirens = new Dictionary<Object, Loop>();
         readonly Dictionary<Object, Loop> _alarms = new Dictionary<Object, Loop>();
         readonly Dictionary<Object, Loop> _carAlarms = new Dictionary<Object, Loop>();
@@ -26,14 +27,22 @@ namespace StealAndRun.Audio
 
         void Update()
         {
-            float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            var listener = FindListener();
             foreach (var car in Vehicle.All)
             {
-                var loop = Get(_engines, car, car.transform, SoundBank.Engine, 3f, 55f);
-                float speed = (car.transform.position - loop.lastPosition).magnitude / dt;
-                loop.lastPosition = car.transform.position;
-                bool running = car.HasDriver || car.GetComponent<TrafficCar>() != null || car.AiPolice || speed > 0.5f;
-                Set(loop, running, Mathf.Lerp(0.6f, 2.0f, Mathf.Clamp01(speed / 35f)), 0.35f);
+                if (!_engines.TryGetValue(car, out var engine) || engine == null)
+                {
+                    var go = new GameObject("Audio_Engine");
+                    go.transform.SetParent(car.transform, false);
+                    var source = go.AddComponent<AudioSource>();
+                    Sfx.Spatial(source, 4f, 70f);
+                    source.volume = 0.8f;
+                    engine = go.AddComponent<EngineSynth>();
+                    engine.Init(car.Def);
+                    _engines[car] = engine;
+                }
+                bool running = car.HasDriver || car.GetComponent<TrafficCar>() != null || car.AiPolice;
+                engine.Drive(running || engine.Moving, listener);
             }
             foreach (var siren in Siren.All)
                 Set(Get(_sirens, siren, siren.transform, SoundBank.Siren, 8f, 160f), siren.IsOn, 1f, 0.8f);
@@ -42,7 +51,7 @@ namespace StealAndRun.Audio
             foreach (var theft in CarTheft.All)
                 Set(Get(_carAlarms, theft, theft.transform, SoundBank.CarAlarm, 5f, 70f), theft.AlarmRinging, 1f, 0.6f);
 
-            Sweep(_engines); Sweep(_sirens); Sweep(_alarms); Sweep(_carAlarms);
+            SweepEngines(); Sweep(_sirens); Sweep(_alarms); Sweep(_carAlarms);
         }
 
         Loop Get(Dictionary<Object, Loop> loops, Object owner, Transform at, AudioClip clip, float near, float far)
@@ -67,6 +76,19 @@ namespace StealAndRun.Audio
             s.volume = volume;
             if (on && !s.isPlaying) s.Play();
             else if (!on && s.isPlaying) s.Stop();
+        }
+
+        Vector3 FindListener()
+        {
+            if (_listener == null || !_listener.isActiveAndEnabled) _listener = FindAnyObjectByType<AudioListener>();
+            return _listener != null ? _listener.transform.position : Vector3.zero;
+        }
+
+        void SweepEngines()
+        {
+            _gone.Clear();
+            foreach (var pair in _engines) if (pair.Key == null || pair.Value == null) _gone.Add(pair.Key);
+            foreach (var key in _gone) _engines.Remove(key);
         }
 
         void Sweep(Dictionary<Object, Loop> loops)

@@ -11,45 +11,88 @@ namespace StealAndRun.Audio
         const int Rate = 44100;
         static AudioClip s_shot, s_engine, s_siren, s_alarm, s_carAlarm, s_click;
 
-        /// <summary>A crack of noise over a low thump, 0.35 s.</summary>
-        public static AudioClip Shot => s_shot != null ? s_shot : s_shot = Make("Shot", 0.35f, (t, rnd) =>
+        /// <summary>
+        /// A gunshot in layers, as sound designers build them: a sharp crack (a few milliseconds of bright noise), the body
+        /// (noise through a falling low-pass), a low boom whose pitch drops, and the street's echo (a quieter, darker tail
+        /// with a couple of late reflections). 1.2 s.
+        /// </summary>
+        public static AudioClip Shot => s_shot != null ? s_shot : s_shot = Shape("Shot", 1.2f, (data, rate) =>
         {
-            float crack = (rnd() * 2f - 1f) * Mathf.Exp(-t * 28f);
-            float thump = Mathf.Sin(2f * Mathf.PI * 70f * t * (1f - t)) * Mathf.Exp(-t * 14f);
-            return Mathf.Clamp(crack * 0.8f + thump * 0.7f, -1f, 1f);
+            var noise = new Noise(7);
+            var body = Biquad.LowPass(3000f, 0.7f, rate);
+            var tail = Biquad.LowPass(900f, 0.6f, rate);
+            float phase = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = (float)i / rate;
+                float w = noise.Next();
+                float crack = w * Mathf.Exp(-t * 900f) * 1.2f;
+                float bodyPart = body.Run(w) * Mathf.Exp(-t * 35f) * 1.4f;
+                phase += 2f * Mathf.PI * (45f + 90f * Mathf.Exp(-t * 30f)) / rate;
+                float boom = Mathf.Sin(phase) * Mathf.Exp(-t * 12f) * 0.9f;
+                float echo = tail.Run(w) * (Mathf.Exp(-t * 4.5f) * 0.25f + Reflection(t, 0.09f) * 0.35f + Reflection(t, 0.21f) * 0.2f);
+                data[i] = Soft(crack + bodyPart + boom + echo);
+            }
         });
 
-        /// <summary>One second of engine hum (a whole number of cycles, so it loops); pitch follows speed.</summary>
-        public static AudioClip Engine => s_engine != null ? s_engine : s_engine = Make("Engine", 1f, (t, rnd) =>
+        static float Reflection(float t, float at) => t < at ? 0f : Mathf.Exp(-(t - at) * 40f);
+
+        /// <summary>
+        /// A police wail: a sweep that rises and falls like a capacitor charging and draining (600–1350 Hz, 3.2 s), a
+        /// buzzy pulse wave through the resonances of a horn speaker, slightly clipped, as the classic siren designs do.
+        /// </summary>
+        public static AudioClip Siren => s_siren != null ? s_siren : s_siren = Shape("Siren", 3.2f, (data, rate) =>
         {
-            float f = 40f; // Hz; 40 cycles in the clip
-            float s = Mathf.Sin(2f * Mathf.PI * f * t) * 0.5f
-                    + Mathf.Sin(2f * Mathf.PI * f * 2f * t) * 0.3f
-                    + Mathf.Sin(2f * Mathf.PI * f * 3f * t) * 0.15f
-                    + Mathf.Sign(Mathf.Sin(2f * Mathf.PI * f * 0.5f * t)) * 0.12f;
-            return s * (0.85f + 0.15f * Mathf.Sin(2f * Mathf.PI * 8f * t)) + (rnd() * 2f - 1f) * 0.04f;
+            var hornLow = Biquad.BandPass(1100f, 1.6f, rate);
+            var hornHigh = Biquad.BandPass(2400f, 2.2f, rate);
+            var cut = Biquad.HighPass(350f, 0.7f, rate);
+            float phase = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float u = (float)i / data.Length;
+                float sweep = u < 0.5f ? 1f - Mathf.Exp(-u * 2f * 4f) : Mathf.Exp(-(u - 0.5f) * 2f * 4f);
+                phase += 2f * Mathf.PI * (600f + 750f * sweep) / rate;
+                float x = Mathf.Sin(phase);
+                float pulse = x > 0.3f ? 1f : -1f;                       // a buzzy pulse wave
+                float s = hornLow.Run(pulse) * 0.8f + hornHigh.Run(pulse) * 0.5f + x * 0.25f;
+                data[i] = Soft(cut.Run(s) * 1.6f) * 0.7f;
+            }
         });
 
-        /// <summary>A police wail rising and falling between 650 and 1300 Hz, 2.4 s, looped.</summary>
-        public static AudioClip Siren => s_siren != null ? s_siren : s_siren = MakePhase("Siren", 2.4f, t =>
+        /// <summary>A shop alarm bell: a clapper striking metal 14 times a second; each strike rings inharmonic partials.</summary>
+        public static AudioClip Alarm => s_alarm != null ? s_alarm : s_alarm = Shape("Alarm", 1f, (data, rate) =>
         {
-            float u = t / 2.4f;
-            float sweep = u < 0.5f ? u * 2f : (1f - u) * 2f;
-            return 650f + 650f * Mathf.SmoothStep(0f, 1f, sweep);
-        }, (phase, t) => Mathf.Sin(phase) * 0.6f + Mathf.Sin(phase * 3f) * 0.15f);
-
-        /// <summary>A shop alarm bell: a 1 kHz buzz, on and off four times a second, 1 s looped.</summary>
-        public static AudioClip Alarm => s_alarm != null ? s_alarm : s_alarm = Make("Alarm", 1f, (t, rnd) =>
-        {
-            bool on = (t * 4f) % 1f < 0.6f;
-            return on ? (Mathf.Sin(2f * Mathf.PI * 1000f * t) * 0.5f + Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 1000f * t)) * 0.15f) : 0f;
+            float[] partials = { 1f, 2.76f, 5.4f, 8.93f };
+            float[] levels = { 1f, 0.6f, 0.35f, 0.2f };
+            float[] decays = { 18f, 26f, 40f, 60f };
+            const float strikes = 14f, pitch = 820f;
+            var noise = new Noise(3);
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = (float)i / rate;
+                float since = t % (1f / strikes);
+                float s = noise.Next() * Mathf.Exp(-since * 2000f) * 0.3f; // the clapper's hit
+                for (int k = 0; k < partials.Length; k++)
+                    s += Mathf.Sin(2f * Mathf.PI * pitch * partials[k] * t) * levels[k] * (0.35f + 0.65f * Mathf.Exp(-since * decays[k]));
+                data[i] = Soft(s * 0.45f);
+            }
         });
 
-        /// <summary>A car alarm: two tones taking turns, 1 s looped.</summary>
-        public static AudioClip CarAlarm => s_carAlarm != null ? s_carAlarm : s_carAlarm = Make("CarAlarm", 1f, (t, rnd) =>
+        /// <summary>A car alarm cycling through its patterns: a fast warble, then rising chirps. 2 s looped.</summary>
+        public static AudioClip CarAlarm => s_carAlarm != null ? s_carAlarm : s_carAlarm = Shape("CarAlarm", 2f, (data, rate) =>
         {
-            float f = (t * 6f) % 1f < 0.5f ? 900f : 1200f;
-            return Mathf.Sign(Mathf.Sin(2f * Mathf.PI * f * t)) * 0.3f;
+            var horn = Biquad.BandPass(1600f, 1.1f, rate);
+            float phase = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = (float)i / rate;
+                float f = t < 1f
+                    ? 1300f + 500f * Mathf.Sin(2f * Mathf.PI * 9f * t)              // warble
+                    : 900f + 1300f * ((t - 1f) * 5f % 1f);                            // chirps
+                phase += 2f * Mathf.PI * f / rate;
+                float square = Mathf.Sin(phase) > 0f ? 1f : -1f;
+                data[i] = Soft(horn.Run(square) * 1.5f) * 0.55f;
+            }
         });
 
         /// <summary>A short tick for buttons, 40 ms.</summary>
@@ -57,6 +100,21 @@ namespace StealAndRun.Audio
             Mathf.Sin(2f * Mathf.PI * 1800f * t) * Mathf.Exp(-t * 120f) * 0.6f);
 
         delegate float Wave(float t, System.Func<float> random);
+
+        /// <summary>A clip filled by <paramref name="fill"/> (data, sample rate), faded at the ends.</summary>
+        static AudioClip Shape(string name, float seconds, System.Action<float[], int> fill)
+        {
+            int n = Mathf.RoundToInt(seconds * Rate);
+            var data = new float[n];
+            fill(data, Rate);
+            Fade(data);
+            var clip = AudioClip.Create(name, n, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>A gentle clip that keeps a loud sum from going past full scale.</summary>
+        static float Soft(float x) => (float)System.Math.Tanh(x);
 
         static AudioClip Make(string name, float seconds, Wave wave)
         {
