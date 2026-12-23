@@ -138,7 +138,16 @@ namespace StealAndRun.Audio
             _gain = _spec.volume;
         }
 
-        void OnAudioFilterRead(float[] data, int channels) => Render(data, channels);
+        void OnAudioFilterRead(float[] data, int channels)
+        {
+            // Not set up yet (or torn down by a script reload while playing): stay silent.
+            if (_spec.cylinders <= 0 || _cylinderStrength == null || _cylinderStrength.Length != _spec.cylinders)
+            {
+                System.Array.Clear(data, 0, data.Length);
+                return;
+            }
+            Render(data, channels);
+        }
 
         /// <summary>Editor tools: run the engine at a set RPM and load, without a car (for the sound previews).</summary>
         public void Preview(float rpm, float load)

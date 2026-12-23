@@ -104,7 +104,10 @@ namespace StealAndRun.Vehicles
             var mine = GetComponent<StealAndRun.AI.PoliceCruiser>();
             if (mine != null && collision.rigidbody != null && collision.rigidbody.isKinematic
                 && mine.Rams(collision.collider.GetComponentInParent<Vehicle>())) return;
-            float deltaV = collision.impulse.magnitude / motor.Body.mass;
+            // Only the level part of the blow is a crash: riding up a curb or landing a jump pushes mostly upwards.
+            Vector3 level = collision.impulse;
+            level.y = 0f;
+            float deltaV = level.magnitude / motor.Body.mass;
             if (deltaV <= balance.vehicles.crashMinDeltaV) return;
             if (Time.time - _lastCrashReport < 0.2f) return;
             _lastCrashReport = Time.time;

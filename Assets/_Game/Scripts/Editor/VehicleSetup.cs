@@ -92,7 +92,8 @@ namespace StealAndRun.EditorTools
                 AssetDatabase.CreateAsset(physicsMaterial, PhysicsMaterialPath);
             }
 
-            var glass = ProjectSetup.Mat("Grey_Glass", new Color(0.15f, 0.2f, 0.25f), 0.8f);
+            // See-through glass, so who is in a car can be seen (drivers matter in a chase).
+            var glass = ProjectSetup.Transparent(ProjectSetup.Mat("Grey_Glass", new Color(0.12f, 0.17f, 0.22f, 0.45f), 0.9f));
             var tyre = ProjectSetup.Mat("Grey_Tyre", new Color(0.06f, 0.06f, 0.06f));
             var rim = ProjectSetup.Mat("Car_Rim", new Color(0.55f, 0.57f, 0.6f), 0.6f);
             var trim = ProjectSetup.Mat("Car_Trim", new Color(0.07f, 0.07f, 0.08f), 0.3f);
@@ -120,8 +121,11 @@ namespace StealAndRun.EditorTools
                 rb.linearDamping = 0f;
 
                 var box = root.AddComponent<BoxCollider>();
-                box.center = new Vector3(0f, clearance + bodyHeight * 0.5f, 0f);
-                box.size = new Vector3(size.x, bodyHeight, size.z);
+                // The solid body starts well above a curb (0.15 m) even with the nose dipped under braking: curbs are
+                // the wheels' business (the raycast suspension rides up them), not a wall for the body to hit.
+                const float colliderBottom = 0.45f;
+                box.center = new Vector3(0f, colliderBottom + (size.y - colliderBottom) * 0.5f, 0f);
+                box.size = new Vector3(size.x, size.y - colliderBottom, size.z);
                 box.sharedMaterial = physicsMaterial;
 
                 // Pedestrians walk round a parked car (the server turns this on: Vehicle.OnNetworkSpawn).

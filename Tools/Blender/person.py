@@ -1,5 +1,5 @@
 """The person every player, pedestrian and officer is (GDD §9.2): a stylised low-poly figure, 1.8 m tall, facing -Y.
-Parts pivot at the hips, shoulders and neck so the game can swing them while walking. Material slots by name:
+Parts pivot at real joints (hips, knees, shoulders, elbows, neck) so the game can animate them: a rigid-part figure. Material slots by name:
   Cloth (slot 0: the top on Torso and the arms, the trousers on Hips and the legs; tinted per outfit at run time), Shoe, Skin, Hair, Eye.
 Original design, made from code."""
 import sys, os, bmesh, math
@@ -35,29 +35,44 @@ torso = finish(mesh_object("Torso", bm), ["Cloth"])
 set_origin(torso, (0, 0, HIP_Z))
 parts.append(torso)
 
-# Legs: thigh to ankle in one limb, a slight knee bend forward; shoes with a sole and toe.
+# Legs in two parts that pivot at the hip and the knee: thigh, and shin with the shoe. A knee cap fills the joint
+# when it bends.
+KNEE_Z, ELBOW_Z = 0.52, 1.15
 for side, sx in (("L", 1), ("R", -1)):
-    bm = bmesh.new()
     x = HIP_X * sx
-    limb(bm, [((x, 0.0, 0.97), 0.088), ((x * 1.02, -0.005, 0.80), 0.082), ((x * 1.04, -0.012, 0.55), 0.060),
-              ((x * 1.04, -0.008, 0.40), 0.058), ((x * 1.05, 0.0, 0.16), 0.044), ((x * 1.05, 0.0, 0.10), 0.046)], mat=0)
-    loft(bm, [(0.0, 0.055, 0.135, x * 1.05, -0.045), (0.035, 0.058, 0.14, x * 1.05, -0.045),
-              (0.085, 0.052, 0.12, x * 1.05, -0.03), (0.125, 0.048, 0.07, x * 1.05, 0.0)], segments=10, mat=1)
-    o = finish(mesh_object("Leg_" + side, bm), ["Cloth", "Shoe"])
+    bm = bmesh.new()
+    limb(bm, [((x, 0.0, 0.97), 0.088), ((x * 1.02, -0.005, 0.80), 0.082), ((x * 1.04, -0.012, KNEE_Z), 0.062)], mat=0)
+    o = finish(mesh_object("Thigh_" + side, bm), ["Cloth"])
     set_origin(o, (x, 0, HIP_Z))
     parts.append(o)
-
-# Arms: shoulder to wrist in one limb, hanging slightly out and forward; a mitten hand with a thumb.
-for side, sx in (("L", 1), ("R", -1)):
     bm = bmesh.new()
+    blob(bm, (x * 1.04, -0.012, KNEE_Z), (0.124, 0.124, 0.124), mat=0, rings=6, segments=10)
+    limb(bm, [((x * 1.04, -0.012, KNEE_Z - 0.02), 0.061), ((x * 1.04, -0.008, 0.40), 0.058), ((x * 1.05, 0.0, 0.16), 0.044),
+              ((x * 1.05, 0.0, 0.10), 0.046)], mat=0)
+    loft(bm, [(0.0, 0.055, 0.135, x * 1.05, -0.045), (0.035, 0.058, 0.14, x * 1.05, -0.045),
+              (0.085, 0.052, 0.12, x * 1.05, -0.03), (0.125, 0.048, 0.07, x * 1.05, 0.0)], segments=10, mat=1)
+    o = finish(mesh_object("Shin_" + side, bm), ["Cloth", "Shoe"])
+    set_origin(o, (x * 1.04, -0.012, KNEE_Z))
+    parts.append(o)
+
+# Arms in two parts that pivot at the shoulder and the elbow: upper arm, and forearm with a mitten hand and thumb.
+for side, sx in (("L", 1), ("R", -1)):
     s = SHOULDER_X * sx
-    limb(bm, [((s * 0.86, 0.0, 1.405), 0.058), ((s * 1.04, 0.0, 1.35), 0.056), ((s * 1.12, 0.005, 1.15), 0.047),
-              ((s * 1.15, -0.015, 0.97), 0.038), ((s * 1.16, -0.02, 0.88), 0.036)], segments=9, mat=0)
+    elbow = (s * 1.12, 0.005, ELBOW_Z)
+    bm = bmesh.new()
+    limb(bm, [((s * 0.86, 0.0, 1.405), 0.058), ((s * 1.04, 0.0, 1.35), 0.056), (elbow, 0.048)], segments=9, mat=0)
+    o = finish(mesh_object("UpperArm_" + side, bm), ["Cloth"])
+    set_origin(o, (s, 0, SHOULDER_Z))
+    parts.append(o)
+    bm = bmesh.new()
+    blob(bm, elbow, (0.094, 0.094, 0.094), mat=0, rings=6, segments=9)
+    limb(bm, [((s * 1.12, 0.005, ELBOW_Z - 0.01), 0.047), ((s * 1.15, -0.015, 0.97), 0.038), ((s * 1.16, -0.02, 0.88), 0.036)],
+         segments=9, mat=0)
     loft(bm, [(0.80, 0.022, 0.040, s * 1.17, -0.02), (0.84, 0.030, 0.050, s * 1.17, -0.02),
               (0.89, 0.026, 0.042, s * 1.16, -0.02)], segments=8, mat=1)
     blob(bm, (s * 1.12, -0.055, 0.85), (0.025, 0.035, 0.05), mat=1, rings=4, segments=6)
-    o = finish(mesh_object("Arm_" + side, bm), ["Cloth", "Skin"])
-    set_origin(o, (s, 0, SHOULDER_Z))
+    o = finish(mesh_object("Forearm_" + side, bm), ["Cloth", "Skin"])
+    set_origin(o, elbow)
     parts.append(o)
 
 # Head: neck, a head with a jaw, nose, ears, eyes and a hair cap.

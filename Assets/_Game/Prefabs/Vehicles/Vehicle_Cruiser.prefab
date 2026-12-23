@@ -767,8 +767,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.95, y: 1.1500001, z: 4.8}
-  m_Center: {x: 0, y: 0.87500006, z: 0}
+  m_Size: {x: 1.95, y: 1, z: 4.8}
+  m_Center: {x: 0, y: 0.95000005, z: 0}
 --- !u!208 &6704598484645666087
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -779,11 +779,11 @@ NavMeshObstacle:
   m_Enabled: 1
   serializedVersion: 3
   m_Shape: 1
-  m_Extents: {x: 0.975, y: 0.57500005, z: 2.4}
+  m_Extents: {x: 0.975, y: 0.5, z: 2.4}
   m_MoveThreshold: 0.1
   m_Carve: 1
   m_CarveOnlyStationary: 1
-  m_Center: {x: 0, y: 0.87500006, z: 0}
+  m_Center: {x: 0, y: 0.95000005, z: 0}
   m_TimeToStationary: 0.5
 --- !u!114 &5870876703707772205
 MonoBehaviour:

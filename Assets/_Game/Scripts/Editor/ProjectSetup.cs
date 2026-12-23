@@ -169,11 +169,10 @@ namespace StealAndRun.EditorTools
             var heat = root.AddComponent<StealAndRun.Heat.PlayerHeat>();
 
             // Greybox gun in the right hand; sized and tinted per weapon at run time.
-            var gun = ModelLibrary.Place("Gun", visual, null, Vector3.zero, Quaternion.identity, GunMetal(),
+            var gun = ModelLibrary.Place("Gun", RightHand(visual), null, HandHold, HandTurn, GunMetal(),
                 Mat("Grey_Gun", new Color(0.7f, 0.7f, 0.72f), 0.4f));
-            gun.transform.localPosition = ProjectSetup.HandHold; // in the raised right hand (BodySwing)
             gun.SetActive(false);
-            SetArray(outfitView.GetComponent<BodySwing>(), "held", gun);
+            SetArray(outfitView.GetComponent<BodyAnimator>(), "held", gun);
 
             // What bullets hit: the full visible body. (The CharacterController's own shape is smaller
             // than its numbers by its skin width, so shots at the head would pass through.)
@@ -261,8 +260,8 @@ namespace StealAndRun.EditorTools
 
         /// <summary>
         /// The body every person in the city has, players and pedestrians alike, under their Visual: the Person model
-        /// (Tools/Blender/person.py) in parts that pivot at the hips, shoulders and neck, which <see cref="BodySwing"/>
-        /// moves while walking. One builder, so a clean robber and a pedestrian in the same outfit are the same shape
+        /// (Tools/Blender/person.py) in rigid parts jointed at hips, knees, shoulders, elbows and neck, which <see cref="BodyAnimator"/>
+        /// poses (idle, walk, run, crouch, sit, aim). One builder, so a clean robber and a pedestrian in the same outfit are the same shape
         /// (GDD §9.2). The cloth (slot 0 of the torso, arms, hips and legs) is tinted per body at run time by the
         /// <see cref="OutfitView"/> it returns, so the shared cloth material is a plain grey.
         /// </summary>
@@ -275,31 +274,46 @@ namespace StealAndRun.EditorTools
             var eye = Mat("Person_Eye", new Color(0.04f, 0.04f, 0.05f), 0.6f);
 
             var parts = ModelLibrary.Parts("Person");
-            GameObject Part(string name, params Material[] materials)
+            // Each part hangs from its parent joint: hips → torso → head and arms; hips → thighs → shins.
+            GameObject Part(string name, Transform parent, params Material[] materials)
             {
                 var p = parts[name];
-                return ModelLibrary.Place(name, visual, p.mesh, p.position, p.rotation, materials);
+                var go = ModelLibrary.Place(name, parent, p.mesh, Vector3.zero, Quaternion.identity, materials);
+                go.transform.position = visual.TransformPoint(p.position);
+                return go;
             }
-            var hips = Part("Hips", cloth);
-            var torso = Part("Torso", cloth);
-            var legL = Part("Leg_L", cloth, shoe);
-            var legR = Part("Leg_R", cloth, shoe);
-            var armL = Part("Arm_L", cloth, skin);
-            var armR = Part("Arm_R", cloth, skin);
-            var head = Part("Head", skin, hair, eye);
+            var hips = Part("Hips", visual, cloth).transform;
+            var torso = Part("Torso", hips, cloth).transform;
+            var head = Part("Head", torso, skin, hair, eye).transform;
+            var thighL = Part("Thigh_L", hips, cloth).transform;
+            var thighR = Part("Thigh_R", hips, cloth).transform;
+            var shinL = Part("Shin_L", thighL, cloth, shoe).transform;
+            var shinR = Part("Shin_R", thighR, cloth, shoe).transform;
+            var upperL = Part("UpperArm_L", torso, cloth).transform;
+            var upperR = Part("UpperArm_R", torso, cloth).transform;
+            var foreL = Part("Forearm_L", upperL, cloth, skin).transform;
+            var foreR = Part("Forearm_R", upperR, cloth, skin).transform;
 
             var view = visual.gameObject.AddComponent<OutfitView>();
             Set(view, "top", torso.GetComponent<Renderer>());
             Set(view, "legs", hips.GetComponent<Renderer>());
-            SetArray(view, "topParts", armL.GetComponent<Renderer>(), armR.GetComponent<Renderer>());
-            SetArray(view, "legParts", legL.GetComponent<Renderer>(), legR.GetComponent<Renderer>());
+            SetArray(view, "topParts", upperL.GetComponent<Renderer>(), upperR.GetComponent<Renderer>(),
+                foreL.GetComponent<Renderer>(), foreR.GetComponent<Renderer>());
+            SetArray(view, "legParts", thighL.GetComponent<Renderer>(), thighR.GetComponent<Renderer>(),
+                shinL.GetComponent<Renderer>(), shinR.GetComponent<Renderer>());
 
-            var swing = visual.gameObject.AddComponent<BodySwing>();
-            Set(swing, "legLeft", legL.transform);
-            Set(swing, "legRight", legR.transform);
-            Set(swing, "armLeft", armL.transform);
-            Set(swing, "armRight", armR.transform);
-            Set(swing, "head", head.transform);
+            var animator = visual.gameObject.AddComponent<BodyAnimator>();
+            Set(animator, "hips", hips);
+            Set(animator, "torso", torso);
+            Set(animator, "head", head);
+            Set(animator, "thighLeft", thighL);
+            Set(animator, "thighRight", thighR);
+            Set(animator, "shinLeft", shinL);
+            Set(animator, "shinRight", shinR);
+            Set(animator, "upperArmLeft", upperL);
+            Set(animator, "upperArmRight", upperR);
+            Set(animator, "forearmLeft", foreL);
+            Set(animator, "forearmRight", foreR);
             return view;
         }
 
@@ -721,8 +735,29 @@ namespace StealAndRun.EditorTools
             EditorUtility.SetDirty(list);
         }
 
-        /// <summary>Where a drawn gun sits: in the right hand of the Person model with the arm raised forward (BodySwing).</summary>
-        internal static readonly Vector3 HandHold = new Vector3(0.22f, 1.46f, 0.66f);
+        /// <summary>
+        /// Where a drawn gun sits: in the right hand, as a child of the right forearm (so it follows every pose), its
+        /// muzzle along the forearm; BodyAnimator raises that arm forward while a gun shows.
+        /// </summary>
+        internal static readonly Vector3 HandHold = new Vector3(0.008f, -0.36f, 0.012f);
+        internal static readonly Quaternion HandTurn = Quaternion.Euler(90f, 0f, 0f);
+
+        internal static Transform RightHand(Transform visual) => visual.Find("Hips/Torso/UpperArm_R/Forearm_R");
+
+        /// <summary>Makes a URP Lit material alpha-blended (its colour's alpha is the opacity).</summary>
+        internal static Material Transparent(Material m)
+        {
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
 
         /// <summary>The dark metal of every gun model (slot 0); slot 1 is the weapon's own colour.</summary>
         internal static Material GunMetal() => Mat("Gun_Metal", new Color(0.13f, 0.13f, 0.14f), 0.45f);

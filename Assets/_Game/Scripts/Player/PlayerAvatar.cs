@@ -75,6 +75,8 @@ namespace StealAndRun.Player
         public Vehicle CurrentVehicle { get; private set; }
         public int SeatIndex { get; private set; } = -1;
 
+        BodyAnimator _animator;
+
         public static PlayerAvatar Find(ulong ownerClientId)
         {
             foreach (var avatar in s_all)
@@ -230,11 +232,25 @@ namespace StealAndRun.Player
             bool crouched = CurrentVehicle == null && motor.IsCrouching;
             if (IsOwner && Crouching.Value != crouched) Crouching.Value = crouched;
 
-            // Greybox body: squash when crouched. Replaced by animation in the art pass.
-            float targetY = Crouching.Value ? balance.onFoot.crouchHeight / balance.onFoot.standHeight : 1f;
-            var s = visual.localScale;
-            s.y = Mathf.MoveTowards(s.y, targetY, 4f * Time.deltaTime);
-            visual.localScale = s;
+            // The body's pose (BodyAnimator): crouched, or sitting in a car seat.
+            if (_animator == null) _animator = visual.GetComponent<BodyAnimator>();
+            if (_animator != null)
+            {
+                _animator.Crouched = Crouching.Value;
+                bool seated = CurrentVehicle != null;
+                if (seated && !_animator.Seated)
+                {
+                    // Sit as a person would in this car: higher in tall ones, leaning back in low ones so the head
+                    // stays under the roof. The body's origin is at the seat point, on the car's floor.
+                    var def = CurrentVehicle.Def;
+                    float floor = def.SeatLocalPosition(SeatIndex).y;
+                    float hips = Mathf.Clamp(def.size.y * 0.38f, 0.5f, 0.85f);
+                    float room = def.size.y - 0.08f - hips;            // hips to the inside of the roof
+                    float upright = 0.9f;                               // hips to the top of the head, sitting up
+                    _animator.FitSeat(hips - floor, Mathf.Max(10f, Mathf.Acos(Mathf.Clamp01(room / upright)) * Mathf.Rad2Deg));
+                }
+                _animator.Seated = seated;
+            }
 
             float height = BodyHeight;
             if (!Mathf.Approximately(hitbox.height, height))
