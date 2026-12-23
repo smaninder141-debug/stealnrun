@@ -169,13 +169,19 @@ namespace StealAndRun.EditorTools
             return prefab.GetComponent<PoliceUnit>();
         }
 
-        /// <summary>A greybox weapon in the right hand, where the player's gun sits (ProjectSetup.BuildPlayerPrefab), hidden.</summary>
+        /// <summary>A weapon in the right hand, where the player's gun sits (ProjectSetup.BuildPlayerPrefab), hidden.</summary>
         static GameObject HandModel(string name, Transform visual, Material material, WeaponDef def, Balance.OnFoot f)
         {
+            if (def == null) Debug.LogError($"[Setup] No weapon def for the police {name}: run Weapon Definitions first.");
             var model = ProjectSetup.Primitive(PrimitiveType.Cube, name, visual, material, false);
             model.transform.localPosition = new Vector3(f.radius + 0.05f, f.standHeight * 0.72f, 0.32f);
-            if (def != null) model.transform.localScale = def.modelSize;
-            else Debug.LogError($"[Setup] No weapon def for the police {name}: run Weapon Definitions first.");
+            if (def != null && def.model != null)
+            {
+                // The gun model (Props.fbx): dark metal with this weapon's colour as the accent.
+                model.GetComponent<MeshFilter>().sharedMesh = def.model;
+                model.GetComponent<MeshRenderer>().sharedMaterials = new[] { ProjectSetup.GunMetal(), material };
+            }
+            else if (def != null) model.transform.localScale = def.modelSize;
             model.SetActive(false);
             return model;
         }

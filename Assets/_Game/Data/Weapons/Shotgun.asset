@@ -16,6 +16,7 @@ MonoBehaviour:
   displayName: Shotgun
   tint: {r: 0.85, g: 0.4, b: 0.25, a: 1}
   modelSize: {x: 0.07, y: 0.12, z: 0.8}
+  model: {fileID: 3814378201483603881, guid: 437cc8c15fdf87d4fb5c23441f1ed5fc, type: 3}
   damage: 9
   pellets: 9
   roundsPerMinute: 70
@@ -31,6 +32,8 @@ MonoBehaviour:
   aimSpread: 3.5
   recoilPitch: 4
   recoilYaw: 1
+  stunSeconds: 0
+  onlyFor: 0
   usableFromVehicle: 0
   usableWithBag: 0
   robberPrice: 3500

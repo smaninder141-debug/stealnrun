@@ -85,6 +85,9 @@ namespace StealAndRun.EditorTools
                     def.onlyFor = r.onlyFor;
                     AssetDatabase.CreateAsset(def, path);
                 }
+                // The model is art, not a tuned value: always the current one from Props.fbx (Tools/Blender/props.py).
+                def.model = ModelLibrary.Mesh("Props", r.name);
+                EditorUtility.SetDirty(def);
                 defs[i] = def;
             }
 

@@ -94,6 +94,10 @@ namespace StealAndRun.EditorTools
 
             var glass = ProjectSetup.Mat("Grey_Glass", new Color(0.15f, 0.2f, 0.25f), 0.8f);
             var tyre = ProjectSetup.Mat("Grey_Tyre", new Color(0.06f, 0.06f, 0.06f));
+            var rim = ProjectSetup.Mat("Car_Rim", new Color(0.55f, 0.57f, 0.6f), 0.6f);
+            var trim = ProjectSetup.Mat("Car_Trim", new Color(0.07f, 0.07f, 0.08f), 0.3f);
+            var headlight = ProjectSetup.Mat("Car_Headlight", new Color(1f, 0.96f, 0.82f), 0.8f);
+            var taillight = ProjectSetup.Mat("Car_Taillight", new Color(0.75f, 0.06f, 0.05f), 0.7f);
             var smokeMat = ProjectSetup.Mat("Grey_Smoke", new Color(0.25f, 0.25f, 0.25f));
             var lightBar = ProjectSetup.Mat("Grey_LightBar", new Color(0.2f, 0.4f, 1f), 0.6f);
             var alarmLight = ProjectSetup.Mat("Grey_AlarmLight", new Color(1f, 0.7f, 0.1f), 0.6f);
@@ -132,24 +136,17 @@ namespace StealAndRun.EditorTools
                 visual.SetParent(root.transform, false);
 
                 float lowerHeight = bodyHeight * 0.5f;
-                var body = ProjectSetup.Primitive(PrimitiveType.Cube, "Body", visual, paint, false);
-                body.transform.localPosition = new Vector3(0f, clearance + lowerHeight * 0.5f, 0f);
-                body.transform.localScale = new Vector3(size.x, lowerHeight, size.z);
-
-                bool boxy = name == "Van";
-                var cabin = ProjectSetup.Primitive(PrimitiveType.Cube, "Cabin", visual, boxy ? paint : glass, false);
-                float cabinLength = size.z * (boxy ? 0.8f : 0.5f);
-                cabin.transform.localPosition = new Vector3(0f, clearance + lowerHeight + (bodyHeight - lowerHeight) * 0.5f, boxy ? -size.z * 0.08f : -size.z * 0.05f);
-                cabin.transform.localScale = new Vector3(size.x * 0.9f, bodyHeight - lowerHeight, cabinLength);
+                // The car model (Tools/Blender/cars.py, built to this row's size): the painted body, its details
+                // (glass, trim, lights) and four wheels.
+                var body = ModelLibrary.Place("Body", visual, ModelLibrary.Mesh("Cars", name + "_Body"), Vector3.zero, Quaternion.identity, paint);
+                ModelLibrary.Place("Details", visual, ModelLibrary.Mesh("Cars", name + "_Details"), Vector3.zero, Quaternion.identity,
+                    glass, trim, headlight, taillight);
 
                 float wx = def.Track * 0.5f, wz = def.WheelBase * 0.5f;
+                var wheelMesh = ModelLibrary.Mesh("Cars", "Wheel");
                 for (int i = 0; i < 4; i++)
-                {
-                    var wheel = ProjectSetup.Primitive(PrimitiveType.Cylinder, "Wheel_" + i, visual, tyre, false);
-                    wheel.transform.localPosition = new Vector3(i % 2 == 0 ? -wx : wx, 0.35f, i < 2 ? wz : -wz);
-                    wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                    wheel.transform.localScale = new Vector3(0.7f, 0.13f, 0.7f);
-                }
+                    ModelLibrary.Place("Wheel_" + i, visual, wheelMesh, new Vector3(i % 2 == 0 ? -wx : wx, 0.35f, i < 2 ? wz : -wz),
+                        Quaternion.identity, tyre, rim);
 
                 GameObject bar = null;
                 if (def.police)

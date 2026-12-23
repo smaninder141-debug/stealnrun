@@ -58,6 +58,7 @@ namespace StealAndRun.Audio
         // the intake hiss, and clean-up.
         Biquad _thump, _pipe, _pipeOvertone, _rasp, _intake, _dcBlock, _cabin;
         Noise _noise = new Noise(1);
+        static uint _seeds;         // each engine its own noise, so no two cars sound identical
         // Firings: each is an impulse with a fast attack and a quick decay (two one-pole envelopes), so overlapping
         // firings add up. _fast and _slow make the pressure pulse; _burst shapes its noise.
         float _fast, _slow, _burst;
@@ -90,7 +91,7 @@ namespace StealAndRun.Audio
             _intake = Biquad.BandPass(520f, 1.0f, _rate);
             _dcBlock = Biquad.HighPass(28f, 0.7f, _rate);
             _cabin = Biquad.LowPass(Mathf.Lerp(7000f, 4000f, _spec.muffler), 0.7f, _rate);
-            _noise = new Noise((uint)GetInstanceID() * 2654435761u);
+            _noise = new Noise(++_seeds * 2654435761u);
             var shape = new Noise((uint)(_spec.cylinders * 7919 + (int)_spec.idleRpm)); // the same imbalance for every car of a kind
             _cylinderStrength = new float[_spec.cylinders];
             _cylinderTiming = new float[_spec.cylinders];

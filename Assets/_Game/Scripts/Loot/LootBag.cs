@@ -125,7 +125,7 @@ namespace StealAndRun.Loot
         {
             _block ??= new MaterialPropertyBlock();
             _block.SetColor("_BaseColor", LootColors.Of(_category.Value));
-            bodyRenderer.SetPropertyBlock(_block);
+            bodyRenderer.SetPropertyBlock(_block, 0); // the canvas; the straps stay dark
         }
 
         /// <summary>

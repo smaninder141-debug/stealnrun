@@ -13,6 +13,8 @@ namespace StealAndRun.Combat
         public Color tint = Color.gray;
         [Tooltip("Greybox size of the gun shown in the hand (m).")]
         public Vector3 modelSize = new Vector3(0.06f, 0.14f, 0.24f);
+        [Tooltip("The gun's model (Props.fbx): slot 0 dark metal, slot 1 the tint. Without one, a box of modelSize.")]
+        public Mesh model;
 
         [Header("Fire")]
         public float damage = 22f;

@@ -157,15 +157,20 @@ namespace StealAndRun.Combat
 
         void OnEquippedChanged(byte previous, byte current) => RefreshGun();
 
+        static Mesh _box;
+
         void RefreshGun()
         {
             var def = Equipped;
             gun.gameObject.SetActive(def != null);
             if (def == null) return;
-            gun.localScale = def.modelSize;
+            var filter = gun.GetComponent<MeshFilter>();
+            if (_box == null) _box = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            filter.sharedMesh = def.model != null ? def.model : _box;
+            gun.localScale = def.model != null ? Vector3.one : def.modelSize;
             _block ??= new MaterialPropertyBlock();
             _block.SetColor("_BaseColor", def.tint);
-            gunRenderer.SetPropertyBlock(_block);
+            gunRenderer.SetPropertyBlock(_block, def.model != null ? 1 : 0); // a model's accent; a box all over
         }
 
         // ------------------------------------------------------------ owner

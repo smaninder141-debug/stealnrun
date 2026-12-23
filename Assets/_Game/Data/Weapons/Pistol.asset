@@ -16,6 +16,7 @@ MonoBehaviour:
   displayName: Pistol
   tint: {r: 0.75, g: 0.75, b: 0.78, a: 1}
   modelSize: {x: 0.05, y: 0.14, z: 0.22}
+  model: {fileID: 1220828769319070387, guid: 437cc8c15fdf87d4fb5c23441f1ed5fc, type: 3}
   damage: 22
   pellets: 1
   roundsPerMinute: 300
@@ -31,6 +32,8 @@ MonoBehaviour:
   aimSpread: 0.4
   recoilPitch: 1.4
   recoilYaw: 0.5
+  stunSeconds: 0
+  onlyFor: 0
   usableFromVehicle: 1
   usableWithBag: 1
   robberPrice: 0

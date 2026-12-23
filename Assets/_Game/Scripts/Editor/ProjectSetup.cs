@@ -36,6 +36,7 @@ namespace StealAndRun.EditorTools
         public static void RunAll()
         {
             SetupLayers();
+            ModelLibrary.Configure();
             CreateBalance();
             OutfitSetup.CreateDefs();
             VehicleSetup.CreateDefs();
@@ -168,7 +169,8 @@ namespace StealAndRun.EditorTools
             var heat = root.AddComponent<StealAndRun.Heat.PlayerHeat>();
 
             // Greybox gun in the right hand; sized and tinted per weapon at run time.
-            var gun = Primitive(PrimitiveType.Cube, "Gun", visual, Mat("Grey_Gun", new Color(0.7f, 0.7f, 0.72f), 0.4f), false);
+            var gun = ModelLibrary.Place("Gun", visual, null, Vector3.zero, Quaternion.identity, GunMetal(),
+                Mat("Grey_Gun", new Color(0.7f, 0.7f, 0.72f), 0.4f));
             gun.transform.localPosition = new Vector3(f.radius + 0.05f, f.standHeight * 0.72f, 0.32f);
             gun.SetActive(false);
 
@@ -257,33 +259,46 @@ namespace StealAndRun.EditorTools
         }
 
         /// <summary>
-        /// The greybox body every person in the city has, players and pedestrians alike, under their Visual: a capsule for
-        /// the top (upper body and head), a cylinder for the trousers and the dark facing marker. One builder, so a clean
-        /// robber and a pedestrian in the same outfit are the same shape (GDD §9.2). Every part is tinted per body at run
-        /// time by the <see cref="OutfitView"/> it returns, so the shared material is a plain grey.
+        /// The body every person in the city has, players and pedestrians alike, under their Visual: the Person model
+        /// (Tools/Blender/person.py) in parts that pivot at the hips, shoulders and neck, which <see cref="BodySwing"/>
+        /// moves while walking. One builder, so a clean robber and a pedestrian in the same outfit are the same shape
+        /// (GDD §9.2). The cloth (slot 0 of the torso, arms, hips and legs) is tinted per body at run time by the
+        /// <see cref="OutfitView"/> it returns, so the shared cloth material is a plain grey.
         /// </summary>
         internal static OutfitView BuildBody(Transform visual, Balance balance)
         {
-            var f = balance.onFoot;
             var cloth = Mat("Grey_Player", new Color(0.5f, 0.5f, 0.5f));
+            var shoe = Mat("Person_Shoe", new Color(0.09f, 0.09f, 0.1f), 0.3f);
+            var skin = Mat("Person_Skin", new Color(0.78f, 0.6f, 0.47f), 0.25f);
+            var hair = Mat("Person_Hair", new Color(0.16f, 0.11f, 0.08f), 0.2f);
+            var eye = Mat("Person_Eye", new Color(0.04f, 0.04f, 0.05f), 0.6f);
 
-            var top = Primitive(PrimitiveType.Capsule, "Body", visual, cloth, false);
-            top.transform.localPosition = new Vector3(0f, f.standHeight * 0.5f, 0f);
-            top.transform.localScale = new Vector3(f.radius * 2f, f.standHeight * 0.5f, f.radius * 2f);
-
-            // Trousers: from the ground to just below the waist, a touch wider than the body so they cover it.
-            float legsHeight = f.standHeight * 0.47f, legsWidth = f.radius * 2f + 0.02f;
-            var legs = Primitive(PrimitiveType.Cylinder, "Legs", visual, cloth, false);
-            legs.transform.localPosition = new Vector3(0f, legsHeight * 0.5f, 0f);
-            legs.transform.localScale = new Vector3(legsWidth, legsHeight * 0.5f, legsWidth);
-
-            var nose = Primitive(PrimitiveType.Cube, "Facing", visual, Mat("Grey_Dark", new Color(0.12f, 0.12f, 0.14f)), false);
-            nose.transform.localPosition = new Vector3(0f, f.standHeight * 0.85f, f.radius);
-            nose.transform.localScale = new Vector3(0.3f, 0.12f, 0.25f);
+            var parts = ModelLibrary.Parts("Person");
+            GameObject Part(string name, params Material[] materials)
+            {
+                var p = parts[name];
+                return ModelLibrary.Place(name, visual, p.mesh, p.position, p.rotation, materials);
+            }
+            var hips = Part("Hips", cloth);
+            var torso = Part("Torso", cloth);
+            var legL = Part("Leg_L", cloth, shoe);
+            var legR = Part("Leg_R", cloth, shoe);
+            var armL = Part("Arm_L", cloth, skin);
+            var armR = Part("Arm_R", cloth, skin);
+            var head = Part("Head", skin, hair, eye);
 
             var view = visual.gameObject.AddComponent<OutfitView>();
-            Set(view, "top", top.GetComponent<Renderer>());
-            Set(view, "legs", legs.GetComponent<Renderer>());
+            Set(view, "top", torso.GetComponent<Renderer>());
+            Set(view, "legs", hips.GetComponent<Renderer>());
+            SetArray(view, "topParts", armL.GetComponent<Renderer>(), armR.GetComponent<Renderer>());
+            SetArray(view, "legParts", legL.GetComponent<Renderer>(), legR.GetComponent<Renderer>());
+
+            var swing = visual.gameObject.AddComponent<BodySwing>();
+            Set(swing, "legLeft", legL.transform);
+            Set(swing, "legRight", legR.transform);
+            Set(swing, "armLeft", armL.transform);
+            Set(swing, "armRight", armR.transform);
+            Set(swing, "head", head.transform);
             return view;
         }
 
@@ -292,9 +307,9 @@ namespace StealAndRun.EditorTools
         public static GameObject BuildLootBagPrefab()
         {
             var root = new GameObject("LootBag") { layer = Layers.Loot };
-            var visual = Primitive(PrimitiveType.Cube, "Bag", root.transform, Mat("Grey_Bag", Color.white), false);
-            visual.transform.localScale = new Vector3(0.5f, 0.32f, 0.7f);
-            visual.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+            // The duffel (Tools/Blender/props.py), 0.5 x 0.32 x 0.7 m on its base; the canvas is tinted per loot category.
+            var visual = ModelLibrary.Place("Bag", root.transform, ModelLibrary.Mesh("Props", "LootBag"), Vector3.zero,
+                Quaternion.identity, Mat("Grey_Bag", Color.white), Mat("Bag_Strap", new Color(0.08f, 0.08f, 0.09f), 0.3f));
             visual.layer = Layers.Loot;
 
             var box = root.AddComponent<BoxCollider>();
@@ -705,6 +720,9 @@ namespace StealAndRun.EditorTools
             EditorUtility.SetDirty(list);
         }
 
+        /// <summary>The dark metal of every gun model (slot 0); slot 1 is the weapon's own colour.</summary>
+        internal static Material GunMetal() => Mat("Gun_Metal", new Color(0.13f, 0.13f, 0.14f), 0.45f);
+
         internal static GameObject Primitive(PrimitiveType type, string name, Transform parent, Material material, bool keepCollider)
         {
             var go = GameObject.CreatePrimitive(type);
@@ -744,6 +762,16 @@ namespace StealAndRun.EditorTools
             var p = so.FindProperty(property);
             if (p == null) throw new System.InvalidOperationException($"{target.GetType().Name} has no serialized field '{property}'");
             p.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        internal static void SetArray(Object target, string property, params Object[] values)
+        {
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(property);
+            if (p == null) throw new System.InvalidOperationException($"{target.GetType().Name} has no serialized field '{property}'");
+            p.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

@@ -200,7 +200,7 @@ namespace StealAndRun.Tests
 
             Alike(avatar.OutfitView.Top, pedestrian.OutfitView.Top, "top");
             Alike(avatar.OutfitView.Legs, pedestrian.OutfitView.Legs, "trousers");
-            Alike(avatar.OutfitView.transform.Find("Facing"), pedestrian.OutfitView.transform.Find("Facing"), "facing marker");
+            Alike(avatar.OutfitView.transform.Find("Head"), pedestrian.OutfitView.transform.Find("Head"), "head");
 
             pedestrian.ServerSetOutfit(avatar.Match.Outfit);
             yield return null;
