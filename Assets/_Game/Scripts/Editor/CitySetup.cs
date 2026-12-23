@@ -46,7 +46,7 @@ namespace StealAndRun.EditorTools
         public static void BuildCityScene()
         {
             CityKit.BuildKit();
-            var layout = ClearSites(LoadLayout());
+            var layout = ZoneHouses(ClearSites(LoadLayout()));
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var sun = new GameObject("Sun").AddComponent<Light>();
@@ -65,6 +65,7 @@ namespace StealAndRun.EditorTools
             var roadblockPlaces = AddRoadblockPlaces(world, layout);
             AddSidewalks(layout);
             AddSites(world, layout, roadblockPlaces);
+            AddHouses(world, layout);
 
             var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = cameraObject.AddComponent<Camera>();
@@ -353,6 +354,63 @@ namespace StealAndRun.EditorTools
             ("SafehouseLot", 18, 53, 19, 55),
             ("DockContainer", 46, 54, 47, 55),
         };
+
+        // Maple Heights (GDD 10): its blocks (north-west cell, and whether the houses face the road to the south) get
+        // a row of house models along that road; the back two rows of cells stay grass with trees.
+        static readonly (int c0, int r0, bool south)[] HouseBlocks =
+        {
+            (3, 33, true), (9, 33, true), (3, 39, false), (9, 39, false),
+            (3, 45, true), (9, 45, true), (3, 51, false), (9, 51, false),
+        };
+
+        static readonly string[] NarrowHouses =
+            { "BLD_House", "BLD_House03_Colonial", "BLD_House04_LBungalow", "BLD_House06_Saltbox", "BLD_House07_Gambrel", "BLD_House08_Cottage", "BLD_House10_ShedRoof" };
+        static readonly string[] WideHouses = { "BLD_House02_Ranch", "BLD_House05_Modern", "BLD_House09_Family" };
+        const int BlockCells = 5, HouseRows = 3;
+        const float HouseDepth = 26.4f;
+
+        static string[] ZoneHouses(string[] layout)
+        {
+            var rows = layout.Select(r => r.ToCharArray()).ToArray();
+            foreach (var b in HouseBlocks)
+                for (int i = 0; i < BlockCells; i++)
+                    for (int c = b.c0; c < b.c0 + BlockCells; c++)
+                    {
+                        int r = b.r0 + i;
+                        bool front = b.south ? i >= BlockCells - HouseRows : i < HouseRows;
+                        if (CityKit.IsRoad(rows[r][c]) || rows[r][c] == '~') throw new System.InvalidOperationException($"House block at column {b.c0}, row {b.r0} covers road or water");
+                        rows[r][c] = front ? 'g' : '.';
+                    }
+            return rows.Select(r => new string(r)).ToArray();
+        }
+
+        static void AddHouses(Transform world, string[] layout)
+        {
+            var root = new GameObject("MapleHeights").transform;
+            root.SetParent(world, false);
+            int narrow = 0, wide = 0;
+            for (int k = 0; k < HouseBlocks.Length; k++)
+            {
+                var b = HouseBlocks[k];
+                float half = BlockCells * CityKit.Cell * 0.5f;
+                var middle = CellCentre(layout, b.c0 + BlockCells / 2, b.r0 + BlockCells / 2);
+                // The front of each house on the block's edge by the road; the street side of a model is its -z.
+                float yaw = b.south ? 0f : 180f;
+                var rot = Quaternion.Euler(0f, yaw, 0f);
+                var front = middle + rot * new Vector3(0f, 0f, -half + HouseDepth * 0.5f);
+                // Every other block has a wide house (with its garage) and a narrow one; the rest have three narrow.
+                var row = k % 2 == 0
+                    ? new[] { (WideHouses[wide++ % WideHouses.Length], -12.4f), (NarrowHouses[narrow++ % NarrowHouses.Length], 14f) }
+                    : new[] { (NarrowHouses[narrow++ % NarrowHouses.Length], -16.6f), (NarrowHouses[narrow++ % NarrowHouses.Length], 0f), (NarrowHouses[narrow++ % NarrowHouses.Length], 16.6f) };
+                foreach (var (model, x) in row)
+                {
+                    var house = new GameObject(model.Replace("BLD_", "")).transform;
+                    house.SetParent(root, false);
+                    house.SetPositionAndRotation(front + rot * new Vector3(x, 0f, 0f), rot);
+                    BuildingModels.Place(model, house, Vector3.zero, 0f);
+                }
+            }
+        }
 
         static string[] ClearSites(string[] layout)
         {

@@ -108,6 +108,9 @@ namespace StealAndRun.EditorTools
             // sidewalks and aprons; cars drive on and off over the curb), nothing standing on it.
             Save("Lot", root => Ground(root, ProjectSetup.Mat("City_Lot", new Color(0.5f, 0.5f, 0.5f))));
 
+            // A house's lot: grass, no trees (the house model brings its own yard).
+            Save("Lawn", root => Ground(root, grass));
+
             Save("Grass", root =>
             {
                 Ground(root, grass);
@@ -249,6 +252,7 @@ namespace StealAndRun.EditorTools
                         case 's': piece = "Sidewalk"; break;
                         case 'p': piece = "Lot"; break;
                         case '.': piece = "Grass"; break;
+                        case 'g': piece = "Lawn"; break;
                         default:
                             int i = ch - '1';
                             if (i < 0 || i >= BuildingHeights.Length) throw new System.ArgumentException($"Unknown city cell '{ch}' at row {r}, column {c}");
