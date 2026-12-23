@@ -359,26 +359,11 @@ namespace StealAndRun.EditorTools
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StorePrefabPath);
             if (prefab == null) prefab = BuildStorePrefab();
 
-            var wall = ProjectSetup.Mat("Grey_Store", new Color(0.78f, 0.80f, 0.72f));
             var fittings = ProjectSetup.Mat("Grey_StoreFittings", new Color(0.45f, 0.35f, 0.28f));
-            var origin = Vector3.zero;
             var shell = new GameObject("ConvenienceStore_Building").transform;
-
-            float w = StoreSize.x, h = StoreSize.y, d = StoreSize.z, t = 0.3f, door = 2.4f, doorHeight = 2.5f;
-            void Wall(string name, Vector3 centre, Vector3 size) =>
-                ProjectSetup.Box(name, shell, origin + centre, size, wall, Layers.VisionBlocker);
-            Wall("Back", new Vector3(0f, h * 0.5f, d * 0.5f), new Vector3(w, h, t));
-            Wall("Left", new Vector3(-w * 0.5f, h * 0.5f, 0f), new Vector3(t, h, d));
-            Wall("Right", new Vector3(w * 0.5f, h * 0.5f, 0f), new Vector3(t, h, d));
-            float side = (w - door) * 0.5f;
-            Wall("Front_L", new Vector3(-(door + side) * 0.5f, h * 0.5f, -d * 0.5f), new Vector3(side, h, t));
-            Wall("Front_R", new Vector3((door + side) * 0.5f, h * 0.5f, -d * 0.5f), new Vector3(side, h, t));
-            Wall("Front_OverDoor", new Vector3(0f, (doorHeight + h) * 0.5f, -d * 0.5f), new Vector3(door, h - doorHeight, t));
-            Wall("Roof", new Vector3(0f, h + 0.1f, 0f), new Vector3(w + t, 0.2f, d + t));
-
-            ProjectSetup.Box("Counter", shell, origin + new Vector3(0f, 0.5f, CounterZ), new Vector3(4f, 1f, 0.7f), fittings);
-            ProjectSetup.Box("Shelf_L", shell, origin + new Vector3(-3.2f, 0.8f, -1f), new Vector3(0.6f, 1.6f, 3f), fittings);
-            ProjectSetup.Box("Shelf_R", shell, origin + new Vector3(3.2f, 0.8f, -1f), new Vector3(0.6f, 1.6f, 3f), fittings);
+            float w, h, d, t = 0.3f, door = 2.4f, doorHeight = 2.5f, side = (StoreSize.x - door) * 0.5f;
+            // The Corner Comet model (ArtSource/Buildings), built to this store's exact layout: walls, counter, shelves.
+            BuildingModels.Place("BLD_ConvenienceStore", shell, Vector3.zero, 0f);
             Place(shell, world, storeSite);
 
             // The jewelry store: a shell in the south-east of the block, door facing the south road.

@@ -37,6 +37,7 @@ namespace StealAndRun.EditorTools
         {
             SetupLayers();
             ModelLibrary.Configure();
+            BuildingModels.Configure();
             LookSetup.Build();
             CreateBalance();
             OutfitSetup.CreateDefs();

@@ -65,6 +65,7 @@ namespace StealAndRun.EditorTools
                 SidewalkStrip(root, new Vector3(edge, 0f, 0f), new Vector3(Walk, 0f, Cell), pavement);
                 for (int i = 0; i < 2; i++)
                     ProjectSetup.Deco("Line", root, new Vector3(0f, 0.01f, -2.5f + i * 5f), new Vector3(0.2f, 0.02f, 3f), line);
+                CityLook.Lamp(root, new Vector3(-h + Walk - 0.3f, Curb, 0f), Vector3.right);
             });
 
             // Corner: comes in from the south, leaves to the east. Sidewalk round the outside (west and north) and a
@@ -100,9 +101,15 @@ namespace StealAndRun.EditorTools
             {
                 Ground(root, pavement);
                 SidewalkStrip(root, Vector3.zero, new Vector3(Cell, 0f, Cell), pavement);
+                CityLook.Tree(root, new Vector3(2.2f, Curb, 2.2f), 0.85f, 0);
             });
 
-            Save("Grass", root => Ground(root, grass));
+            Save("Grass", root =>
+            {
+                Ground(root, grass);
+                CityLook.Tree(root, new Vector3(-2.2f, 0f, -1.8f), 1.1f, 1);
+                CityLook.Tree(root, new Vector3(2.4f, 0f, 2.6f), 0.9f, 2);
+            });
 
             // River: a channel 3 m deep with water in it. Its banks are the sides of the cells next to it.
             Save("River", root =>
@@ -146,11 +153,13 @@ namespace StealAndRun.EditorTools
             for (int i = 0; i < BuildingHeights.Length; i++)
             {
                 int height = BuildingHeights[i];
-                var wall = walls[i % walls.Length];
+                int style = i % walls.Length;
+                var wall = CityLook.Facade(style, height);
                 Save(BuildingName(height), root =>
                 {
                     Ground(root, pavement);
                     ProjectSetup.Box("Shell", root, new Vector3(0f, Curb + height * 0.5f, 0f), new Vector3(Cell, height, Cell), wall, Layers.VisionBlocker);
+                    CityLook.Dress(root, Curb, Cell, height, style);
                 });
             }
             AssetDatabase.SaveAssets();
