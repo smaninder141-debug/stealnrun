@@ -65,7 +65,7 @@ namespace StealAndRun.EditorTools
         public static void AddSandboxGarage(Transform world) => AddGarage(world, SandboxPosition, SandboxYaw);
 
         /// <summary>The garage at <paramref name="position"/>, its open side (local -z) turned by <paramref name="yaw"/>.</summary>
-        public static void AddGarage(Transform world, Vector3 position, float yaw)
+        public static void AddGarage(Transform world, Vector3 position, float yaw, bool model = false)
         {
             var prefab = BuildPrefab();
             var wall = ProjectSetup.Mat("Grey_Garage", new Color(0.42f, 0.44f, 0.48f));
@@ -76,6 +76,14 @@ namespace StealAndRun.EditorTools
             var rot = Quaternion.Euler(0f, yaw, 0f);
             var shell = new GameObject("Garage_Shed").transform;
             shell.SetParent(world, false);
+            if (model)
+            {
+                // Flip & Paint (ArtSource/Buildings): its apron in front of the site's road, the bay in the spray booth
+                // behind the left roller door.
+                shell.SetPositionAndRotation(position + rot * new Vector3(0f, 0f, 3f), rot);
+                BuildingModels.Place("BLD_Garage", shell, Vector3.zero, 0f);
+                position = shell.TransformPoint(new Vector3(-2.6f, 0f, 5f));
+            }
 
             GameObject Part(string name, Vector3 local, Vector3 size, Material mat, bool solid, int layer = Layers.World)
             {
@@ -86,15 +94,18 @@ namespace StealAndRun.EditorTools
                 return go;
             }
 
-            Part("Back", new Vector3(0f, 2f, 4.4f), new Vector3(6.6f, 4f, 0.3f), wall, true, Layers.VisionBlocker);
-            Part("Side_L", new Vector3(-3.15f, 2f, 0f), new Vector3(0.3f, 4f, 8.5f), wall, true, Layers.VisionBlocker);
-            Part("Side_R", new Vector3(3.15f, 2f, 0f), new Vector3(0.3f, 4f, 8.5f), wall, true, Layers.VisionBlocker);
-            Part("Roof", new Vector3(0f, 4.1f, 0f), new Vector3(6.9f, 0.2f, 9.1f), wall, true);
-            Part("Bay", BayCentre + new Vector3(0f, 0.012f, 0f), new Vector3(BaySize.x, 0.02f, BaySize.z), floor, false);
+            if (!model)
+            {
+                Part("Back", new Vector3(0f, 2f, 4.4f), new Vector3(6.6f, 4f, 0.3f), wall, true, Layers.VisionBlocker);
+                Part("Side_L", new Vector3(-3.15f, 2f, 0f), new Vector3(0.3f, 4f, 8.5f), wall, true, Layers.VisionBlocker);
+                Part("Side_R", new Vector3(3.15f, 2f, 0f), new Vector3(0.3f, 4f, 8.5f), wall, true, Layers.VisionBlocker);
+                Part("Roof", new Vector3(0f, 4.1f, 0f), new Vector3(6.9f, 0.2f, 9.1f), wall, true);
+                Part("Bay", BayCentre + new Vector3(0f, 0.012f, 0f), new Vector3(BaySize.x, 0.02f, BaySize.z), floor, false);
+            }
             // The panels stand outside, either side of the opening: pink for respray, green for repair.
             Part("Panel_Respray", ResprayPanel + new Vector3(0f, 1f, 0.7f), new Vector3(0.9f, 2f, 0.3f), spray, true);
             Part("Panel_Repair", RepairPanel + new Vector3(0f, 1f, 0.7f), new Vector3(0.9f, 2f, 0.3f), wrench, true);
-            Part("Sign", new Vector3(0f, 4.7f, -4.4f), new Vector3(4f, 0.9f, 0.15f), spray, false);
+            if (!model) Part("Sign", new Vector3(0f, 4.7f, -4.4f), new Vector3(4f, 0.9f, 0.15f), spray, false);
 
             var placerRoot = new GameObject("GaragePlacer");
             var placer = placerRoot.AddComponent<NetworkPlacer>();

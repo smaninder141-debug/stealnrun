@@ -104,12 +104,9 @@ namespace StealAndRun.EditorTools
                 CityLook.Tree(root, new Vector3(2.2f, Curb, 2.2f), 0.85f, 0);
             });
 
-            // A site's paving under a special building: pavement, nothing standing on it.
-            Save("Lot", root =>
-            {
-                Ground(root, pavement);
-                SidewalkStrip(root, Vector3.zero, new Vector3(Cell, 0f, Cell), pavement);
-            });
+            // A site under a special building: a paved lot at road level (the building models bring their own floors,
+            // sidewalks and aprons; cars drive on and off over the curb), nothing standing on it.
+            Save("Lot", root => Ground(root, ProjectSetup.Mat("City_Lot", new Color(0.5f, 0.5f, 0.5f))));
 
             Save("Grass", root =>
             {

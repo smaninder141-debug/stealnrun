@@ -347,7 +347,7 @@ namespace StealAndRun.EditorTools
             ("Store", 16, 30, 17, 31),          // Midtown
             ("GunShop", 22, 30, 23, 31),
             ("Laundromat", 22, 36, 23, 37),
-            ("Garage", 28, 36, 29, 37),
+            ("Garage", 28, 35, 29, 37),         // 3 deep: the garage model with its apron
             ("ParkedCars", 34, 36, 35, 37),
             ("Spawn", 34, 42, 35, 43),
             ("Safehouse", 16, 53, 17, 55),      // the Docks, south-west: opposite corner from the Station
@@ -392,8 +392,22 @@ namespace StealAndRun.EditorTools
                 p.SetPositionAndRotation(At("Spawn") + new Vector3(Mathf.Sin(angle) * 5f, 0.2f, Mathf.Cos(angle) * 5f), Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f));
                 ring[i] = p;
             }
-            var robberPoints = ProjectSetup.TeamBase("Safehouse", spawnRoot.transform, world, At("Safehouse") + Vector3.up * 0.15f, 180f, 5,
-                ProjectSetup.Mat("Grey_Safehouse", TeamColors.Robbers));
+            // The Safehouse (model from ArtSource/Buildings, the old Gullwing Boat Repair): crew-car apron in front, the
+            // robbers' spawn pads along the back wall, the wardrobe by the changing curtains.
+            var safehouse = new GameObject("Safehouse_Building").transform;
+            safehouse.SetParent(world, false);
+            safehouse.position = At("Safehouse") + new Vector3(0f, 0f, 3f);
+            BuildingModels.Place("BLD_Safehouse", safehouse, Vector3.zero, 0f, "SM_House_Wardrobe");
+            var robberPoints = new Transform[5];
+            for (int i = 0; i < robberPoints.Length; i++)
+            {
+                var p = new GameObject($"Safehouse_Spawn_{i + 1}").transform;
+                p.SetParent(spawnRoot.transform, false);
+                // Four on the model's orange pads, the fifth in front of them.
+                var at = i < 4 ? new Vector3(-9.5f + i * 2.2f, 0.2f, 6.4f) : new Vector3(-6.2f, 0.2f, 3f);
+                p.SetPositionAndRotation(safehouse.TransformPoint(at), Quaternion.Euler(0f, 180f, 0f));
+                robberPoints[i] = p;
+            }
             var copPoints = ProjectSetup.TeamBase("Station", spawnRoot.transform, world, At("Station") + Vector3.up * 0.15f, 180f, 3,
                 ProjectSetup.Mat("Grey_Station", TeamColors.Cops));
             var so = new SerializedObject(spawnPoints);
@@ -405,9 +419,9 @@ namespace StealAndRun.EditorTools
             // Targets (GDD §4.1), fences (§4.4), garage (§8.2), shops (§8.1), the Safehouse wardrobe (§8.3).
             TargetSetup.AddTargets(world, (At("Store"), South), (At("Jewelry"), South), (At("Bank"), South));
             FenceSetup.AddFences(world, new[] { (At("PawnBroker"), South), (At("Laundromat"), South), (At("DockContainer"), South) });
-            GarageSetup.AddGarage(world, At("Garage"), South);
+            GarageSetup.AddGarage(world, At("Garage"), South, model: true);
             ShopSetup.AddShops(world, new[] { (At("GunShop"), South), (At("Armory"), South) });
-            SafehouseSetup.AddSafehouse(world, At("Safehouse") + new Vector3(-4.3f, 0.15f, 0f), -90f);
+            SafehouseSetup.AddSafehouse(world, safehouse.TransformPoint(new Vector3(10.3f, 0.15f, -2f)), 90f); // against the east wall
 
             // Cars: the robbers' open lot beside the Safehouse, noses to the road; locked cars to steal in Midtown.
             var lot = At("SafehouseLot");

@@ -140,11 +140,12 @@ namespace StealAndRun.EditorTools
                     Part("Counter", new Vector3(0f, 0.55f, 0f), new Vector3(3f, 1.1f, 0.6f), counterMat, true);
                     Part("Sign", new Vector3(0f, 3.6f, -0.85f), new Vector3(3f, 0.8f, 0.15f), sign, false);
                 }
-                // The bay's paint sits on the site's paving (0.15 m up), over the model's own.
-                var bayAt = k.Bay + Vector3.up * 0.17f;
-                Part("Bay", bayAt, new Vector3(BaySize.x, 0.02f, BaySize.z), bayMat, false);
-                Part("Bay_Line_L", bayAt + new Vector3(-BaySize.x * 0.5f, 0.01f, 0f), new Vector3(0.15f, 0.02f, BaySize.z), sign, false);
-                Part("Bay_Line_R", bayAt + new Vector3(BaySize.x * 0.5f, 0.01f, 0f), new Vector3(0.15f, 0.02f, BaySize.z), sign, false);
+                if (k.model == null) // a model paints its own bay
+                {
+                    Part("Bay", BayCentre + new Vector3(0f, 0.012f, 0f), new Vector3(BaySize.x, 0.02f, BaySize.z), bayMat, false);
+                    Part("Bay_Line_L", BayCentre + new Vector3(-BaySize.x * 0.5f, 0.02f, 0f), new Vector3(0.15f, 0.02f, BaySize.z), sign, false);
+                    Part("Bay_Line_R", BayCentre + new Vector3(BaySize.x * 0.5f, 0.02f, 0f), new Vector3(0.15f, 0.02f, BaySize.z), sign, false);
+                }
 
                 var point = new GameObject(k.file).transform;
                 point.SetParent(placerRoot.transform, false);

@@ -41,6 +41,32 @@ namespace StealAndRun.EditorTools
             { "Seat", (new Color(0.3f, 0.25f, 0.22f), 0.2f) }, { "Trim", (new Color(0.85f, 0.83f, 0.78f), 0.15f) },
         };
 
+        // Pieces cut out of a model where it is placed, in the game's frame for it (x across, y up, z toward the back;
+        // the street side is -z): a triangle goes when it lies within a box's footprint and reaches into its height. Fixes in the copy, not the source files.
+        static readonly Dictionary<string, Bounds[]> Cuts = new Dictionary<string, Bounds[]>
+        {
+            // The Safehouse's cladding ribs ran across the roller door and the side door, and a changing-cubicle
+            // divider split the side door in two.
+            { "BLD_Safehouse", new[]
+                {
+                    Box(-7.96f, -3.04f, 0.2f, 4.5f, -8.2f, -7.9f),
+                    Box(3.9f, 5.3f, 0.2f, 2.3f, -8.2f, -7.9f),
+                    Box(4.5f, 4.7f, 0.2f, 2.3f, -7.7f, -5.5f),
+                } },
+        };
+
+        static bool Inside(Vector3 p, Bounds box) =>
+            p.x >= box.min.x && p.x <= box.max.x && p.z >= box.min.z && p.z <= box.max.z;
+
+        static Bounds Box(float x0, float x1, float y0, float y1, float z0, float z1)
+        {
+            var b = new Bounds();
+            b.SetMinMax(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1));
+            return b;
+        }
+
+        const string CutDir = Dir + "/Cut";
+
         [MenuItem("Steal and Run/Setup/Building Models", priority = 21)]
         public static void Configure()
         {
@@ -93,6 +119,39 @@ namespace StealAndRun.EditorTools
             return m;
         }
 
+        /// <summary>A copy of <paramref name="mesh"/> without the triangles whose middle lies in a cut box (saved as an asset).</summary>
+        static Mesh Cut(Mesh mesh, Matrix4x4 toFrame, Bounds[] cuts, string assetName)
+        {
+            var vertices = mesh.vertices;
+            var copy = Object.Instantiate(mesh);
+            copy.name = assetName;
+            bool any = false;
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                var tris = mesh.GetTriangles(sub);
+                var kept = new List<int>(tris.Length);
+                for (int t = 0; t < tris.Length; t += 3)
+                {
+                    var a = toFrame.MultiplyPoint3x4(vertices[tris[t]]);
+                    var b = toFrame.MultiplyPoint3x4(vertices[tris[t + 1]]);
+                    var d = toFrame.MultiplyPoint3x4(vertices[tris[t + 2]]);
+                    bool cut = false;
+                    foreach (var c in cuts) cut |= Inside(a, c) && Inside(b, c) && Inside(d, c)
+                                                   && Mathf.Max(a.y, b.y, d.y) > c.min.y && Mathf.Min(a.y, b.y, d.y) < c.max.y;
+                    if (cut) { any = true; continue; }
+                    kept.Add(tris[t]); kept.Add(tris[t + 1]); kept.Add(tris[t + 2]);
+                }
+                copy.SetTriangles(kept, sub);
+            }
+            if (!any) { Object.DestroyImmediate(copy); return mesh; }
+            ProjectSetup.EnsureFolder(CutDir);
+            string path = $"{CutDir}/{assetName}.asset";
+            var old = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (old != null) { EditorUtility.CopySerialized(copy, old); Object.DestroyImmediate(copy); return old; }
+            AssetDatabase.CreateAsset(copy, path);
+            return copy;
+        }
+
         /// <summary>
         /// Puts the model <paramref name="name"/> (BLD_*) under <paramref name="parent"/> at a local place and turn.
         /// Parts whose names end with one of <paramref name="drop"/> (e.g. "_Fittings" where the game builds its own)
@@ -110,9 +169,14 @@ namespace StealAndRun.EditorTools
             // The models' street side arrives facing +z; the game's doors face local -z, hence the half turn.
             go.transform.localRotation = Quaternion.Euler(0f, yaw + 180f, 0f);
 
+            Cuts.TryGetValue(name, out var cuts);
+            var frame = (parent != null ? parent.localToWorldMatrix : Matrix4x4.identity)
+                        * Matrix4x4.TRS(position, Quaternion.Euler(0f, yaw, 0f), Vector3.one);
             foreach (var filter in go.GetComponentsInChildren<MeshFilter>(true))
             {
                 string part = filter.name;
+                if (cuts != null && filter.sharedMesh != null)
+                    filter.sharedMesh = Cut(filter.sharedMesh, frame.inverse * filter.transform.localToWorldMatrix, cuts, $"{name}_{part}");
                 bool dropped = part.Contains("_Door") || part.Contains("_SecretDoor");
                 foreach (var d in drop) dropped |= part.EndsWith(d) || part.Contains(d + "_") || part.StartsWith(d);
                 if (dropped) { Object.DestroyImmediate(filter.gameObject); continue; }
@@ -124,6 +188,9 @@ namespace StealAndRun.EditorTools
                     collider.sharedMesh = filter.sharedMesh;
                     filter.gameObject.layer = part.EndsWith("_Shell") || part.EndsWith("_Roof") ? Layers.VisionBlocker : Layers.World;
                 }
+                else if (part.StartsWith("SM_") && filter.sharedMesh != null && filter.sharedMesh.bounds.size.y * filter.transform.lossyScale.y > 0.6f)
+                    filter.gameObject.AddComponent<BoxCollider>(); // furniture people should not walk through
+
             }
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.isStatic = true;
             return go;
