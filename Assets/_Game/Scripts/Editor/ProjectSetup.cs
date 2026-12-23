@@ -171,8 +171,9 @@ namespace StealAndRun.EditorTools
             // Greybox gun in the right hand; sized and tinted per weapon at run time.
             var gun = ModelLibrary.Place("Gun", visual, null, Vector3.zero, Quaternion.identity, GunMetal(),
                 Mat("Grey_Gun", new Color(0.7f, 0.7f, 0.72f), 0.4f));
-            gun.transform.localPosition = new Vector3(f.radius + 0.05f, f.standHeight * 0.72f, 0.32f);
+            gun.transform.localPosition = ProjectSetup.HandHold; // in the raised right hand (BodySwing)
             gun.SetActive(false);
+            SetArray(outfitView.GetComponent<BodySwing>(), "held", gun);
 
             // What bullets hit: the full visible body. (The CharacterController's own shape is smaller
             // than its numbers by its skin width, so shots at the head would pass through.)
@@ -719,6 +720,9 @@ namespace StealAndRun.EditorTools
             list.Add(new NetworkPrefab { Prefab = prefab });
             EditorUtility.SetDirty(list);
         }
+
+        /// <summary>Where a drawn gun sits: in the right hand of the Person model with the arm raised forward (BodySwing).</summary>
+        internal static readonly Vector3 HandHold = new Vector3(0.22f, 1.46f, 0.66f);
 
         /// <summary>The dark metal of every gun model (slot 0); slot 1 is the weapon's own colour.</summary>
         internal static Material GunMetal() => Mat("Gun_Metal", new Color(0.13f, 0.13f, 0.14f), 0.45f);

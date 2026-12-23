@@ -442,6 +442,7 @@ MonoBehaviour:
   armLeft: {fileID: 1813910566648153519}
   armRight: {fileID: 7628457105654261031}
   head: {fileID: 1535918874971748485}
+  held: []
 --- !u!1 &5887576575568771258
 GameObject:
   m_ObjectHideFlags: 0

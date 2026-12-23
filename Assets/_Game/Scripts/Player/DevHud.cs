@@ -4,7 +4,8 @@ using UnityEngine;
 namespace StealAndRun.Player
 {
     /// <summary>
-    /// Greybox HUD for the owner: crosshair, health, ammo, prompts, vehicle speed. Replaced in M5.8.
+    /// Greybox HUD for the owner: crosshair, state banners (downed, busted…), vehicle read-out, carried bag, stamina.
+    /// Health, armor and ammo moved to the match HUD (GameHud) in M13.3; the rest goes with the final UI (M27).
     /// </summary>
     public sealed class DevHud : MonoBehaviour
     {
@@ -27,23 +28,11 @@ namespace StealAndRun.Player
             var weapons = avatar.Weapons;
             var vehicle = avatar.CurrentVehicle;
 
-            // ---- health and armor, bottom left
-            Bar(new Rect(20, h - 34, 220, 14), health.Current / health.Max, new Color(0.85f, 0.2f, 0.2f));
-            if (health.Armor > 0f) Bar(new Rect(20, h - 50, 220, 10), health.Armor / balance.combat.armorVest, new Color(0.3f, 0.6f, 0.95f));
-            string numbers = Mathf.CeilToInt(health.Current).ToString();
-            if (health.Armor > 0f) numbers += " +" + Mathf.CeilToInt(health.Armor);
-            GUI.Label(new Rect(250, h - 46, 200, 26), numbers, _left);
-
-            // ---- weapon, above the speed read-out
-            var def = weapons.Equipped;
-            if (def != null)
-            {
-                string ammo = weapons.IsReloading ? "reloading" : $"{weapons.Ammo} / {def.magazine}";
-                GUI.Label(new Rect(w - 320, h - 170, 300, 30), $"{def.displayName} · {ammo}", _right);
-                DrawCrosshair(w, h, weapons);
-            }
+            // Health, armor and ammo are on the match HUD (GameHud, M13.3). What stays here: the crosshair, state
+            // banners, the vehicle read-out, the bag line and stamina.
+            if (weapons.Equipped != null) DrawCrosshair(w, h, weapons);
             else if (avatar.SeatIndex != 0 && health.CanAct)
-                GUI.Label(new Rect(w - 320, h - 170, 300, 30), "1–5 draw a weapon", _right);
+                GUI.Label(new Rect(w - 320, h - 130, 300, 30), "1–5 draw a weapon", _right);
 
             // ---- downed, stunned, cuffed, busted
             string state = null;
@@ -58,11 +47,11 @@ namespace StealAndRun.Player
             {
                 string seat = avatar.SeatIndex == 0 ? "Driver" : $"Passenger {avatar.SeatIndex}";
                 string wear = vehicle.Health.IsDead ? "WRECKED" : vehicle.Health.IsSmoking ? "SMOKING" : "";
-                GUI.Label(new Rect(w - 320, h - 110, 300, 40), $"{vehicle.Motor.SpeedKmh:0} km/h", _big);
-                GUI.Label(new Rect(w - 320, h - 70, 300, 30),
+                GUI.Label(new Rect(w - 320, h - 172, 300, 40), $"{vehicle.Motor.SpeedKmh:0} km/h", _big);
+                GUI.Label(new Rect(w - 320, h - 132, 300, 30),
                     $"{vehicle.Def.displayName} · {seat} · {vehicle.Health.Current:0}/{vehicle.Health.Max:0} {wear}", _right);
                 if (vehicle.Trunk != null)
-                    GUI.Label(new Rect(w - 420, h - 140, 400, 30), vehicle.Trunk.ContentsLine(), _right);
+                    GUI.Label(new Rect(w - 420, h - 204, 400, 30), vehicle.Trunk.ContentsLine(), _right);
                 string keys = avatar.SeatIndex == 0
                     ? "E exit · Space handbrake · R (hold) flip"
                     : "E exit · 1–2 weapon · Mouse fire · R reload";

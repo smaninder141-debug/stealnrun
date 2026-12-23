@@ -1099,7 +1099,7 @@ Transform:
   m_GameObject: {fileID: 7193094389474840683}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.4, y: 1.296, z: 0.32}
+  m_LocalPosition: {x: 0.22, y: 1.46, z: 0.66}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1332,3 +1332,5 @@ MonoBehaviour:
   armLeft: {fileID: 3484769112481631552}
   armRight: {fileID: 7127267036099089602}
   head: {fileID: 963701981690563249}
+  held:
+  - {fileID: 7193094389474840683}

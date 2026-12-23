@@ -5,14 +5,17 @@ namespace StealAndRun.Player
     /// <summary>
     /// A walk for the person model (ProjectSetup.BuildBody), on its Visual: legs and arms swing from the hips and
     /// shoulders in step with how fast the body moves over the ground, and settle when it stops. Every body on every
-    /// machine works it out from its own movement, so nothing is sent over the network. Presentation only.
+    /// machine works it out from its own movement, so nothing is sent over the network. While a gun shows in the right
+    /// hand (its visibility is already synced), the right arm is raised forward to hold it. Presentation only.
     /// </summary>
     public sealed class BodySwing : MonoBehaviour
     {
         [SerializeField] Transform legLeft, legRight, armLeft, armRight, head;
+        [Tooltip("Guns in the right hand: while one shows, the right arm is raised forward to hold it.")]
+        [SerializeField] GameObject[] held = new GameObject[0];
 
         // Look of the walk (not gameplay): metres per full stride, how far the limbs swing, how fast they settle.
-        const float StrideMetres = 1.5f, LegSwing = 32f, ArmSwing = 26f, Settle = 10f, RunSpeed = 5f;
+        const float StrideMetres = 1.5f, LegSwing = 32f, ArmSwing = 26f, Settle = 10f, RunSpeed = 5f, AimPitch = -85f;
 
         Vector3 _last;
         float _phase, _amount;
@@ -46,7 +49,9 @@ namespace StealAndRun.Player
             legLeft.localRotation = _legL * Quaternion.Euler(s * LegSwing, 0f, 0f);
             legRight.localRotation = _legR * Quaternion.Euler(-s * LegSwing, 0f, 0f);
             armLeft.localRotation = _armL * Quaternion.Euler(-s * ArmSwing, 0f, 0f);
-            armRight.localRotation = _armR * Quaternion.Euler(s * ArmSwing, 0f, 0f);
+            bool holding = false;
+            foreach (var gun in held) holding |= gun != null && gun.activeSelf;
+            armRight.localRotation = _armR * Quaternion.Euler(holding ? AimPitch : s * ArmSwing, 0f, 0f);
         }
     }
 }

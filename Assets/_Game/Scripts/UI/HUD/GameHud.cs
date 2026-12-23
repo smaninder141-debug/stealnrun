@@ -10,7 +10,8 @@ namespace StealAndRun.UI
     /// <summary>
     /// The in-match HUD (GDD §11), uGUI + TextMeshPro, greybox look. Top centre: the clock and the Crew Take bar
     /// with its target, for both teams. Top right: a robber's heat (five marks, Spotted / Hunted and the step
-    /// timer) and wallet, or a cop's department budget. Lower middle: the one interaction prompt. Built in code
+    /// timer) and wallet, or a cop's department budget. Lower middle: the one interaction prompt. Bottom left: health
+    /// and armor. Bottom right: the weapon in hand and its ammo. Built in code
     /// when the match object appears on a client; local presentation only.
     /// </summary>
     public sealed class GameHud : MonoBehaviour
@@ -25,9 +26,9 @@ namespace StealAndRun.UI
         [SerializeField] MatchManager match;
 
         Canvas _canvas;
-        TextMeshProUGUI _clock, _take, _heatState, _money, _prompt;
-        GameObject _takeBar, _heatPanel, _promptBox;
-        RectTransform _takeFill;
+        TextMeshProUGUI _clock, _take, _heatState, _money, _prompt, _healthText, _weaponText, _ammoText;
+        GameObject _takeBar, _heatPanel, _promptBox, _armorBar, _weaponPanel;
+        RectTransform _takeFill, _healthFill, _armorFill;
         Image[] _marks;
 
         /// <summary>For tests: what the HUD shows right now.</summary>
@@ -38,6 +39,8 @@ namespace StealAndRun.UI
         public int HeatMarksLit { get; private set; }
         public string MoneyText => _money != null && _money.gameObject.activeSelf ? _money.text : "";
         public string PromptText => _prompt != null && _promptBox.activeSelf ? _prompt.text : "";
+        public string HealthText => _healthText != null ? _healthText.text : "";
+        public string AmmoText => _ammoText != null && _weaponPanel.activeSelf ? _ammoText.text : "";
 
         void Start()
         {
@@ -102,6 +105,31 @@ namespace StealAndRun.UI
             _money.rectTransform.pivot = new Vector2(0f, 1f);
             _money.fontStyle = FontStyles.Bold;
 
+            // Bottom left: health (red) with armor (blue) above it, and the numbers.
+            var vitals = (RectTransform)Panel(canvas, "Vitals", Vector2.zero, Vector2.zero, new Vector2(400f, 74f), Backing).transform;
+            vitals.pivot = Vector2.zero;
+            vitals.anchoredPosition = new Vector2(24f, 24f);
+            _armorBar = Panel(vitals, "Armor", new Vector2(0f, 1f), new Vector2(12f, -12f), new Vector2(236f, 12f), Dim);
+            ((RectTransform)_armorBar.transform).pivot = new Vector2(0f, 1f);
+            _armorFill = Fill((RectTransform)_armorBar.transform, new Color(0.3f, 0.6f, 0.95f));
+            var healthBar = Panel(vitals, "Health", new Vector2(0f, 1f), new Vector2(12f, -32f), new Vector2(236f, 28f), Dim);
+            ((RectTransform)healthBar.transform).pivot = new Vector2(0f, 1f);
+            _healthFill = Fill((RectTransform)healthBar.transform, new Color(0.85f, 0.2f, 0.2f));
+            _healthText = Text(vitals, "Numbers", new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(136f, 60f), 26f, TextAlignmentOptions.Right);
+            _healthText.rectTransform.pivot = new Vector2(1f, 0.5f);
+            _healthText.fontStyle = FontStyles.Bold;
+
+            // Bottom right: weapon and ammo.
+            _weaponPanel = Panel(canvas, "Weapon", new Vector2(1f, 0f), Vector2.zero, new Vector2(320f, 74f), Backing);
+            var weapon = (RectTransform)_weaponPanel.transform;
+            weapon.pivot = new Vector2(1f, 0f);
+            weapon.anchoredPosition = new Vector2(-24f, 24f);
+            _weaponText = Text(weapon, "Name", new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(150f, 60f), 22f, TextAlignmentOptions.Left);
+            _weaponText.rectTransform.pivot = new Vector2(0f, 0.5f);
+            _ammoText = Text(weapon, "Ammo", new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(160f, 60f), 34f, TextAlignmentOptions.Right);
+            _ammoText.rectTransform.pivot = new Vector2(1f, 0.5f);
+            _ammoText.fontStyle = FontStyles.Bold;
+
             // Lower middle: the interaction prompt.
             _promptBox = Panel(canvas, "Prompt", new Vector2(0.5f, 0.38f), Vector2.zero, new Vector2(900f, 40f), Backing);
             _prompt = Text((RectTransform)_promptBox.transform, "Text", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 40f), 22f, TextAlignmentOptions.Center);
@@ -109,6 +137,17 @@ namespace StealAndRun.UI
             _prompt.enableAutoSizing = true;
             _prompt.fontSizeMin = 14f;
             _prompt.fontSizeMax = 22f;
+        }
+
+        /// <summary>A bar's fill: stretches over its bar from the left; its width is set by anchorMax.x.</summary>
+        static RectTransform Fill(RectTransform bar, Color colour)
+        {
+            var fill = (RectTransform)Panel(bar, "Fill", Vector2.zero, Vector2.zero, Vector2.zero, colour).transform;
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = Vector2.one;
+            fill.pivot = new Vector2(0f, 0.5f);
+            fill.offsetMin = fill.offsetMax = Vector2.zero;
+            return fill;
         }
 
         static GameObject Panel(RectTransform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color colour)
@@ -160,6 +199,32 @@ namespace StealAndRun.UI
             Take(phase);
             HeatAndMoney(me, team);
             Prompt(me);
+            Vitals(me);
+            Weapon(me);
+        }
+
+        void Vitals(PlayerAvatar me)
+        {
+            var health = me.Health;
+            if (health == null) return;
+            _healthFill.anchorMax = new Vector2(Mathf.Clamp01(health.Current / health.Max), 1f);
+            float armorMax = match.Balance.combat.armorVest;
+            _armorBar.SetActive(health.Armor > 0f);
+            if (armorMax > 0f) _armorFill.anchorMax = new Vector2(Mathf.Clamp01(health.Armor / armorMax), 1f);
+            _healthText.text = health.Armor > 0f
+                ? $"{Mathf.CeilToInt(health.Current)} <size=70%><color=#5A9CF2>+{Mathf.CeilToInt(health.Armor)}</color></size>"
+                : Mathf.CeilToInt(health.Current).ToString();
+        }
+
+        void Weapon(PlayerAvatar me)
+        {
+            var weapons = me.Weapons;
+            var def = weapons != null ? weapons.Equipped : null;
+            _weaponPanel.SetActive(def != null);
+            if (def == null) return;
+            _weaponText.text = def.displayName.ToUpperInvariant();
+            _ammoText.text = weapons.IsReloading ? "<size=60%>RELOADING</size>" : $"{weapons.Ammo}<size=55%> / {def.magazine}</size>";
+            _ammoText.color = !weapons.IsReloading && weapons.Ammo == 0 ? HeatRed : Color.white;
         }
 
         void Clock(MatchPhase phase)

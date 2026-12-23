@@ -85,7 +85,7 @@ namespace StealAndRun.Player
             if (_cursorLocked)
             {
                 Vector2 look = input.Look;
-                float scale = input.LookIsPointer ? c.mouseSensitivity : c.stickSensitivity * Time.deltaTime;
+                float scale = input.LookIsPointer ? c.mouseSensitivity * GameSettings.MouseScale : c.stickSensitivity * Time.deltaTime;
                 if (look.sqrMagnitude > 0.0001f) _lastLookTime = Time.unscaledTime;
                 _yaw += look.x * scale;
                 _pitch = Mathf.Clamp(_pitch - look.y * scale, c.minPitch, c.maxPitch);

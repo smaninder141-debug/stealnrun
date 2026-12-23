@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 namespace StealAndRun.Net
 {
     /// <summary>
-    /// The main menu, basic (GDD §11): Host · Join with code · Quit, and a direct-IP row for a LAN. While in a session,
+    /// The main menu, basic (GDD §11): Host · Join with code · Settings · Quit, and a direct-IP row for a LAN. While in a session,
     /// a small panel shows the join code (with copy) and, when the cursor is free, Leave. When a session that began
     /// here ends — you left, the host left, you were refused or the connection dropped — everyone comes back to this
     /// menu with a message saying why. Greybox (IMGUI) until the UI skin; lives on the NetworkManager object.
@@ -20,6 +20,7 @@ namespace StealAndRun.Net
         string _address = "127.0.0.1";
         string _code = "";
         string _message = "";
+        bool _settingsOpen;  // the Settings section is showing (menu or in-session panel)
         bool _fromMenu;      // the current session was started from this menu (not by a dev tool or a test)
         bool _wasOnline;
         bool _loadWhenHosting;
@@ -140,6 +141,14 @@ namespace StealAndRun.Net
                 GUILayout.EndHorizontal();
                 GUILayout.Space(8f);
             }
+            if (GUILayout.Button("Settings", _big) && StealAndRun.Audio.Sfx.Click()) _settingsOpen = !_settingsOpen;
+            if (_settingsOpen)
+            {
+                GUILayout.BeginVertical(GUI.skin.box);
+                GameSettings.DrawSliders();
+                GUILayout.EndVertical();
+            }
+            GUILayout.Space(8f);
             if (GUILayout.Button("Quit", _big) && StealAndRun.Audio.Sfx.Click()) Application.Quit();
             GUILayout.Space(24f);
             GUILayout.Label("Same network (LAN):");
@@ -161,9 +170,13 @@ namespace StealAndRun.Net
             var network = NetworkManager.Singleton;
             string code = _sessions != null ? _sessions.Code : "";
             bool free = Cursor.lockState != CursorLockMode.Locked;
-            GUILayout.BeginArea(new Rect(12, 12, 300, 46 + (code.Length > 0 ? 26 : 0) + (free ? 26 : 0)), GUI.skin.box);
+            if (!free) _settingsOpen = false;
+            float height = 46 + (code.Length > 0 ? 26 : 0) + (free ? 52 : 0) + (_settingsOpen ? 112 : 0);
+            GUILayout.BeginArea(new Rect(12, 12, 300, height), GUI.skin.box);
             GUILayout.Label(_connection.Status);
             if (code.Length > 0 && GUILayout.Button($"Code {code} · copy") && StealAndRun.Audio.Sfx.Click()) GUIUtility.systemCopyBuffer = code;
+            if (free && GUILayout.Button(_settingsOpen ? "Close settings" : "Settings") && StealAndRun.Audio.Sfx.Click()) _settingsOpen = !_settingsOpen;
+            if (_settingsOpen) GameSettings.DrawSliders();
             if (free && GUILayout.Button(network != null && network.IsHost ? "Leave (ends the session)" : "Leave") && StealAndRun.Audio.Sfx.Click()) Leave();
             GUILayout.EndArea();
         }

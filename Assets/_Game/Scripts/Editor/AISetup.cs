@@ -140,6 +140,7 @@ namespace StealAndRun.EditorTools
                 catalog.Get(catalog.IndexOf("weapon.taser")), f);
             var pistol = HandModel("Pistol", visual, ProjectSetup.Mat("Grey_PolicePistol", new Color(0.16f, 0.16f, 0.18f), 0.4f),
                 catalog.Get(catalog.IndexOf("weapon.pistol")), f);
+            ProjectSetup.SetArray(outfitView.GetComponent<StealAndRun.Player.BodySwing>(), "held", taser, pistol);
 
             var hitboxObject = new GameObject("Hitbox") { layer = Layers.Hitbox };
             hitboxObject.transform.SetParent(root.transform, false);
@@ -174,7 +175,7 @@ namespace StealAndRun.EditorTools
         {
             if (def == null) Debug.LogError($"[Setup] No weapon def for the police {name}: run Weapon Definitions first.");
             var model = ProjectSetup.Primitive(PrimitiveType.Cube, name, visual, material, false);
-            model.transform.localPosition = new Vector3(f.radius + 0.05f, f.standHeight * 0.72f, 0.32f);
+            model.transform.localPosition = ProjectSetup.HandHold; // in the raised right hand (BodySwing)
             if (def != null && def.model != null)
             {
                 // The gun model (Props.fbx): dark metal with this weapon's colour as the accent.
