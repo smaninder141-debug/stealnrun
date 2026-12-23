@@ -30,14 +30,15 @@ namespace StealAndRun.EditorTools
 
         const string BankDefPath = DefDir + "/Bank.asset";
         const string BankPrefabPath = PrefabDir + "/Bank.prefab";
-        // Bank layout, in its own space: the door faces -z. The lobby is the front half; the teller's counter runs
-        // across the back left, the vault fills the back right behind a door.
-        static readonly Vector3 BankSize = new Vector3(14f, 4.5f, 12f);
+        // Bank layout, in its own space: the door faces -z. It follows the Brightwater Savings model (BLD_Bank,
+        // 30 x 24 m on a plinth, floor 0.6 m up): the lobby in front, the teller line across the middle, the vault at
+        // the back behind a 2.8 m gap in its concrete wall. The model's origin is 1 m behind the site's middle.
+        const float BankFloor = 0.6f, BankModelZ = 1f;
+        static readonly Vector3 TellerSpot = new Vector3(-3f, BankFloor, 1.8f);
+        static readonly Vector3 VaultDoorCentre = new Vector3(0f, BankFloor + 1.45f, 6.5f);
+        static readonly Vector3 VaultDoorSize = new Vector3(2.8f, 2.9f, 0.8f);
+        static readonly Vector3 BagRow = new Vector3(0f, BankFloor + 0.6f, 10f);
         static readonly Vector3 BankSandboxPosition = new Vector3(-34f, 0f, 5f);
-        const float BankCounterZ = 0.5f;
-        const float VaultFrontZ = 1f;
-        const float VaultLeftX = 0f;
-        const float VaultDoorX = 3.4f, VaultDoorWidth = 2f;
 
         // Store layout, in the store's own space: the door faces -z.
         static readonly Vector3 StoreSize = new Vector3(10f, 3.5f, 8f);
@@ -93,7 +94,7 @@ namespace StealAndRun.EditorTools
             // Teller behind the counter, facing the lobby.
             var teller = new GameObject("Teller (stand-in)").transform;
             teller.SetParent(root.transform, false);
-            teller.localPosition = new Vector3(-3.5f, 0f, BankCounterZ + 1f);
+            teller.localPosition = TellerSpot;
             teller.localRotation = Quaternion.Euler(0f, 180f, 0f);
             var body = ProjectSetup.Primitive(PrimitiveType.Capsule, "Body", teller, shirt, true);
             body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
@@ -110,15 +111,14 @@ namespace StealAndRun.EditorTools
 
             // The vault door fills the gap in the vault's front wall (the walls are the building's).
             var vaultDoor = ProjectSetup.Primitive(PrimitiveType.Cube, "VaultDoor", root.transform, steel, true);
-            vaultDoor.transform.localPosition = new Vector3(VaultDoorX, 1.25f, VaultFrontZ);
-            vaultDoor.transform.localScale = new Vector3(VaultDoorWidth, 2.5f, 0.4f);
+            vaultDoor.transform.localPosition = VaultDoorCentre;
+            vaultDoor.transform.localScale = VaultDoorSize;
             vaultDoor.layer = Layers.VisionBlocker;
 
             // The bags lie in a row across the vault floor.
             var bagPoint = new GameObject("BagPoint").transform;
             bagPoint.SetParent(root.transform, false);
-            float vaultMiddle = (VaultLeftX + BankSize.x * 0.5f) * 0.5f;
-            bagPoint.localPosition = new Vector3(vaultMiddle, 0.6f, (VaultFrontZ + BankSize.z * 0.5f) * 0.5f);
+            bagPoint.localPosition = BagRow;
 
             ProjectSetup.Set(bank, "def", def);
             ProjectSetup.Set(bank, "balance", balance);
@@ -136,35 +136,14 @@ namespace StealAndRun.EditorTools
             return prefab;
         }
 
-        /// <summary>The bank's building: shell, teller counter, the vault's walls (its door is the networked part's).</summary>
-        static void AddBankBuilding(Transform world, Material fittings, (Vector3 at, float yaw) site)
+        /// <summary>The bank's building: the model (its teller line and vault walls); the vault door is the networked part's.</summary>
+        static void AddBankBuilding(Transform world, (Vector3 at, float yaw) site)
         {
-            var stone = ProjectSetup.Mat("Grey_Bank", new Color(0.82f, 0.78f, 0.66f));
-            var vaultWall = ProjectSetup.Mat("Grey_VaultWall", new Color(0.4f, 0.42f, 0.45f));
-            var o = Vector3.zero; // built in its own space, then put in place
             var shell = new GameObject("Bank_Building").transform;
-            float w = BankSize.x, h = BankSize.y, d = BankSize.z, t = 0.3f, door = 3f, doorHeight = 2.8f;
-            void Wall(string name, Vector3 centre, Vector3 size, Material mat) =>
-                ProjectSetup.Box(name, shell, o + centre, size, mat, Layers.VisionBlocker);
-            Wall("Back", new Vector3(0f, h * 0.5f, d * 0.5f), new Vector3(w, h, t), stone);
-            Wall("Left", new Vector3(-w * 0.5f, h * 0.5f, 0f), new Vector3(t, h, d), stone);
-            Wall("Right", new Vector3(w * 0.5f, h * 0.5f, 0f), new Vector3(t, h, d), stone);
-            float side = (w - door) * 0.5f;
-            Wall("Front_L", new Vector3(-(door + side) * 0.5f, h * 0.5f, -d * 0.5f), new Vector3(side, h, t), stone);
-            Wall("Front_R", new Vector3((door + side) * 0.5f, h * 0.5f, -d * 0.5f), new Vector3(side, h, t), stone);
-            Wall("Front_OverDoor", new Vector3(0f, (doorHeight + h) * 0.5f, -d * 0.5f), new Vector3(door, h - doorHeight, t), stone);
-            Wall("Roof", new Vector3(0f, h + 0.1f, 0f), new Vector3(w + t, 0.2f, d + t), stone);
-
-            // Teller counter across the back left, open at its right end so the teller can get round.
-            ProjectSetup.Box("Counter", shell, o + new Vector3(-4f, 0.55f, BankCounterZ), new Vector3(6f, 1.1f, 0.7f), fittings);
-
-            // Vault: a strong room in the back right corner, its door (2 m) facing the lobby.
-            float vaultDepth = d * 0.5f - VaultFrontZ, right = w * 0.5f;
-            Wall("Vault_Side", new Vector3(VaultLeftX, h * 0.5f, VaultFrontZ + vaultDepth * 0.5f), new Vector3(t, h, vaultDepth), vaultWall);
-            float doorL = VaultDoorX - VaultDoorWidth * 0.5f, doorR = VaultDoorX + VaultDoorWidth * 0.5f;
-            Wall("Vault_Front_L", new Vector3((VaultLeftX + doorL) * 0.5f, h * 0.5f, VaultFrontZ), new Vector3(doorL - VaultLeftX, h, t), vaultWall);
-            Wall("Vault_Front_R", new Vector3((doorR + right) * 0.5f, h * 0.5f, VaultFrontZ), new Vector3(right - doorR, h, t), vaultWall);
-            Wall("Vault_OverDoor", new Vector3(VaultDoorX, (2.5f + h) * 0.5f, VaultFrontZ), new Vector3(VaultDoorWidth, h - 2.5f, t), vaultWall);
+            BuildingModels.Place("BLD_Bank", shell, Vector3.zero, 0f, "SM_Bank_VaultDoor");
+            // Over the vault door: the wall closes down to the game's door.
+            ProjectSetup.Box("Vault_OverDoor", shell, VaultDoorCentre + Vector3.up * (VaultDoorSize.y * 0.5f + 0.55f),
+                new Vector3(VaultDoorSize.x, 1.1f, VaultDoorSize.z), ProjectSetup.Mat("Grey_VaultWall", new Color(0.4f, 0.42f, 0.45f)), Layers.VisionBlocker);
             Place(shell, world, site);
         }
 
@@ -378,7 +357,8 @@ namespace StealAndRun.EditorTools
 
             // The bank: west of the middle, door facing south.
             var bankPrefab = BuildBankPrefab();
-            AddBankBuilding(world, fittings, bankSite);
+            bankSite.at += Quaternion.Euler(0f, bankSite.yaw, 0f) * new Vector3(0f, 0f, BankModelZ);
+            AddBankBuilding(world, bankSite);
 
             var root = new GameObject("NetworkPlacer");
             var spawner = root.AddComponent<NetworkPlacer>();

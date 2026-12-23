@@ -339,9 +339,8 @@ namespace StealAndRun.EditorTools
         // pavement before the city is laid, each with its road on the south side, so every door (local -z) faces south.
         static readonly (string name, int c0, int r0, int c1, int r1)[] Sites =
         {
-            ("Station", 52, 5, 53, 7),          // Downtown, the island's north-east block
-            ("Armory", 54, 6, 55, 7),
-            ("Bank", 46, 12, 47, 13),
+            ("Station", 51, 5, 53, 7),          // Downtown, the island's north-east block (the station model; the armory is inside)
+            ("Bank", 45, 10, 48, 13),           // the bank model, 30 x 33 m with its steps
             ("Jewelry", 40, 12, 41, 13),
             ("PawnBroker", 40, 18, 41, 19),     // Downtown back alley
             ("Store", 16, 30, 17, 31),          // Midtown
@@ -408,8 +407,20 @@ namespace StealAndRun.EditorTools
                 p.SetPositionAndRotation(safehouse.TransformPoint(at), Quaternion.Euler(0f, 180f, 0f));
                 robberPoints[i] = p;
             }
-            var copPoints = ProjectSetup.TeamBase("Station", spawnRoot.transform, world, At("Station") + Vector3.up * 0.15f, 180f, 3,
-                ProjectSetup.Mat("Grey_Station", TeamColors.Cops));
+            // The Police Station (model from ArtSource/Buildings; its motor pool is left out): the cops spawn in the lobby
+            // in front of the desk, the armory counter is in the armory room, the AI officers start out front.
+            var station = new GameObject("Station_Building").transform;
+            station.SetParent(world, false);
+            station.position = At("Station") + new Vector3(0f, 0f, 1f);
+            BuildingModels.Place("BLD_PoliceStation", station, Vector3.zero, 0f, "_MotorPool");
+            var copPoints = new Transform[3];
+            for (int i = 0; i < copPoints.Length; i++)
+            {
+                var p = new GameObject($"Station_Spawn_{i + 1}").transform;
+                p.SetParent(spawnRoot.transform, false);
+                p.SetPositionAndRotation(station.TransformPoint(new Vector3(-2f + i * 2f, 0.35f, -8.3f)), Quaternion.Euler(0f, 180f, 0f));
+                copPoints[i] = p;
+            }
             var so = new SerializedObject(spawnPoints);
             ProjectSetup.FillArray(so.FindProperty("points"), ring);
             ProjectSetup.FillArray(so.FindProperty("robberPoints"), robberPoints);
@@ -420,7 +431,8 @@ namespace StealAndRun.EditorTools
             TargetSetup.AddTargets(world, (At("Store"), South), (At("Jewelry"), South), (At("Bank"), South));
             FenceSetup.AddFences(world, new[] { (At("PawnBroker"), South), (At("Laundromat"), South), (At("DockContainer"), South) });
             GarageSetup.AddGarage(world, At("Garage"), South, model: true);
-            ShopSetup.AddShops(world, new[] { (At("GunShop"), South), (At("Armory"), South) });
+            ShopSetup.AddShops(world, new[] { (At("GunShop"), South), (station.TransformPoint(new Vector3(10f, 0.3f, -2.8f)), South) },
+                insideBuilding: new[] { false, true });
             SafehouseSetup.AddSafehouse(world, safehouse.TransformPoint(new Vector3(10.3f, 0.15f, -2f)), 90f); // against the east wall
 
             // Cars: the robbers' open lot beside the Safehouse, noses to the road; locked cars to steal in Midtown.
@@ -432,8 +444,7 @@ namespace StealAndRun.EditorTools
                         ("Pickup", parked + new Vector3(2f, 0.35f, 0f), 180f), ("Muscle", parked + new Vector3(6f, 0.35f, 0f), 180f) });
 
             // AI police: four officers beside the human cops' pad at the Station; roadblocks at the city's places (GDD §9.3).
-            var station = At("Station");
-            var policeSpawns = Enumerable.Range(0, 4).Select(i => (station + new Vector3(4.5f, 0.2f, -4.5f + i * 3f), 180f)).ToArray();
+            var policeSpawns = Enumerable.Range(0, 4).Select(i => (station.TransformPoint(new Vector3(i < 2 ? -12f + i * 3.5f : 8.5f + (i - 2) * 3.5f, 0.2f, -13f)), 180f)).ToArray();
             AISetup.AddPolice(policeSpawns, null, roadblockPlaces);
         }
 

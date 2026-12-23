@@ -80,7 +80,9 @@ namespace StealAndRun.EditorTools
             AddShops(world, System.Array.ConvertAll(Kinds, k => (k.position, k.yaw)));
 
         /// <summary>The shops at <paramref name="sites"/>, one per kind in order: gun shop, armory.</summary>
-        public static void AddShops(Transform world, (Vector3 at, float yaw)[] sites)
+        /// <param name="insideBuilding">Per kind: the counter stands in a building model that already has one (the
+        /// station's armory), so no booth is built.</param>
+        public static void AddShops(Transform world, (Vector3 at, float yaw)[] sites, bool[] insideBuilding = null)
         {
             BuildPrefabs();
             var wall = ProjectSetup.Mat("Grey_ShopBooth", new Color(0.46f, 0.46f, 0.5f));
@@ -118,7 +120,8 @@ namespace StealAndRun.EditorTools
                     return go;
                 }
 
-                if (k.model == null)
+                bool inside = insideBuilding != null && insideBuilding[i];
+                if (k.model == null && !inside)
                 {
                     Part("Back", new Vector3(0f, 1.5f, 1.8f), new Vector3(5f, 3f, 0.3f), wall, true, Layers.VisionBlocker);
                     Part("Side_L", new Vector3(-2.5f, 1.5f, 0.9f), new Vector3(0.3f, 3f, 2.1f), wall, true, Layers.VisionBlocker);
