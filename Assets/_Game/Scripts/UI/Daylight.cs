@@ -7,7 +7,8 @@ namespace StealAndRun.UI
 {
     /// <summary>
     /// Lights the scene for this match's <see cref="TimeOfDay"/> (GDD §12), basic: one preset each for morning, day and
-    /// evening — the sun's direction, colour and strength, and the ambient light. Lives on the Match object, so it
+    /// evening — the sun's direction, colour and strength, the ambient light, the sky's tint and the haze; it also turns
+    /// on the view camera's post-processing. Lives on the Match object, so it
     /// re-lights each scene the session loads. Local presentation only; the server picks the time.
     /// </summary>
     public sealed class Daylight : MonoBehaviour
@@ -19,10 +20,17 @@ namespace StealAndRun.UI
             public Color sunColour;
             public float sunIntensity;
             public Color ambient;
+            public Color skyTint;
+            public Color fogColour;
+            public float fogDensity;
         }
 
         [Tooltip("Morning, day, evening, in that order.")]
         [SerializeField] Preset[] presets = new Preset[3];
+        [Tooltip("The procedural sky (Art/Look/Sky.mat); a copy is tinted per preset.")]
+        [SerializeField] Material sky;
+
+        Material _sky;
 
         MatchManager _match;
         Light _sun;
@@ -49,8 +57,37 @@ namespace StealAndRun.UI
             _sun.color = p.sunColour;
             _sun.intensity = p.sunIntensity;
             RenderSettings.sun = _sun;
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = p.ambient;
+
+            // Sky, light from the sky and ground, and haze that softens the far streets.
+            if (sky != null)
+            {
+                if (_sky == null) _sky = new Material(sky);
+                _sky.SetColor("_SkyTint", p.skyTint);
+                RenderSettings.skybox = _sky;
+            }
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = p.ambient * 1.25f;
+            RenderSettings.ambientEquatorColor = p.ambient;
+            RenderSettings.ambientGroundColor = p.ambient * 0.55f;
+            RenderSettings.fog = p.fogDensity > 0f;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = p.fogColour;
+            RenderSettings.fogDensity = p.fogDensity;
+
+            // The view camera draws the sky and the post-processing (filmic colour, bloom), smoothed edges.
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                cam.clearFlags = CameraClearFlags.Skybox;
+                var data = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam);
+                data.renderPostProcessing = true;
+                data.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (_sky != null) Destroy(_sky);
         }
 
         static Light FindSun()

@@ -37,6 +37,7 @@ namespace StealAndRun.EditorTools
         {
             SetupLayers();
             ModelLibrary.Configure();
+            LookSetup.Build();
             CreateBalance();
             OutfitSetup.CreateDefs();
             VehicleSetup.CreateDefs();
@@ -375,18 +376,26 @@ namespace StealAndRun.EditorTools
             var daylight = new SerializedObject(root.AddComponent<StealAndRun.UI.Daylight>());
             var presets = daylight.FindProperty("presets");
             presets.arraySize = 3;
-            // Morning: low sun in the east, warm; day: high, white; evening: low in the west, orange, dimmer (GDD §12).
-            void Preset(int i, Vector3 angles, Color sun, float intensity, Color ambient)
+            // Morning: low sun in the east, warm, light haze; day: high, white, clear blue; evening: low in the west,
+            // orange, dimmer, with a warm hazy sky (GDD §12).
+            void Preset(int i, Vector3 angles, Color sun, float intensity, Color ambient, Color skyTint, Color fog, float fogDensity)
             {
                 var p = presets.GetArrayElementAtIndex(i);
                 p.FindPropertyRelative("sunAngles").vector3Value = angles;
                 p.FindPropertyRelative("sunColour").colorValue = sun;
                 p.FindPropertyRelative("sunIntensity").floatValue = intensity;
                 p.FindPropertyRelative("ambient").colorValue = ambient;
+                p.FindPropertyRelative("skyTint").colorValue = skyTint;
+                p.FindPropertyRelative("fogColour").colorValue = fog;
+                p.FindPropertyRelative("fogDensity").floatValue = fogDensity;
             }
-            Preset(0, new Vector3(20f, -80f, 0f), new Color(1f, 0.86f, 0.72f), 1.0f, new Color(0.52f, 0.55f, 0.62f));
-            Preset(1, new Vector3(48f, -35f, 0f), new Color(1f, 0.96f, 0.88f), 1.2f, new Color(0.58f, 0.6f, 0.64f));
-            Preset(2, new Vector3(12f, 100f, 0f), new Color(1f, 0.6f, 0.38f), 0.85f, new Color(0.36f, 0.32f, 0.42f));
+            Preset(0, new Vector3(20f, -80f, 0f), new Color(1f, 0.86f, 0.72f), 1.3f, new Color(0.52f, 0.55f, 0.62f),
+                new Color(0.55f, 0.6f, 0.7f), new Color(0.78f, 0.76f, 0.74f), 0.0035f);
+            Preset(1, new Vector3(48f, -35f, 0f), new Color(1f, 0.96f, 0.88f), 1.6f, new Color(0.58f, 0.6f, 0.64f),
+                new Color(0.42f, 0.52f, 0.68f), new Color(0.7f, 0.78f, 0.88f), 0.0022f);
+            Preset(2, new Vector3(12f, 100f, 0f), new Color(1f, 0.6f, 0.38f), 1.1f, new Color(0.36f, 0.32f, 0.42f),
+                new Color(0.75f, 0.45f, 0.35f), new Color(0.62f, 0.45f, 0.4f), 0.0045f);
+            daylight.FindProperty("sky").objectReferenceValue = LookSetup.Sky;
             daylight.ApplyModifiedPropertiesWithoutUndo();
             var gameHud = root.AddComponent<StealAndRun.UI.GameHud>();
             Set(gameHud, "match", match);

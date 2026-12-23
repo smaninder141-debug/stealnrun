@@ -159,16 +159,26 @@ MonoBehaviour:
   presets:
   - sunAngles: {x: 20, y: -80, z: 0}
     sunColour: {r: 1, g: 0.86, b: 0.72, a: 1}
-    sunIntensity: 1
+    sunIntensity: 1.3
     ambient: {r: 0.52, g: 0.55, b: 0.62, a: 1}
+    skyTint: {r: 0.55, g: 0.6, b: 0.7, a: 1}
+    fogColour: {r: 0.78, g: 0.76, b: 0.74, a: 1}
+    fogDensity: 0.0035
   - sunAngles: {x: 48, y: -35, z: 0}
     sunColour: {r: 1, g: 0.96, b: 0.88, a: 1}
-    sunIntensity: 1.2
+    sunIntensity: 1.6
     ambient: {r: 0.58, g: 0.6, b: 0.64, a: 1}
+    skyTint: {r: 0.42, g: 0.52, b: 0.68, a: 1}
+    fogColour: {r: 0.7, g: 0.78, b: 0.88, a: 1}
+    fogDensity: 0.0022
   - sunAngles: {x: 12, y: 100, z: 0}
     sunColour: {r: 1, g: 0.6, b: 0.38, a: 1}
-    sunIntensity: 0.85
+    sunIntensity: 1.1
     ambient: {r: 0.36, g: 0.32, b: 0.42, a: 1}
+    skyTint: {r: 0.75, g: 0.45, b: 0.35, a: 1}
+    fogColour: {r: 0.62, g: 0.45, b: 0.4, a: 1}
+    fogDensity: 0.0045
+  sky: {fileID: 2100000, guid: 6961c61ffb72888429567fb1ce878023, type: 2}
 --- !u!114 &9138571815122042961
 MonoBehaviour:
   m_ObjectHideFlags: 0
