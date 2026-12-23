@@ -25,13 +25,16 @@ namespace StealAndRun.EditorTools
             public Color colour;
             public Vector3 position;
             public float yaw; // the customer side (local -z) faces this way round
+            // A building model (ArtSource/Buildings) instead of the booth, and where its counter is in the model.
+            public string model;
+            public float counterZ;
         }
 
         static readonly Kind[] Kinds =
         {
             // East of the ring road, facing it.
             new Kind { file = "Shop_GunShop", name = "Gun shop", team = Team.Robbers, colour = new Color(0.8f, 0.2f, 0.2f),
-                position = new Vector3(76f, 0f, 20f), yaw = 90f },
+                position = new Vector3(76f, 0f, 20f), yaw = 90f, model = "BLD_GunShop", counterZ = 0.6f },
             // Just north of the Station pad, facing it.
             new Kind { file = "Shop_Armory", name = "Armory", team = Team.Cops, colour = TeamColors.Cops,
                 position = new Vector3(47f, 0f, 24f), yaw = 0f },
@@ -97,6 +100,13 @@ namespace StealAndRun.EditorTools
                 var rot = Quaternion.Euler(0f, k.yaw, 0f);
                 var shell = new GameObject(k.file + "_Booth").transform;
                 shell.SetParent(world, false);
+                if (k.model != null)
+                {
+                    // The gun shop model (Brass & Barrel sign): its counter is the shop's counter.
+                    shell.SetPositionAndRotation(k.position, rot);
+                    BuildingModels.Place(k.model, shell, Vector3.zero, 0f);
+                    k.position = shell.TransformPoint(new Vector3(0f, 0f, k.counterZ));
+                }
                 var sign = ProjectSetup.Mat("Grey_" + k.file, k.colour);
 
                 GameObject Part(string name, Vector3 local, Vector3 size, Material mat, bool solid, int layer = Layers.World)
@@ -108,12 +118,15 @@ namespace StealAndRun.EditorTools
                     return go;
                 }
 
-                Part("Back", new Vector3(0f, 1.5f, 1.8f), new Vector3(5f, 3f, 0.3f), wall, true, Layers.VisionBlocker);
-                Part("Side_L", new Vector3(-2.5f, 1.5f, 0.9f), new Vector3(0.3f, 3f, 2.1f), wall, true, Layers.VisionBlocker);
-                Part("Side_R", new Vector3(2.5f, 1.5f, 0.9f), new Vector3(0.3f, 3f, 2.1f), wall, true, Layers.VisionBlocker);
-                Part("Roof", new Vector3(0f, 3.1f, 0.6f), new Vector3(5.4f, 0.2f, 3f), wall, true);
-                Part("Counter", new Vector3(0f, 0.55f, 0f), new Vector3(3f, 1.1f, 0.6f), counterMat, true);
-                Part("Sign", new Vector3(0f, 3.6f, -0.85f), new Vector3(3f, 0.8f, 0.15f), sign, false);
+                if (k.model == null)
+                {
+                    Part("Back", new Vector3(0f, 1.5f, 1.8f), new Vector3(5f, 3f, 0.3f), wall, true, Layers.VisionBlocker);
+                    Part("Side_L", new Vector3(-2.5f, 1.5f, 0.9f), new Vector3(0.3f, 3f, 2.1f), wall, true, Layers.VisionBlocker);
+                    Part("Side_R", new Vector3(2.5f, 1.5f, 0.9f), new Vector3(0.3f, 3f, 2.1f), wall, true, Layers.VisionBlocker);
+                    Part("Roof", new Vector3(0f, 3.1f, 0.6f), new Vector3(5.4f, 0.2f, 3f), wall, true);
+                    Part("Counter", new Vector3(0f, 0.55f, 0f), new Vector3(3f, 1.1f, 0.6f), counterMat, true);
+                    Part("Sign", new Vector3(0f, 3.6f, -0.85f), new Vector3(3f, 0.8f, 0.15f), sign, false);
+                }
 
                 var point = new GameObject(k.file).transform;
                 point.SetParent(placerRoot.transform, false);

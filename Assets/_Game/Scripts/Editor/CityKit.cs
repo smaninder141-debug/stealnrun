@@ -104,6 +104,13 @@ namespace StealAndRun.EditorTools
                 CityLook.Tree(root, new Vector3(2.2f, Curb, 2.2f), 0.85f, 0);
             });
 
+            // A site's paving under a special building: pavement, nothing standing on it.
+            Save("Lot", root =>
+            {
+                Ground(root, pavement);
+                SidewalkStrip(root, Vector3.zero, new Vector3(Cell, 0f, Cell), pavement);
+            });
+
             Save("Grass", root =>
             {
                 Ground(root, grass);
@@ -243,6 +250,7 @@ namespace StealAndRun.EditorTools
                         case 'T': piece = "Tunnel"; yaw = (links & (E | W)) != 0 ? 90f : 0f; break;
                         case '~': piece = "River"; break;
                         case 's': piece = "Sidewalk"; break;
+                        case 'p': piece = "Lot"; break;
                         case '.': piece = "Grass"; break;
                         default:
                             int i = ch - '1';

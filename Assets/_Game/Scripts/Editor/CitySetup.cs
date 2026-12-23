@@ -363,7 +363,7 @@ namespace StealAndRun.EditorTools
                     for (int c = s.c0; c <= s.c1; c++)
                     {
                         if (CityKit.IsRoad(rows[r][c]) || rows[r][c] == '~') throw new System.InvalidOperationException($"Site {s.name} covers road or water at column {c}, row {r}");
-                        rows[r][c] = 's';
+                        rows[r][c] = 'p'; // paved, no tree: the site's building stands here
                     }
             return rows.Select(r => new string(r)).ToArray();
         }

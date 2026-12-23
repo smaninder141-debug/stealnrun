@@ -21,15 +21,23 @@ namespace StealAndRun.EditorTools
             public Color colour;
             public Vector3 position;
             public float yaw; // the customer side (local -z) faces this way round
+            // A building model (ArtSource/Buildings) instead of the booth: where it stands in the site (along the
+            // site's -z, toward the road), where its alley hatch counter is in the model, and the bay's centre
+            // from the counter as the model paints it. The hatch faces the alley behind, so the fence turns round.
+            public string model;
+            public float modelZ, hatchZ, bayZ;
+            public Vector3 Bay => new Vector3(0f, 0f, model != null ? bayZ : BayCentre.z);
         }
 
         // Far from the store and from each other: distance is the difficulty (GDD §10, rule 4).
         static readonly Kind[] Kinds =
         {
             new Kind { file = "Fence_PawnBroker", name = "Pawn broker", favourites = new[] { LootCategory.Jewelry },
-                colour = new Color(0.55f, 0.35f, 0.65f), position = new Vector3(-78f, 0f, -45f), yaw = -90f },
+                colour = new Color(0.55f, 0.35f, 0.65f), position = new Vector3(-78f, 0f, -45f), yaw = -90f,
+                model = "BLD_PawnBroker", modelZ = -2.9f, hatchZ = 4.6f, bayZ = -4.8f },
             new Kind { file = "Fence_Laundromat", name = "Laundromat", favourites = new[] { LootCategory.Cash },
-                colour = new Color(0.3f, 0.65f, 0.75f), position = new Vector3(75f, 0f, 40f), yaw = 90f },
+                colour = new Color(0.3f, 0.65f, 0.75f), position = new Vector3(75f, 0f, 40f), yaw = 90f,
+                model = "BLD_Laundromat", modelZ = -2.4f, hatchZ = 4.1f, bayZ = -4.8f },
             new Kind { file = "Fence_DockContainer", name = "Dock container", favourites = new[] { LootCategory.Electronics, LootCategory.Valuables },
                 colour = new Color(0.75f, 0.45f, 0.2f), position = new Vector3(35f, 0f, -80f), yaw = 180f },
         };
@@ -57,7 +65,7 @@ namespace StealAndRun.EditorTools
                 counter.localPosition = CounterSpot;
                 var bay = new GameObject("Bay").transform;
                 bay.SetParent(root.transform, false);
-                bay.localPosition = BayCentre;
+                bay.localPosition = k.Bay;
 
                 var so = new SerializedObject(fence);
                 so.FindProperty("balance").objectReferenceValue = balance;
@@ -103,6 +111,15 @@ namespace StealAndRun.EditorTools
                 var rot = Quaternion.Euler(0f, k.yaw, 0f);
                 var shell = new GameObject(k.file + "_Booth").transform;
                 shell.SetParent(world, false);
+                if (k.model != null)
+                {
+                    // The model's shop faces the road; the fence's counter is its hatch on the alley side.
+                    shell.SetPositionAndRotation(k.position + rot * new Vector3(0f, 0f, k.modelZ), rot);
+                    BuildingModels.Place(k.model, shell, Vector3.zero, 0f);
+                    k.position = shell.TransformPoint(new Vector3(0f, 0f, k.hatchZ));
+                    k.yaw += 180f;
+                    rot = Quaternion.Euler(0f, k.yaw, 0f);
+                }
                 var sign = ProjectSetup.Mat("Grey_" + k.file, k.colour);
 
                 GameObject Part(string name, Vector3 local, Vector3 size, Material mat, bool solid, int layer = Layers.World)
@@ -114,15 +131,20 @@ namespace StealAndRun.EditorTools
                     return go;
                 }
 
-                Part("Back", new Vector3(0f, 1.5f, 1.8f), new Vector3(5f, 3f, 0.3f), wall, true, Layers.VisionBlocker);
-                Part("Side_L", new Vector3(-2.5f, 1.5f, 0.9f), new Vector3(0.3f, 3f, 2.1f), wall, true, Layers.VisionBlocker);
-                Part("Side_R", new Vector3(2.5f, 1.5f, 0.9f), new Vector3(0.3f, 3f, 2.1f), wall, true, Layers.VisionBlocker);
-                Part("Roof", new Vector3(0f, 3.1f, 0.6f), new Vector3(5.4f, 0.2f, 3f), wall, true);
-                Part("Counter", new Vector3(0f, 0.55f, 0f), new Vector3(3f, 1.1f, 0.6f), counterMat, true);
-                Part("Sign", new Vector3(0f, 3.6f, -0.85f), new Vector3(3f, 0.8f, 0.15f), sign, false);
-                Part("Bay", BayCentre + new Vector3(0f, 0.012f, 0f), new Vector3(BaySize.x, 0.02f, BaySize.z), bayMat, false);
-                Part("Bay_Line_L", BayCentre + new Vector3(-BaySize.x * 0.5f, 0.02f, 0f), new Vector3(0.15f, 0.02f, BaySize.z), sign, false);
-                Part("Bay_Line_R", BayCentre + new Vector3(BaySize.x * 0.5f, 0.02f, 0f), new Vector3(0.15f, 0.02f, BaySize.z), sign, false);
+                if (k.model == null)
+                {
+                    Part("Back", new Vector3(0f, 1.5f, 1.8f), new Vector3(5f, 3f, 0.3f), wall, true, Layers.VisionBlocker);
+                    Part("Side_L", new Vector3(-2.5f, 1.5f, 0.9f), new Vector3(0.3f, 3f, 2.1f), wall, true, Layers.VisionBlocker);
+                    Part("Side_R", new Vector3(2.5f, 1.5f, 0.9f), new Vector3(0.3f, 3f, 2.1f), wall, true, Layers.VisionBlocker);
+                    Part("Roof", new Vector3(0f, 3.1f, 0.6f), new Vector3(5.4f, 0.2f, 3f), wall, true);
+                    Part("Counter", new Vector3(0f, 0.55f, 0f), new Vector3(3f, 1.1f, 0.6f), counterMat, true);
+                    Part("Sign", new Vector3(0f, 3.6f, -0.85f), new Vector3(3f, 0.8f, 0.15f), sign, false);
+                }
+                // The bay's paint sits on the site's paving (0.15 m up), over the model's own.
+                var bayAt = k.Bay + Vector3.up * 0.17f;
+                Part("Bay", bayAt, new Vector3(BaySize.x, 0.02f, BaySize.z), bayMat, false);
+                Part("Bay_Line_L", bayAt + new Vector3(-BaySize.x * 0.5f, 0.01f, 0f), new Vector3(0.15f, 0.02f, BaySize.z), sign, false);
+                Part("Bay_Line_R", bayAt + new Vector3(BaySize.x * 0.5f, 0.01f, 0f), new Vector3(0.15f, 0.02f, BaySize.z), sign, false);
 
                 var point = new GameObject(k.file).transform;
                 point.SetParent(placerRoot.transform, false);

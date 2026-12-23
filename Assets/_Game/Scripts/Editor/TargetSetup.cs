@@ -21,11 +21,12 @@ namespace StealAndRun.EditorTools
         const string JewelryPrefabPath = PrefabDir + "/JewelryStore.prefab";
 
         // Jewelry store layout, in its own space: the door faces -z; three cases down each side wall, the counter at the back.
-        static readonly Vector3 JewelrySize = new Vector3(10f, 3.5f, 8f);
+        // It follows the Halcyon Jewelers model (BLD_JewelryStore): 10 x 12 m, shop floor in front, office behind.
+        static readonly Vector3 JewelrySize = new Vector3(10f, 4.35f, 12f);
         static readonly Vector3 JewelrySandboxPosition = new Vector3(38f, 0f, -36f);
-        const float CaseX = 3.9f;
-        static readonly float[] CaseZ = { -1.8f, 0.2f, 2.2f };
-        const float JewelryCounterZ = 3.1f;
+        const float CaseX = 3.2f;
+        static readonly float[] CaseZ = { -2.5f, -0.3f, 1.9f };
+        const float JewelryCounterZ = 2.0f;
 
         const string BankDefPath = DefDir + "/Bank.asset";
         const string BankPrefabPath = PrefabDir + "/Bank.prefab";
@@ -220,19 +221,19 @@ namespace StealAndRun.EditorTools
                 holder.localPosition = new Vector3(side * CaseX, 0f, CaseZ[i % CaseZ.Length]);
 
                 var plinth = ProjectSetup.Primitive(PrimitiveType.Cube, "Stand", holder, stand, true);
-                plinth.transform.localPosition = new Vector3(0f, 0.45f, 0f);
-                plinth.transform.localScale = new Vector3(0.8f, 0.9f, 1.4f);
+                plinth.transform.localPosition = new Vector3(0f, 0.575f, 0f);
+                plinth.transform.localScale = new Vector3(1.6f, 0.85f, 0.7f);
                 var whole = new GameObject("Whole").transform;
                 whole.SetParent(holder, false);
                 var pane = ProjectSetup.Primitive(PrimitiveType.Cube, "Glass", whole, glass, false);
-                pane.transform.localPosition = new Vector3(0f, 1.1f, 0f);
-                pane.transform.localScale = new Vector3(0.8f, 0.4f, 1.4f);
+                pane.transform.localPosition = new Vector3(0f, 1.15f, 0f);
+                pane.transform.localScale = new Vector3(1.6f, 0.3f, 0.7f);
                 var loot = ProjectSetup.Primitive(PrimitiveType.Cube, "Jewelry", whole, gems, false);
-                loot.transform.localPosition = new Vector3(0f, 1.0f, 0f);
-                loot.transform.localScale = new Vector3(0.4f, 0.15f, 0.9f);
+                loot.transform.localPosition = new Vector3(0f, 1.06f, 0f);
+                loot.transform.localScale = new Vector3(1.3f, 0.08f, 0.4f);
                 var front = new GameObject("Front").transform;
                 front.SetParent(holder, false);
-                front.localPosition = new Vector3(-side * 1.0f, 0f, 0f);
+                front.localPosition = new Vector3(-side * 1.3f, 0f, 0f);
 
                 var c = root.AddComponent<DisplayCase>();
                 ProjectSetup.Set(c, "balance", balance);
@@ -248,8 +249,9 @@ namespace StealAndRun.EditorTools
             bagPoint.localPosition = new Vector3(0f, 0.6f, JewelryCounterZ - 1.1f);
 
             var beacon = ProjectSetup.Primitive(PrimitiveType.Cube, "AlarmBeacon", root.transform, beaconMat, false);
-            beacon.transform.localPosition = new Vector3(0f, JewelrySize.y + 0.35f, -JewelrySize.z * 0.5f + 0.4f);
-            beacon.transform.localScale = new Vector3(0.8f, 0.5f, 0.8f);
+            // Over the door, on the front wall (outside).
+            beacon.transform.localPosition = new Vector3(0f, 3.4f, -JewelrySize.z * 0.5f - 0.2f);
+            beacon.transform.localScale = new Vector3(0.7f, 0.35f, 0.4f);
 
             ProjectSetup.Set(store, "def", def);
             ProjectSetup.Set(store, "balance", balance);
@@ -361,27 +363,17 @@ namespace StealAndRun.EditorTools
 
             var fittings = ProjectSetup.Mat("Grey_StoreFittings", new Color(0.45f, 0.35f, 0.28f));
             var shell = new GameObject("ConvenienceStore_Building").transform;
-            float w, h, d, t = 0.3f, door = 2.4f, doorHeight = 2.5f, side = (StoreSize.x - door) * 0.5f;
             // The Corner Comet model (ArtSource/Buildings), built to this store's exact layout: walls, counter, shelves.
             BuildingModels.Place("BLD_ConvenienceStore", shell, Vector3.zero, 0f);
             Place(shell, world, storeSite);
 
             // The jewelry store: a shell in the south-east of the block, door facing the south road.
             var jewelryPrefab = BuildJewelryPrefab();
-            var jewelWall = ProjectSetup.Mat("Grey_Jewelry", new Color(0.72f, 0.68f, 0.82f));
-            var jo = Vector3.zero;
             var jshell = new GameObject("JewelryStore_Building").transform;
-            w = JewelrySize.x; h = JewelrySize.y; d = JewelrySize.z;
-            void JWall(string name, Vector3 centre, Vector3 size) =>
-                ProjectSetup.Box(name, jshell, jo + centre, size, jewelWall, Layers.VisionBlocker);
-            JWall("Back", new Vector3(0f, h * 0.5f, d * 0.5f), new Vector3(w, h, t));
-            JWall("Left", new Vector3(-w * 0.5f, h * 0.5f, 0f), new Vector3(t, h, d));
-            JWall("Right", new Vector3(w * 0.5f, h * 0.5f, 0f), new Vector3(t, h, d));
-            JWall("Front_L", new Vector3(-(door + side) * 0.5f, h * 0.5f, -d * 0.5f), new Vector3(side, h, t));
-            JWall("Front_R", new Vector3((door + side) * 0.5f, h * 0.5f, -d * 0.5f), new Vector3(side, h, t));
-            JWall("Front_OverDoor", new Vector3(0f, (doorHeight + h) * 0.5f, -d * 0.5f), new Vector3(door, h - doorHeight, t));
-            JWall("Roof", new Vector3(0f, h + 0.1f, 0f), new Vector3(w + t, 0.2f, d + t));
-            ProjectSetup.Box("Counter", jshell, jo + new Vector3(0f, 0.5f, JewelryCounterZ), new Vector3(4f, 1f, 0.7f), fittings);
+            // The model's walls; its cases are the game's own (they break), so its fittings are left out and the
+            // counter is the game's box, where the model has it.
+            BuildingModels.Place("BLD_JewelryStore", jshell, Vector3.zero, 0f, "_Fittings");
+            ProjectSetup.Box("Counter", jshell, new Vector3(0f, 0.65f, JewelryCounterZ), new Vector3(2.4f, 1f, 0.7f), fittings);
             Place(jshell, world, jewelrySite);
 
             // The bank: west of the middle, door facing south.
