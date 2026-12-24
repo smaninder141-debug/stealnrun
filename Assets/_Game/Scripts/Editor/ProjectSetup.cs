@@ -377,25 +377,42 @@ namespace StealAndRun.EditorTools
             var daylight = new SerializedObject(root.AddComponent<StealAndRun.UI.Daylight>());
             var presets = daylight.FindProperty("presets");
             presets.arraySize = 3;
-            // Morning: low sun in the east, warm, light haze; day: high, white, clear blue; evening: low in the west,
-            // orange, dimmer, with a warm hazy sky (GDD §12).
-            void Preset(int i, Vector3 angles, Color sun, float intensity, Color ambient, Color skyTint, Color fog, float fogDensity)
+            // Morning: low sun in the east, warm, misty; day: high, white, clear; evening: low in the west, orange,
+            // dimmer, with a warm hazy sky (GDD §12, §14.14). Sky light fills the shade; the grade sets the mood.
+            void Preset(int i, Vector3 angles, Color sun, float intensity, Color skyLight, Color sideLight, Color groundLight,
+                Color skyTint, Color fog, Color fogSun, float fogDensity, float fogFalloff,
+                float exposure, float temperature, float contrast, float saturation, float bloom)
             {
                 var p = presets.GetArrayElementAtIndex(i);
                 p.FindPropertyRelative("sunAngles").vector3Value = angles;
                 p.FindPropertyRelative("sunColour").colorValue = sun;
                 p.FindPropertyRelative("sunIntensity").floatValue = intensity;
-                p.FindPropertyRelative("ambient").colorValue = ambient;
+                p.FindPropertyRelative("skyLight").colorValue = skyLight;
+                p.FindPropertyRelative("sideLight").colorValue = sideLight;
+                p.FindPropertyRelative("groundLight").colorValue = groundLight;
                 p.FindPropertyRelative("skyTint").colorValue = skyTint;
                 p.FindPropertyRelative("fogColour").colorValue = fog;
+                p.FindPropertyRelative("fogSunColour").colorValue = fogSun;
                 p.FindPropertyRelative("fogDensity").floatValue = fogDensity;
+                p.FindPropertyRelative("fogFalloff").floatValue = fogFalloff;
+                p.FindPropertyRelative("exposure").floatValue = exposure;
+                p.FindPropertyRelative("temperature").floatValue = temperature;
+                p.FindPropertyRelative("contrast").floatValue = contrast;
+                p.FindPropertyRelative("saturation").floatValue = saturation;
+                p.FindPropertyRelative("bloom").floatValue = bloom;
             }
-            Preset(0, new Vector3(20f, -80f, 0f), new Color(1f, 0.86f, 0.72f), 1.3f, new Color(0.52f, 0.55f, 0.62f),
-                new Color(0.55f, 0.6f, 0.7f), new Color(0.78f, 0.76f, 0.74f), 0.0035f);
-            Preset(1, new Vector3(48f, -35f, 0f), new Color(1f, 0.96f, 0.88f), 1.6f, new Color(0.58f, 0.6f, 0.64f),
-                new Color(0.42f, 0.52f, 0.68f), new Color(0.7f, 0.78f, 0.88f), 0.0022f);
-            Preset(2, new Vector3(12f, 100f, 0f), new Color(1f, 0.6f, 0.38f), 1.1f, new Color(0.36f, 0.32f, 0.42f),
-                new Color(0.75f, 0.45f, 0.35f), new Color(0.62f, 0.45f, 0.4f), 0.0045f);
+            Preset(0, new Vector3(20f, -80f, 0f), new Color(1f, 0.86f, 0.72f), 1.6f,
+                new Color(0.76f, 0.78f, 0.86f), new Color(0.64f, 0.63f, 0.64f), new Color(0.44f, 0.40f, 0.36f),
+                new Color(0.55f, 0.6f, 0.7f), new Color(0.74f, 0.80f, 0.88f), new Color(1f, 0.86f, 0.68f), 0.0015f, 0.010f,
+                0.35f, 8f, 0f, 8f, 0.45f);
+            Preset(1, new Vector3(48f, -35f, 0f), new Color(1f, 0.96f, 0.88f), 1.7f,
+                new Color(0.78f, 0.83f, 0.92f), new Color(0.66f, 0.67f, 0.70f), new Color(0.46f, 0.44f, 0.42f),
+                new Color(0.42f, 0.52f, 0.68f), new Color(0.62f, 0.74f, 0.90f), new Color(0.92f, 0.92f, 0.88f), 0.0009f, 0.012f,
+                0.35f, 0f, 0f, 10f, 0.35f);
+            Preset(2, new Vector3(12f, 100f, 0f), new Color(1f, 0.6f, 0.38f), 1.4f,
+                new Color(0.60f, 0.58f, 0.70f), new Color(0.54f, 0.48f, 0.50f), new Color(0.38f, 0.31f, 0.29f),
+                new Color(0.75f, 0.45f, 0.35f), new Color(0.74f, 0.60f, 0.62f), new Color(1f, 0.66f, 0.40f), 0.0013f, 0.010f,
+                0.45f, 14f, 4f, 12f, 0.55f);
             daylight.FindProperty("sky").objectReferenceValue = LookSetup.Sky;
             daylight.ApplyModifiedPropertiesWithoutUndo();
             var gameHud = root.AddComponent<StealAndRun.UI.GameHud>();
@@ -467,7 +484,7 @@ namespace StealAndRun.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var ground = Mat("Grey_Ground", new Color(0.42f, 0.47f, 0.40f));
-            var road = Mat("Grey_Road", new Color(0.18f, 0.18f, 0.20f));
+            var road = Mat("Grey_Road", new Color(0.40f, 0.40f, 0.42f));
             var line = Mat("Grey_Line", new Color(0.9f, 0.85f, 0.4f));
             var wallA = Mat("Grey_BuildingA", new Color(0.72f, 0.70f, 0.66f));
             var wallB = Mat("Grey_BuildingB", new Color(0.55f, 0.62f, 0.70f));

@@ -159,25 +159,52 @@ MonoBehaviour:
   presets:
   - sunAngles: {x: 20, y: -80, z: 0}
     sunColour: {r: 1, g: 0.86, b: 0.72, a: 1}
-    sunIntensity: 1.3
-    ambient: {r: 0.52, g: 0.55, b: 0.62, a: 1}
+    sunIntensity: 1.6
+    skyLight: {r: 0.76, g: 0.78, b: 0.86, a: 1}
+    sideLight: {r: 0.64, g: 0.63, b: 0.64, a: 1}
+    groundLight: {r: 0.44, g: 0.4, b: 0.36, a: 1}
     skyTint: {r: 0.55, g: 0.6, b: 0.7, a: 1}
-    fogColour: {r: 0.78, g: 0.76, b: 0.74, a: 1}
-    fogDensity: 0.0035
+    fogColour: {r: 0.74, g: 0.8, b: 0.88, a: 1}
+    fogSunColour: {r: 1, g: 0.86, b: 0.68, a: 1}
+    fogDensity: 0.0015
+    fogFalloff: 0.01
+    exposure: 0.35
+    temperature: 8
+    contrast: 0
+    saturation: 8
+    bloom: 0.45
   - sunAngles: {x: 48, y: -35, z: 0}
     sunColour: {r: 1, g: 0.96, b: 0.88, a: 1}
-    sunIntensity: 1.6
-    ambient: {r: 0.58, g: 0.6, b: 0.64, a: 1}
+    sunIntensity: 1.7
+    skyLight: {r: 0.78, g: 0.83, b: 0.92, a: 1}
+    sideLight: {r: 0.66, g: 0.67, b: 0.7, a: 1}
+    groundLight: {r: 0.46, g: 0.44, b: 0.42, a: 1}
     skyTint: {r: 0.42, g: 0.52, b: 0.68, a: 1}
-    fogColour: {r: 0.7, g: 0.78, b: 0.88, a: 1}
-    fogDensity: 0.0022
+    fogColour: {r: 0.62, g: 0.74, b: 0.9, a: 1}
+    fogSunColour: {r: 0.92, g: 0.92, b: 0.88, a: 1}
+    fogDensity: 0.0009
+    fogFalloff: 0.012
+    exposure: 0.35
+    temperature: 0
+    contrast: 0
+    saturation: 10
+    bloom: 0.35
   - sunAngles: {x: 12, y: 100, z: 0}
     sunColour: {r: 1, g: 0.6, b: 0.38, a: 1}
-    sunIntensity: 1.1
-    ambient: {r: 0.36, g: 0.32, b: 0.42, a: 1}
+    sunIntensity: 1.4
+    skyLight: {r: 0.6, g: 0.58, b: 0.7, a: 1}
+    sideLight: {r: 0.54, g: 0.48, b: 0.5, a: 1}
+    groundLight: {r: 0.38, g: 0.31, b: 0.29, a: 1}
     skyTint: {r: 0.75, g: 0.45, b: 0.35, a: 1}
-    fogColour: {r: 0.62, g: 0.45, b: 0.4, a: 1}
-    fogDensity: 0.0045
+    fogColour: {r: 0.74, g: 0.6, b: 0.62, a: 1}
+    fogSunColour: {r: 1, g: 0.66, b: 0.4, a: 1}
+    fogDensity: 0.0013
+    fogFalloff: 0.01
+    exposure: 0.45
+    temperature: 14
+    contrast: 4
+    saturation: 12
+    bloom: 0.55
   sky: {fileID: 2100000, guid: 6961c61ffb72888429567fb1ce878023, type: 2}
 --- !u!114 &9138571815122042961
 MonoBehaviour:

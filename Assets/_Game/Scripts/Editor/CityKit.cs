@@ -41,7 +41,7 @@ namespace StealAndRun.EditorTools
         public static void BuildKit()
         {
             ProjectSetup.EnsureFolder(PrefabDir);
-            var asphalt = ProjectSetup.Mat("Grey_Road", new Color(0.18f, 0.18f, 0.20f));
+            var asphalt = ProjectSetup.Mat("Grey_Road", new Color(0.40f, 0.40f, 0.42f));
             var line = ProjectSetup.Mat("Grey_Line", new Color(0.9f, 0.85f, 0.4f));
             var pavement = ProjectSetup.Mat("Grey_Sidewalk", new Color(0.62f, 0.62f, 0.6f));
             var grass = ProjectSetup.Mat("Grey_Ground", new Color(0.42f, 0.47f, 0.40f));

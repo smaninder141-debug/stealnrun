@@ -171,7 +171,7 @@ namespace StealAndRun.Net
             string code = _sessions != null ? _sessions.Code : "";
             bool free = Cursor.lockState != CursorLockMode.Locked;
             if (!free) _settingsOpen = false;
-            float height = 46 + (code.Length > 0 ? 26 : 0) + (free ? 52 : 0) + (_settingsOpen ? 112 : 0);
+            float height = 46 + (code.Length > 0 ? 26 : 0) + (free ? 52 : 0) + (_settingsOpen ? GameSettings.PanelHeight : 0);
             GUILayout.BeginArea(new Rect(12, 12, 300, height), GUI.skin.box);
             GUILayout.Label(_connection.Status);
             if (code.Length > 0 && GUILayout.Button($"Code {code} · copy") && StealAndRun.Audio.Sfx.Click()) GUIUtility.systemCopyBuffer = code;

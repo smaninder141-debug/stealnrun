@@ -203,7 +203,7 @@ namespace StealAndRun.EditorTools
         /// <summary>The loop south of the ring: down at x 15, along at z -90, back up at x 60 (all 10 m wide, visual only).</summary>
         static void AddSouthLoopRoads(Transform world)
         {
-            var road = ProjectSetup.Mat("Grey_Road", new Color(0.18f, 0.18f, 0.20f));
+            var road = ProjectSetup.Mat("Grey_Road", new Color(0.40f, 0.40f, 0.42f));
             var line = ProjectSetup.Mat("Grey_Line", new Color(0.9f, 0.85f, 0.4f));
             var roads = new GameObject("SouthLoop").transform;
             roads.SetParent(world, false);

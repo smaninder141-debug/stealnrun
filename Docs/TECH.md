@@ -115,6 +115,15 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - **Data creation menus** create all defs by script.
 - **Models from code (Blender).** `Tools/Blender/person.py`, `cars.py` and `props.py` (shared helpers in `common.py`) build the original low-poly models and export `Assets/_Game/Art/Models/Person.fbx`, `Cars.fbx` and `Props.fbx`. Run headless: `blender --background --factory-startup --python Tools/Blender/<file>.py` (add `-- --preview <path.png>` for Workbench pictures). Blender: Z up, models face -Y, metres; they arrive in Unity facing +Z. Material slots are named, and Unity orders a mesh's slots by the first face using each, so build the slot-0 parts first. `Editor/ModelLibrary` sets the import settings (no materials or animation, normals recalculated at 50°) and hands meshes and parts by name to the setup builders, which put them on plain GameObjects with the game's own materials; Run All calls it first. The person is a rigid-part figure (Hips → Torso → Head and arms; Hips → thighs → shins) posed procedurally by `Player/BodyAnimator` (no Animator, nothing networked). Never edit the FBX by hand: change the script and re-run it.
 
+### The look (M25.1)
+
+- `Steal and Run → Setup → Look` (`Editor/LookSetup`, part of Run All) builds the default post profile, the sky and fog materials and the four quality tiers `Assets/Settings/Quality/SR_{Low,Medium,High,Ultra}` (+ `_Renderer`), and makes them the project's quality levels in that order. The level index is `GraphicsPreset`. Change a tier in the `Tiers` table there, never in the asset.
+- Every renderer is Forward+ with the GPU resident drawer on; that needs static batching off and "BatchRendererGroup variants: keep all" (both set by `LookSetup`).
+- `GraphicsQuality.Apply(preset, vsync)` switches tier at run time; `GraphicsQuality.SetUp(camera)` gives a camera the tier's anti-aliasing. `GameSettings` saves the choice. MSAA stays off.
+- Haze is `Art/Look/Shaders/HeightFog` run as a full-screen pass before post-processing; `Daylight` feeds it through the `_SRFog*` globals. `RenderSettings.fog` stays off. The pass runs after transparent objects and reads the depth of solid ones, so a transparent surface is hazed as if it sat as far away as what is behind it: right for windows on walls, wrong for glass seen against the sky (to be handled with the glass shader in M25.3).
+- `Daylight` (on the Match object) owns the sun, the sky light, the haze and a run-time grade volume per time of day; its numbers are written by `ProjectSetup.BuildMatchPrefab`. `ViewProbe` is the camera-following reflection probe (High and Ultra).
+- Installed URP facts used: the pipeline asset's `gpuResidentDrawerMode` and `EditorGraphicsSettings.batchRendererGroupShaderStrippingMode` cannot be set from our editor assembly (one lives in an unreferenced assembly, one is read-only), so `LookSetup` writes `m_GPUResidentDrawerMode` and `m_BrgStripping` through `SerializedObject`. Creating a probe-volume baking set from script needs Unity-internal methods (`AddScene`, `SetDefaults`).
+
 ## 8. How Claude works in this project
 
 1. **Scripts:** write `.cs` on disk, let Unity recompile, read the console (`Unity_GetConsoleLogs`). Zero errors before moving on.
@@ -132,6 +141,8 @@ Stable string ids (`weapon.smg`, `vehicle.van`) are what goes over the network a
 - `Unity_RunCommand` code can reference `StealAndRun.Runtime`, `Unity.Netcode` and `UnityEngine.InputSystem` directly, including while in play mode.
 - Long editor jobs (builds, test runs) are started from a menu item and report to a file in `Temp/`: `test-results.txt`, `build-result.txt`.
 - A game-view screenshot in play mode: `ScreenCapture.CaptureScreenshot("Temp/game.png")`, then read the file.
+- **Before-and-after pictures and frame time (every look task):** play the City, then `StealAndRun.EditorTools.LookShots.Run("<tag>")` (menu `Steal and Run → Dev → Look Shots`). It parks the player camera and the HUD, visits five fixed poses and writes `Temp/shots/<tag>_<pose>.png` and `Temp/shots/<tag>.txt` (average and worst frame over 200 frames at the street pose). Takes about 20 s.
+- The first time the editor draws with a quality tier it has not used, it compiles shader variants in the background and draws those objects **flat cyan** for a few seconds. It is not a bug and not in builds; take the pictures again.
 - The game for players: `Steal and Run → Build → Game (Windows)` writes `Builds/Game/StealAndRun.exe` (Boot and City, release). Share the whole `Builds/Game` folder as a zip.
 - A headless second player: `Steal and Run → Build → Dev Client (Sandbox)`, then run `Builds/DevClient/StealAndRun.exe -batchmode -nographics -logFile <path>` while the editor is hosting the Sandbox.
 
