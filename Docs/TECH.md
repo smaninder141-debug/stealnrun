@@ -12,7 +12,8 @@ How the game in [GDD.md](GDD.md) is built. Read this before writing code.
 | Multi-client testing | Multiplayer Play Mode (virtual players in the editor) |
 | Input | Input System (`Assets/InputSystem_Actions.inputactions`) |
 | AI navigation | AI Navigation (`NavMeshSurface`, `NavMeshAgent`) for people; a custom lane graph for traffic |
-| UI | uGUI + TextMeshPro |
+| UI | UI Toolkit (UXML / USS) with a Shader Graph glass material, as `Docs/UI.md` (adopted 2026-12-24, built in M27). Until then the HUD is uGUI + TextMeshPro and the panels are IMGUI |
+| Rendering | URP 17.4, PC renderer. In the installed package (checked 2026-12-24): ambient occlusion, decals, screen-space shadows, full-screen pass features, TAA, STP upscaling, Adaptive Probe Volumes, the GPU resident drawer. Not there: screen-space reflections (use reflection probes). Shader Graph is installed; VFX Graph is not (effects use the Particle System) |
 | Tests | Unity Test Framework; NGO integration test helpers |
 
 Package versions are whatever the Package Manager resolves for this editor; they are pinned in `Packages/manifest.json`. **Before using any package API, check the installed source in `Library/PackageCache/<package>` — do not trust memory for NGO or Services signatures.**

@@ -1,9 +1,9 @@
 # Steal and Run — Game Design Document
 
-Version 2.0 · 2026-12-14 · Source of truth for *what* the game is.
+Version 3.0 · 2026-12-24 · Source of truth for *what* the game is.
 Companion docs: [TECH.md](TECH.md) (how it is built) · [ROADMAP.md](ROADMAP.md) (in what order).
 
-Version 2.0 replaces the single-player top-down design. All numbers are **starting values**: they live in data assets and are tuned in playtests. When a number changes in the game, change it here too.
+Version 3.0 adds section 14, the big package: more weapons, items, tools, heists, police play, a career between matches, and the fidelity target. Version 2.0 replaced the single-player top-down design. All numbers are **starting values**: they live in data assets and are tuned in playtests. When a number changes in the game, change it here too.
 
 ---
 
@@ -25,7 +25,7 @@ An 8-player, third-person, cops-versus-robbers game in one open city. Robbers hi
 
 ### Decisions I made (change these first if they are wrong)
 1. **Player-hosted matches** (one player is the server) with join codes. No dedicated servers.
-2. **Match-scoped economy.** Cash, guns and cars reset every match. A persistent profile (rank, cosmetics) comes late.
+2. **Match-scoped economy.** Cash, guns and cars reset every match. A career between matches (Stash, unlocks, owned gear, hideout) is designed in section 14.7 and built after the loop has its depth.
 3. **Arcade, not simulation.** Cars grip and drift, guns are easy to use, nobody stays dead.
 4. **Only robbery targets and service buildings have interiors.** The rest of the city is solid shells you can climb in places.
 
@@ -459,14 +459,184 @@ One city, about **600 × 600 m**, built on a 10 m grid. **Downtown is an island*
 
 ## 12. Art and audio direction
 
-- **Style:** chunky low-poly, flat colour, strong silhouettes, daytime with long warm shadows. Readable at speed.
+- **Style:** stylised realism, readable at speed: clean shapes and strong silhouettes with real materials and real light. The full target is section 14.14.
 - **Time of day:** each match is morning, day or evening: lighting only, the same for every player, no change of rules. After the complete game (ROADMAP M20): a moving sun, night, and weather (breeze, rain, falling leaves, dust, fog).
 - **Reserved colours:** robbers' team colour orange, cops blue, loot gold, interactables white outline, heat red. Clean robbers have **no** team colour visible to cops. The civilians' outfits (section 9.2) keep clear of all of these.
 - **Audio as information:** alarms are positional and audible two blocks away; sirens announce cops; each heat level has a sting; music has a calm layer and a pursuit layer that follows your Spotted state.
-- Greybox with primitives until the game is proven fun (ROADMAP phase C).
+- The greybox is being replaced from 2026-12-24 (ROADMAP v3, Stage 1).
 
-## 13. Out of scope for 1.0
+## 13. Out of scope
 
-Dedicated servers · anti-cheat · more than one map · more than 8 players · aircraft and boats · character customisation beyond outfits · persistent economy · story missions · mobile and console.
+Dedicated servers · shared servers with hundreds or thousands of players · anti-cheat · more than one city · more than 8 players in a session · boats · story missions · mobile and console · anything paid for with real money · gambling.
 
 New ideas go to `Docs/IDEAS.md`, not into the build.
+
+## 14. Version 3 — the big package (added 2026-12-24)
+
+On 2026-12-24 the user asked for the full feature set of a modern cops-and-robbers crime sandbox, at the best quality this project can reach, built onto what already exists. This section is that design. Sections 1–12 stay in force; where this section changes one it says so.
+
+**Two rules for everything below**
+1. **The mechanics are the genre's; everything else is ours.** Names, places, weapons, cars, characters, pictures, interface and sound are original to Steal and Run. Reference games and screenshots set a quality bar. They are never a source of names, maps, layouts or looks.
+2. **Numbers here are starting values.** Where a table is not written yet, the roadmap task that builds the system writes it here first, then the data asset, then the code.
+
+### 14.1 What stays and what changes
+
+- **Stays:** 8 players, player-hosted, one city (Bay City), Steal → Run → Sell, heat, hiding in plain sight, the 15-minute Heist Match decided by the Crew Take.
+- **Changes:**
+  - Art is no longer greybox. The target is §14.14 (replaces the style line of §12).
+  - A **career** lasts between matches (§14.7–14.10). It replaces decision 2 of §1 for unlocks, owned gear and the hideout. Inside a match the wallet still starts at $0.
+  - Ammunition is finite for bought guns (§14.2; changes §8.1).
+  - A bust confiscates what the robber carries (§14.5; changes the last line of §8.1).
+  - Aircraft: one police helicopter (§14.5), and later one that players fly (§14.6).
+
+### 14.2 Weapons
+
+Sixteen firearms in five classes, each ours by name and by numbers. The four guns that exist today keep their numbers and get their names.
+
+| Class | Weapon | Damage | Rate | Mag | Best range | Robber price | Got from |
+|---|---|---|---|---|---|---|---|
+| Pistol | **Sidekick** (today's Pistol) | 22 | 300 rpm | 12 | 0–25 m | free | spawn |
+| Pistol | **Six-Bell** (revolver) | 45 | 110 | 6 | 0–30 m | $1,800 | shop |
+| Pistol | **Paperweight** (heavy) | 38 | 160 | 8 | 0–30 m | $3,000 | shop |
+| SMG | **Stapler** | 13 | 600 | 24 | 0–15 m | $1,500 | shop |
+| SMG | **Buzzer** (today's SMG) | 16 | 750 | 30 | 0–20 m | $2,500 | shop |
+| SMG | **Hornet** | 14 | 950 | 28 | 0–15 m | $4,000 | shop |
+| SMG | **Zipline** | 15 | 850 | 50 | 0–20 m | — | found only |
+| Rifle | **Dockhand** | 24 | 540 | 30 | 10–45 m | $4,500 | shop |
+| Rifle | **Longshore** (today's Rifle) | 30 | 480 | 25 | 15–60 m | $6,000 | shop |
+| Rifle | **Foreman** | 36 | 380 | 20 | 15–70 m | $7,500 | shop |
+| Rifle | **Postman** (marksman, semi) | 55 | 180 | 10 | 30–120 m | $8,000 | shop |
+| Shotgun | **Doorknock** (today's Shotgun, pump) | 9 × 9 | 70 | 6 | 0–10 m | $3,500 | shop |
+| Shotgun | **Landlord** (semi) | 8 × 8 | 150 | 7 | 0–10 m | $5,500 | shop |
+| Shotgun | **Riot Act** (auto) | 7 × 8 | 220 | 8 | 0–8 m | $7,000 | shop |
+| Machine gun | **Overtime** | 20 | 650 | 100 | 10–50 m | — | found only |
+| — | Taser (cops), crowbar, nightstick (cops) | as §8.1 | | | | | |
+
+- **Found only** means the armored truck and the Station evidence room (§14.4). They cannot be bought.
+- **Tiers.** Every bought gun is **Stock**. At a workbench it becomes **Tuned** (faster to aim, less recoil) and then **Custom** (fit one attachment). Damage and rate of fire never change with tier, so a better tier is a handling edge, not a bigger number.
+- **Attachments** (Custom only, one at a time): extended magazine (+40 %), long barrel (+25 % reach), suppressor (pedestrians hear the shot within 12 m instead of 40 m, §9.1; damage ×0.9).
+- **Recoil:** each gun kicks up and wanders sideways by its own pattern (`WeaponDef`), settling when the trigger is let go.
+- **Ammunition:** a bought gun comes with 3 magazines; more is sold in boxes by class. The Sidekick and the taser never run out.
+- **Armor:** vest (+50, today's) and heavy vest (+100, sprint 10 % slower).
+- **Melee** (V): a shove with the gun, or the crowbar / nightstick if held. **Shoulder swap** (X) moves the camera to the other shoulder.
+- Cop prices, reload times, spread, recoil patterns and ammo prices: written by M30.
+
+### 14.3 Items and inventory
+
+- **Pockets:** 8 slots for everyone, shown as a grid (Tab or I). They hold tools, keys, ammo boxes and small valuables. A gun in a weapon slot takes no pocket.
+- **Loot bags are unchanged** (§4.2): they stay the big, physical, slow loot that the Crew Take is built on.
+- **Small valuables** are the quick loot: cash bundles, rings and watches, gold bars (2 slots each), phones and tablets, small art, and **collectibles** (a set of 8; the full set sells as one crate for +50 %). A fence buys them like bags (they count toward the Crew Take), by the same heat rules.
+- **Scratch cards** turn up in registers and drawers: use one for a random payout between nothing and a lot. In-game money only.
+- **Containers:** registers, shelves, drawers, lockers, deposit boxes and small safes hold items. Some open by hand, some need a tool or a key (§14.4).
+- **Car trunks** get item cells beside their bag slots (cells per `VehicleDef`).
+- **Keys and keycards** open one named lock each. They are found, never sold, and a prompt says what a key is for.
+
+### 14.4 Tools, security and the heist roster
+
+| Tool | What it does | Time | Price |
+|---|---|---|---|
+| Crowbar | ATMs, shutters, security boxes. Loud | as §4.1 | free |
+| Lockpick | Doors, lockers, deposit boxes; a locked car with no alarm roll | 5 s | $300 |
+| Hand drill | Small safes | 20 s | $1,200 |
+| Vault drill | The bank vault. Can jam; someone must restart it | 60 s | $4,000 |
+| Glass cutter | A display case, silently (no alarm from starting it) | 4 s | $2,500 |
+| Jammer | For 30 s within 15 m: cameras see nothing, car trackers and alarms are silent | — | $3,000 |
+| Bypass kit | A security box, silently; keypads | 8 s | $3,500 |
+| Charge | The armored truck's doors | 8 s fuse | $2,000 |
+
+- **Cameras** (2–9 in every usable building): a camera that sees a robber mid-crime puts them on the cops' map like a witness call.
+- **Security box** (one outside every usable building): breach it and that building's alarms and cameras are dead until it re-arms. With the crowbar it is loud (witnesses); with the bypass kit it is silent.
+- **The roster** is §4.1 (all eight targets, including the four not built yet) plus:
+
+| Tier | Target | How | Take |
+|---|---|---|---|
+| 2 | **Meridian Gallery** (Downtown) | Cut three paintings from their frames; the centrepiece sits in a laser cage that only a dead security box switches off | 3 Art bags, 1 centrepiece |
+| 2 | **Apex Motors showroom** (Midtown) | Drive the car off the turntable. Its tracker shows it to cops until it is chopped, unless a jammer rides along | the car (best chop value) |
+| 3 | **Station evidence room** | Get into the Police Station with an officer's keycard and open the locker | everything confiscated this match, and the Overtime |
+| 3 | **Bank, full** | Deposit boxes in the lobby wing (lockpick or keys), the vault by drill, the gold cage by the manager's keycard | Cash bags, gold bars, small valuables |
+
+- **Money Run** (city event): every few minutes the armored truck's route is announced to both teams.
+- Bag values, alarm rules and re-arm times for the new targets: written by M33.
+
+### 14.5 Police
+
+- **Hands up** (hold Q on foot): a robber surrenders. A cop cuffs them at once, bail is halved and nothing is confiscated. Giving up early is a real choice.
+- **Demand surrender:** a cop within 15 m with the siren on, or on foot facing the robber, calls on them to give up. A robber who puts their hands up within 5 s earns that cop a bonus.
+- **Confiscation:** a bust that was not a surrender takes the weapon in hand, every tool and every small valuable in the robber's pockets. They go to the Station evidence locker for the rest of the match (the department earns 25 % of their value) and can be stolen back (§14.4). Holstered bought guns stay with the robber, as before.
+- **Hiding spots:** dumpsters and wardrobes around the city. Get in unseen and nobody can Spot you; heat cools as while Hunted. A cop can search one (2 s). Getting in while a cop watches hides nothing.
+- **More force** (the rest of §5 and §9.3): spike strips, radio ping, the police SUV and the armored police truck at heat 5.
+- **Police helicopter:** at heat 5 an AI helicopter circles the hottest robber. While its light is on a robber in the open, that robber is Spotted. Roofs, the tunnel and parking garages break it.
+
+### 14.6 Vehicles
+
+- **Tuning** at a garage, for an owned car: engine, turbo, brakes, steering, trunk (more bag slots and cells), armor, run-flat tires. Paint and plates are looks only. (Replaces the four upgrades of §8.2.)
+- **New classes:** a supercar (two seats, no trunk, the fastest thing on the road) and more shapes within the existing classes. Every model gets a maker and a name of ours.
+- **Cabin view:** a camera from the driver's seat, with a modelled dashboard and wheel.
+- **Player helicopter** (last, behind a decision): one landing pad, two seats.
+
+### 14.7 Career
+
+- A **profile** saved on each player's own machine: Stash, rank, unlocks, owned gear, hideout. The host trusts it, as it trusts movement (TECH §2: a friends game with no anti-cheat goal).
+- **Stash:** when a match ends, each robber banks the wallet they have left plus a win bonus; each cop banks a share of the department budget. The Stash pays for everything in §14.8–14.10.
+- **Notoriety** (robbers) rises with value fenced and falls a little with each bust. Higher Notoriety raises the price of small valuables, up to +20 %. **Badge rank** (cops) rises with arrests and recoveries.
+- **Time Served:** the profile adds up every second spent busted. Milestones unlock a few things nobody can buy. Getting caught is never only a loss.
+- **Bringing gear:** in Prep a player may take owned guns and tools from their hideout into the match. They are theirs again next match unless confiscated and not stolen back.
+
+### 14.8 Contacts (research)
+
+- A branching tree of people who can get you things: the gunsmith, the locksmith, the mechanic, the builder, the tailor. Cops have their own tree of commendations for the armory and motor pool.
+- Unlocking a node with Stash makes its items **buyable**. It never hands over the item.
+- Deeper nodes ask for Notoriety or Badge rank, Time Served, or a hideout of a given size.
+
+### 14.9 Hideout
+
+- Every player owns a lot outside the city. **The lobby happens there:** between matches everyone walks around the host's hideout instead of a panel over the street.
+- **Build and upgrade:** trailer → bungalow → house; fence and gate; garage (owned cars, tuning); safe (the Stash, shown as stacks); gun rack; workbench (tiers, attachments); wardrobe (outfits, masks); trophy shelf (collectibles); furniture and garden for looks.
+- Raids on hideouts are not designed yet (IDEAS).
+
+### 14.10 Crews, turf and talking
+
+- **Crew:** a saved name, tag and emblem for up to 8 friends, with shared records.
+- **Turf:** each of Bay City's five districts has a grip bar in the host's saved world. Robberies and sales there raise it; arrests there lower it. In a district the crew grips, the fence pays +10 % and witnesses take 1 s longer to call.
+- **Talking:** text chat (Enter), the ping (§6.1), an emote wheel. Voice chat needs a package the user has not approved yet.
+
+### 14.11 Session modes
+
+- **Heist Match:** the 15-minute match of §3. The default.
+- **Open City** (late, behind a decision): no clock and no target. The session lasts while the host stays; money in your pockets is at risk until you bank it at the Safehouse.
+
+### 14.12 Controls added
+
+| Action | Keyboard / mouse |
+|---|---|
+| Melee | V (voice moves to T) |
+| Shoulder swap | X |
+| Hands up | hold Q on foot (Q at the wheel stays the siren) |
+| Inventory | I, or Tab outside a match screen |
+| Contacts · Crew · Field guide | K · L · J |
+| Text chat | Enter |
+| Cabin view | C at the wheel |
+
+Gamepad bindings are set when each is built. Every key can be rebound (§14.15).
+
+### 14.13 Parked from the reference (see IDEAS)
+
+Thousands of players on shared servers, weekly wipes, 100-member clans, a world map of taxed districts, a casino, a paid cosmetics shop, weapon wear, farms and cooking in the base.
+
+### 14.14 Fidelity target (replaces the first line of §12)
+
+**Stylised realism.** Clean, readable shapes; real materials (metal looks like metal, glass like glass, wet road like wet road); real light (bounce, soft shadow, reflections, haze, night). It should look like a finished game from a studio in every screenshot, without pretending to be a photograph.
+
+- **Surfaces:** every material is a full texture set (colour, normal, roughness / metal / occlusion). Buildings weather: grime under ledges, worn edges, stains. Windows show a room behind the glass and light up at night.
+- **Light:** soft cascaded sun shadows, ambient occlusion, bounce light from probes, reflection probes, height fog, bloom and filmic grading per time of day, anti-aliased edges.
+- **City:** no bare boxes. Facades with depth, roofs with clutter, shop fronts with our own brands, street furniture, trees, road markings, wear and puddles.
+- **People:** proportioned bodies with faces and hands, outfits as clothes rather than tints, animation with weight (start, stop, turn, aim, climb, sit, cuff), a ragdoll when downed.
+- **Cars:** panel lines, lights that work, glass you can see through into a modelled cabin, damage you can see, wheels and suspension that move.
+- **Guns and effects:** each gun modelled; muzzle flash, shells, tracers, impacts by surface, breaking glass, sparks, smoke, tire marks.
+- **Interiors:** every usable building is furnished and lit.
+- **Limits, stated honestly:** all art is made in this project from code (Blender scripts, generated textures) with no bought packs. That reaches a polished stylised look. It does not reach photoreal characters or motion-captured animation; those need assets the user approves (ROADMAP, Needs the user).
+- **Frame rate:** 60 fps at 1080p on the High preset on a mid-range PC (TECH §9); Low, Medium, High and Ultra presets.
+
+### 14.15 Interface
+
+`Docs/UI.md` is adopted: UI Toolkit, dark frosted glass over the city, the four glass tiers, the colour tokens, the layout. New screens beyond §11: inventory and loadout, the Contacts tree, shop menus with item pictures, garage tuning, hideout building, crew, field guide (how things work), chat, minimap, event feed, and settings for graphics, audio and controls with rebinding. Item and weapon pictures are rendered from the game's own models.

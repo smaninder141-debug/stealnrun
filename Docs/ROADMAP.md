@@ -5,19 +5,25 @@ The order of work. Design is in [GDD.md](GDD.md), architecture in [TECH.md](TECH
 ## How to use this file
 
 - Work **top to bottom, one task at a time**.
+- **Plan change, 2026-12-24 (the user): the big package.** Work now follows the **v3** list near the end of this file, in its order: look first, then depth, then the career. The rule below describes how M8.3–M13 were built.
 - **Complete game first, depth later (decided by the user on 2026-12-21).** Every task from M8.3 on is built as its **basic version**: the smallest thing that works for host and client and makes the game whole. Everything deeper is listed under **Later** (M20 and up) and waits until the complete game is playable. When a basic task tempts you to add depth, write the depth into its Later task instead.
 - **One gate counts now: COMPLETE GAME** (end of the Now track). The older feel checks (M3, M4, M5, phase B) no longer block work; they are answered in fine-tuning (M28).
 - When a task is finished and proven, tick it `[x]` and update **Current status**.
 - A task that needs something unlisted: add the task here first.
 - Ideas not in the GDD go to `Docs/IDEAS.md`.
 - **Multiplayer first:** every feature is built networked from its first line and checked with a non-host client. Nothing is "made multiplayer later".
-- Greybox only (primitives, flat colours) until phase C.
+- Greybox ended on 2026-12-24: art is in production to the target of GDD §14.14.
 
 ## Current status
 
+**Plan change (2026-12-24, the user): the big package.** The user gave a feature analysis of a current cops-and-robbers crime sandbox and sample screenshots and asked for "the feature list of the game + the graphics + our already made stuff all put together into a working package", with "quality and fidelity" as "the main things". The design is GDD §14 (version 3.0); the order of work is the **v3** list in this file. Kept: 8 players, player-hosted, Bay City, the 15-minute Heist Match and everything built so far. Added: 16 guns with tiers and attachments, inventory and small loot, heist tools, cameras and security boxes, three new heists and the full bank, surrender, confiscation, hiding spots, a police helicopter, car tuning, a career between matches (Stash, Notoriety, Contacts tree, hideout, crews, turf), and a fidelity target with an art pass over everything. Only the mechanics come from the reference: every name, place, weapon, car and picture is ours. Parked in IDEAS because they do not fit an 8-player hosted game: thousands of players on shared servers, weekly wipes, 100-member clans, a taxed world map, a casino, a paid shop, weapon wear, base production. `Docs/UI.md` is taken as approved by this request (UI Toolkit, glass now); its font question stays open.
+**Next task (v3):** **M25.1 Render foundation**, then **M25.2 Beauty corner**, the style test the user approves before production art. Both need the Unity editor open.
+**Needs the user (v3; none of these blocks M25.1–M25.4):** (1) **Where fidelity stops.** With art made only in this project the target is polished stylised realism (GDD §14.14). Bought or free-licence packs (motion-captured animation above all, then scanned textures, a font, recorded sounds) would raise it; each needs a yes. Until then people are animated in code. (2) Open City mode and the player helicopter: yes or no, when Stage 3 is reached. (3) Voice chat needs the Vivox package. (4) The UI font (`Docs/UI.md` §11).
+**Found on 2026-12-24, not mine, left alone:** uncommitted changes to `Bld_Glass.mat` and `QualitySettings.asset` (MSAA 4×, the editor's version bump) and an untracked `ProjectSettings/Packages/com.unity.services.core/`. The Blender MCP did not connect in this session; the headless scripts do not need it (Blender 5.2 is installed).
+
 **Plan change (2026-12-21, the user):** complete game first. From here every task is built as its basic version (the **Now** track, M9–M13), and depth waits under **Later** (M20+). The old gates no longer block.
 **Milestone:** M8 is built in its basic form: M8.1 (AI police on foot), M8.2 (AI police in cruisers) and M8.3 (the dispatcher, basic). Next is M9 on the Now track. M7 is built (M7.1–M7.5) and M6 is built (M6.1–M6.5); neither has a gate of its own (the Phase B gate follows M8). M5 is built (M5.1–M5.8) and its gate is not passed yet: the fun check needs real people; on 2026-12-15 the user said to continue into Phase B meanwhile. M4 is built and its gate is not passed either. (M3 is built too; its feel check was skipped by the user on 2026-12-15, who asked to start M4. M1 and M2 gates passed on 2026-12-15.)
-**Next task:** the COMPLETE GAME gate — the Now track is built. The user plays full matches over the internet with the join code (also M12.3's open check) and their notes decide the order of the Later work.
+**Next task before 2026-12-24 (now the gate at the end of v3 Stage 1):** the COMPLETE GAME gate — the Now track is built. The user plays full matches over the internet with the join code (also M12.3's open check) and their notes decide the order of the Later work.
 
 **Polish before the gate, 2026-12-23 (the user would not play it yet: "looks bad… animations aren't right, player doesn't sit in car, car crashes into random things… just complete the game"):** the gate is postponed by the user; feel and looks come first. (1) **Animation:** the person is now jointed (thighs, shins, upper arms, forearms; `Tools/Blender/person.py`) and `BodyAnimator` (replaces BodySwing) poses it on every machine from what it already knows: idle breathing, walk and run (stride, knee bend, arm swing, bob, lean), crouch (the old squash is gone), sit, and aim with the gun in the right hand (the gun is now a child of the right forearm). (2) **Seats:** a seated player sits (hips at 38% of the car's height, leaning back as far as the roof needs) and car glass is see-through. (3) **Crashes:** a full-throttle drive with a contact log showed the car body's box catching the 0.15 m curbs like walls (10,494 N·s at 64 km/h, engine dead). The box now starts 0.45 m up so the raycast suspension rides curbs, and only the level part of an impulse counts as a crash; the same drive now only scrapes (≤2,391) and the engine lives. Traffic alone had no crashes in 40 s. Also fixed: `EngineSynth` could divide by zero when audio ran before set-up.
 
@@ -171,53 +177,67 @@ Each task here is the **basic** version. Its depth is in the Later task named in
 - [x] **M13.2** Essential sounds: gunshots, engines, siren, alarm, UI click. (Music, the rest: M26.)
 - [x] **M13.3** HUD essentials: health, armor, ammo on the match HUD (the dev HUD retires); settings, basic: volume and mouse sensitivity. (Final UI: M27.)
 
-**Gate — COMPLETE GAME:** players on separate machines host with a join code, play a full match on Brightwater (rob three kinds of target, get away, sell, shop; cops and AI police hunt, arrest, block roads), see the results and play again. **Stop here and play it for several evenings.** The notes from those evenings decide the order of everything under Later.
+**Gate — COMPLETE GAME:** players on separate machines host with a join code, play a full match on Brightwater (rob three kinds of target, get away, sell, shop; cops and AI police hunt, arrest, block roads), see the results and play again. **Stop here and play it for several evenings.** *(From 2026-12-24 this gate is the one at the end of v3 Stage 1: the user wants the look in place before playing.)*
 
 ---
 
-## Later — depth and polish, after the complete game
+## v3 — the big package (from 2026-12-24)
 
-Not started before the COMPLETE GAME gate. The order here is a first guess; the playtests reorder it.
+The design is GDD §14. The old **Later** milestones (M20–M29) keep their ids and are folded in here; new systems are M30 and up. **The list below is the order of work**, top to bottom, one task at a time. Ids no longer say the order; the list does.
 
-### M20 · Sky and weather
-- [ ] **M20.1** The sun moves during a match; night with street lights and headlights.
-- [ ] **M20.2** Weather: breeze, rain, falling leaves, dust, fog (looks only at first; any effect on play is decided then).
+- A task that touches play is networked from its first line and checked from a non-host client.
+- A task whose numbers are not in GDD §14 yet starts by writing them there.
+- Art is made in this project: Blender scripts (`Tools/Blender`, `ArtSource`), generated textures, editor setup scripts. Nothing bought or downloaded without the user's yes.
+- Every look task ends with before and after pictures from the same camera, and the frame time in the City.
 
-### M21 · AI police, depth
-- [ ] The dispatcher checked from a non-host client. The roadblock moves with the chase. Armored police truck at heat 5; police SUV.
-- [ ] Officers sprint and shoot from cars. Spike strip and radio ping for cop players. Civilians clear the way for sirens. Markers for AI units on the cops' map.
+### Stage 1 · Look (the user: "quality and fidelity are the main things")
 
-### M22 · Garages and shops, depth
-- [ ] Garage: store / call, upgrades, chop with diminishing value. Motor pool.
-- [ ] Remaining weapons and items (crowbar, charge). Economy pass against GDD §3.3's pace target.
+- [ ] **M25.1 Render foundation.** Through `LookSetup`: one anti-aliasing method (today MSAA 4× is set in two places), tuned ambient occlusion, the decal feature, bounce light from probe volumes, reflection probes, height fog, the GPU resident drawer, HDR grading per time of day. Presets Low / Medium / High / Ultra and a graphics page in Settings. *Checked in the installed URP 17.4: ambient occlusion, decals, screen-space shadows, full-screen passes, TAA, STP upscaling, probe volumes and the resident drawer are there. Screen-space reflections and VFX Graph are not.*
+- [ ] **M25.2 Beauty corner (the style test).** One Downtown corner with the bank front, one person, one sedan and one cruiser, at the full target of GDD §14.14, by day and by evening, in `Scenes/Dev/BeautyCorner`. **Gate — LOOK: the user approves it or redirects it before any production art.**
+- [ ] **M25.3 Surfaces.** A texture generator (`Tools/Textures`: colour, normal and mask maps from code) and about 24 surfaces. Shaders: buildings (world-space mapping, grime, worn edges, wet), windows (a room behind the glass, lit at night), road (markings, cracks, patches, puddles), water, car paint with clearcoat, glass. A decal sheet (manholes, stains, arrows, our own graffiti).
+- [ ] **M25.4 City.** The kit rebuilt at the target: facades with depth, roofs with clutter, shop fronts with our own brands, street furniture (lamps, signals, benches, bins, hydrants, bus stops, signs, dumpsters), trees and the park, the Bay Bridge and the tunnel mouths as set pieces. LODs and culling. Avenues and alleys from M24 where the builder allows.
+- [ ] **M25.5 People.** New bodies with faces and hands; outfits as clothes (the eight of GDD §9.2 keep their colours and names), the police uniform, masks. Animation with weight: start, stop, turn, aim, reload, vault, climb, sit, carry, smash, cuff, hands up, crawl; foot and aim IK; a ragdoll when downed. *Where the motion comes from is a question for the user (below).*
+- [ ] **M25.6 Cars.** All nine bodies remodelled with panel lines, working lights, see-through glass, a cabin (dashboard, wheel that turns, seats), visible damage, moving suspension, tire marks and smoke. The police light bar. The cabin camera (GDD §14.6).
+- [ ] **M25.7 Guns, effects and feel.** The five weapons that exist, modelled properly. Muzzle flash, shells, tracers, impacts by surface, breaking glass, sparks, smoke, money in the air. Camera shake, hit feedback, screen effects, controller rumble (the second half of M26).
+- [ ] **M25.8 Interiors.** Every usable building furnished and lit from its plan in `ArtSource/Buildings`: convenience store, jewelry store, bank and vault, Police Station and armory, Safehouse, garage, gun shop, the three fences.
+- [ ] **M20.1 Sky.** The sun moves during a match; night with lit windows, street lights and headlights.
+- [ ] **M20.2 Weather.** Breeze, rain with wet roads, falling leaves, dust, fog (looks only at first).
+- [ ] **M27.1 UI foundation.** UI Toolkit as `Docs/UI.md` U1: panel settings, theme, layers; the HUD, lobby, scoreboard and results moved off IMGUI.
+- [ ] **M27.2 Glass skin.** The blur pass and glass shader (`Docs/UI.md` §5) on every screen; motion; icons made in the project; item and weapon pictures rendered from the models.
+- [ ] **M27.3 Map and markers.** Minimap, event feed, world markers with distance, the full map reskinned.
+- [ ] **M27.4 Menus and settings.** Main menu, host options, settings for graphics, audio and controls with rebinding, gamepad navigation, first-match tips, colour-blind-safe team shapes, text scale.
+- [ ] **M26 Audio.** Positional alarms and sirens, weapons per gun, footsteps by surface, doors and glass, UI sounds, two-layer music by Spotted state. Still made in code unless the user approves recordings.
 
-### M23 · Robbery roster, depth
-- [ ] ATM. House (residents, neighbours). Electronics shop. Armored truck. The Van (mobile fence).
-- [ ] Bank: drill, jam, silent alarm.
+**Gate — PLAYABLE AND GOOD-LOOKING.** This is the old COMPLETE GAME gate, with the look the user asked for: players on separate machines host with a join code and play full matches. Their notes reorder what follows.
 
-### M24 · Brightwater, depth
-- [ ] Full 700 × 700 m layout; parking garages with ramps; the second bridge and the tunnel.
-- [ ] Rooftop routes, fire escapes, alleys. Minimap.
+### Stage 2 · Depth of the loop
 
-### M25 · Art
-- [ ] Style test (one street corner, one character, one car) approved before production.
-- [ ] City kit, characters and outfits, vehicles, weapons, props, VFX, lighting.
+- [ ] **M30 Weapons.** The catalogue of GDD §14.2: 16 guns in five classes (data, models, sounds, pictures), recoil patterns, finite ammunition, tiers and attachments, the heavy vest, melee, shoulder swap. Shops sell by class.
+- [ ] **M31 Items and inventory.** `ItemDef`, pockets (8 slots), the inventory screen, containers, small valuables and collectibles, scratch cards, keys, trunk cells, selling small valuables at fences (GDD §14.3).
+- [ ] **M32 Tools and security.** Lockpick, hand drill, glass cutter, jammer, bypass kit; cameras and security boxes on every usable building (GDD §14.4).
+- [ ] **M23 Robbery roster, depth.** ATM, house (residents, neighbours), electronics shop, armored truck and the Money Run, The Van. Bank: vault drill with jams, deposit boxes, the gold cage.
+- [ ] **M33 New heists.** Meridian Gallery, Apex Motors showroom, the Station evidence room (GDD §14.4). Their sites added to `BayCity.txt`.
+- [ ] **M21 AI police, depth.** The dispatcher from a non-host client; the roadblock moves with the chase; police SUV and the armored truck at heat 5; officers sprint and shoot from cars; spike strip and radio ping; civilians clear the way for sirens; AI units on the cops' map.
+- [ ] **M34 Surrender, confiscation, hiding.** Hands up, demand surrender, the evidence locker, hiding spots and searching them, the police helicopter at heat 5 (GDD §14.5).
+- [ ] **M22 Garages and shops, depth.** Store and call, chop with diminishing value, the motor pool, the remaining items, an economy pass against GDD §3.3.
+- [ ] **M35 Tuning and new cars.** The seven tuning parts, paint and plates, the supercar and more shapes per class (GDD §14.6).
+- [ ] **M24 Brightwater, depth.** Parking garages with ramps, rooftop routes, fire escapes, the real tunnel, hills where the builder allows.
 
-### M26 · Audio and juice
-- [ ] Positional alarms and sirens, engine audio, weapons, two-layer music by Spotted state, UI sounds.
-- [ ] Camera shake, hit feedback, screen effects, controller rumble.
+**Gate — DEPTH:** several evenings of play; tune before the career is built on top.
 
-### M27 · UI and onboarding
-- [ ] Final UI skin (proposal: `Docs/UI.md`); gamepad navigation; settings (graphics, audio, controls, rebinding); host options.
-- [ ] First-match tips per team; accessibility (colour-blind-safe team colours, text scale).
+### Stage 3 · Career
 
-### M28 · Fine-tuning, balance and stability
-- [ ] The open feel checks: guns and aim camera (M3), tase → cuff (M4), robbery → getaway → sale (M5), one robber against AI police (M8). Tune `Balance`.
-- [ ] Team-size balance at every player count 2–8. Performance pass, soak test (ten matches in a row on one host), bug bash.
+- [ ] **M36 Profile.** The save file, Stash and banking at Results, Notoriety, Badge rank, Time Served, bringing owned gear (GDD §14.7; this is M29's "persistent profile").
+- [ ] **M37 Contacts.** The research tree for robbers and the commendations tree for cops, with its screen (GDD §14.8).
+- [ ] **M38 Hideout.** The lot scene as the lobby; building and upgrading; safe, gun rack, workbench, wardrobe, garage, trophy shelf (GDD §14.9).
+- [ ] **M39 Crews, turf and talking.** Saved crews, district grip, text chat, emote wheel (GDD §14.10). Voice chat only if the user approves its package.
+- [ ] **M40 Open City mode.** *Decision for the user first* (GDD §14.11).
+- [ ] **M41 Player helicopter.** *Decision for the user first* (GDD §14.6).
 
-### M29 · Release
-- [ ] Persistent profile (rank, stats, outfit unlocks), local save.
-- [ ] Build pipeline, icon, credits, store page material.
+### Stage 4 · Finish
+
+- [ ] **M28 Fine-tuning, balance and stability.** The open feel checks (guns and aim camera, tase → cuff, robbery → getaway → sale, one robber against AI police). Team-size balance at 2–8 players. Performance pass, soak test (ten matches in a row on one host), bug bash.
+- [ ] **M29 Release.** Build pipeline, icon, credits, store page material.
 
 ---
 
@@ -227,5 +247,5 @@ Not started before the COMPLETE GAME gate. The order here is a first guess; the 
 2. Numbers go in data assets, never in code.
 3. New mechanic → prove it in `Dev/Sandbox` with host **and** client.
 4. Console clean, tests green, then commit with the task id.
-5. Stop at the **COMPLETE GAME** gate and report honestly what works and what does not.
-6. Basic first: build what the task line says and no more; note the depth you left out under its Later task.
+5. Stop at each **gate** in the v3 list and report honestly what works and what does not.
+6. Build what the task line says and no more; anything it leaves out goes into the task that will do it, or into IDEAS.

@@ -48,3 +48,21 @@ A separate map: the robbers' home base outside Brightwater, reached by a road ou
 - **Storage:** loot vault, money safe, gun locker, and parking for the crew's cars.
 - **Businesses** run inside the compound: warehouse (store and move stolen goods), farm fields and greenhouses, a crypto mining shed with solar power, plus empty lots for later businesses.
 - **Needs design before it can move to the GDD:** it implies progression that lasts across matches (see "Persistent garage" above) and a second scene, and it changes what the Safehouse is for. Decide how it connects to a match: a lobby you walk around between matches, or a place you can drive to during one.
+
+## Moved into the GDD on 2026-12-24 (version 3, section 14)
+
+Cameras and security boxes, keys, the police helicopter at heat 5, hiding spots, and the compound as a personal hideout that is the lobby between matches. The entries above stay for their detail; GDD §14 is what gets built.
+
+## Parked from the reference feature list (2026-12-24)
+
+The user's reference was a persistent online crime sandbox. These parts of it do not fit an 8-player, player-hosted game, or need a decision first:
+
+- **Shared servers with thousands of players**, a server browser, and anti-cheat. Needs dedicated servers and a back end; a different project.
+- **Weekly wipes.** Could come back as career seasons: a reset with a keepsake for where you finished.
+- **Clans of 100 and a world map of taxed districts with a ruling clan.** The 8-player form is crews and turf (GDD §14.10).
+- **Raids on other players' bases** (security fuses, decoders, eviction). With one robber crew per session there is no rival crew to raid. Options once the hideout exists: cops serve a warrant on the host crew's hideout as a match type; or two robber crews in one session.
+- **Base production:** farms, garden beds, cooking, workbench modules that make goods.
+- **Weapon wear** lost on death. Confiscation (GDD §14.5) is the risk instead; wear on top would snowball.
+- **A casino** and any gambling beyond a scratch card found as loot.
+- **A paid cosmetics shop.** Nothing in this game is bought with real money.
+- **Solo-only and mixed matchmaking queues.** Sessions are join-by-code.

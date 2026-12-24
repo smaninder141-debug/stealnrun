@@ -18,7 +18,7 @@
 ## Non-negotiables
 
 - One roadmap task at a time, in order.
-- **Complete game first:** build each task as the basic version the roadmap describes (its **Now** track); depth and polish wait under **Later** until the COMPLETE GAME gate is passed.
+- **Follow the roadmap's v3 list in its order** (plan change by the user, 2026-12-24: look first, then depth, then the career). Build what the task line says and no more.
 - No feature that is not in the GDD. Park it in `Docs/IDEAS.md`.
 - **Everything is networked from the first line.** Clients request, the server decides. A feature is not done until it works for a non-host client.
 - `MatchManager` owns match state; `HeatSystem` owns heat. Nothing else changes them.
@@ -26,6 +26,6 @@
 - Check installed package source in `Library/PackageCache` before using NGO / Services APIs. Do not trust memory.
 - Never hand-edit `.unity`, `.prefab` or `.asset` files. Use editor scripts through the Unity MCP.
 - After writing scripts: check the Unity console. Zero errors before continuing.
-- Greybox only until the roadmap's art milestone (M25).
+- Art is in production (roadmap v3, Stage 1) to the fidelity target of GDD §14.14. Reference games and screenshots set a quality bar only.
 - No new packages or third-party assets without asking the user.
 - Everything in the game is original: names, characters, map, art, audio.
