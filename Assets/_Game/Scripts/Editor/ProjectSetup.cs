@@ -508,7 +508,7 @@ namespace StealAndRun.EditorTools
             Deco("Line_E", roads, new Vector3(half, 0.025f, 0), new Vector3(0.2f, 0.02f, half * 2 - width), line);
             Deco("Line_W", roads, new Vector3(-half, 0.025f, 0), new Vector3(0.2f, 0.02f, half * 2 - width), line);
 
-            // Buildings of different heights, inside and outside the loop.
+            // Buildings of different heights, inside and outside the loop. (The block's south-west corner is the bank's.)
             var buildings = new GameObject("Buildings").transform;
             buildings.SetParent(world, false);
             (Vector3 pos, Vector3 size, Material mat)[] blocks =
@@ -517,7 +517,6 @@ namespace StealAndRun.EditorTools
                 (new Vector3(-5, 0, 34), new Vector3(14, 12, 12), wallB),
                 (new Vector3(25, 0, 30), new Vector3(22, 24, 18), wallC),
                 (new Vector3(32, 0, -8), new Vector3(16, 40, 16), wallB),
-                (new Vector3(-34, 0, -30), new Vector3(18, 9, 20), wallC),
                 (new Vector3(8, 0, -36), new Vector3(24, 18, 12), wallA),
                 (new Vector3(-82, 0, 20), new Vector3(16, 30, 40), wallA),
                 (new Vector3(82, 0, -20), new Vector3(16, 14, 50), wallC),

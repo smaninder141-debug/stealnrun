@@ -23,7 +23,8 @@ namespace StealAndRun.EditorTools
         // Jewelry store layout, in its own space: the door faces -z; three cases down each side wall, the counter at the back.
         // It follows the Halcyon Jewelers model (BLD_JewelryStore): 10 x 12 m, shop floor in front, office behind.
         static readonly Vector3 JewelrySize = new Vector3(10f, 4.35f, 12f);
-        static readonly Vector3 JewelrySandboxPosition = new Vector3(38f, 0f, -36f);
+        // x 35: the model (10.6 m wide) stays clear of the dev lot's cars, which drive north at x 43.
+        static readonly Vector3 JewelrySandboxPosition = new Vector3(35f, 0f, -36f);
         const float CaseX = 3.2f;
         static readonly float[] CaseZ = { -2.5f, -0.3f, 1.9f };
         const float JewelryCounterZ = 2.0f;
@@ -38,7 +39,9 @@ namespace StealAndRun.EditorTools
         static readonly Vector3 VaultDoorCentre = new Vector3(0f, BankFloor + 1.45f, 6.5f);
         static readonly Vector3 VaultDoorSize = new Vector3(2.8f, 2.9f, 0.8f);
         static readonly Vector3 BagRow = new Vector3(0f, BankFloor + 0.6f, 10f);
-        static readonly Vector3 BankSandboxPosition = new Vector3(-34f, 0f, 5f);
+        // In the block's south-west corner, door to the south road: the model with its plinth is about 33 x 33 m, too big
+        // for its first place beside the Safehouse (it covered the robbers' spawn points and the practice bags).
+        static readonly Vector3 BankSandboxPosition = new Vector3(-30f, 0f, -32.5f);
 
         // Store layout, in the store's own space: the door faces -z.
         static readonly Vector3 StoreSize = new Vector3(10f, 3.5f, 8f);

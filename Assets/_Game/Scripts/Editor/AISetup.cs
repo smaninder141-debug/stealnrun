@@ -218,22 +218,30 @@ namespace StealAndRun.EditorTools
                 }
             }
 
-            // The graph: each ring in order N, NE, E, SE, S, SW, W, NW; crossings join the middles of the sides.
-            var nodes = new Vector3[16];
+            // The graph: each ring in order N, NE, E, SE, S, SW, W, NW, with points every ~9 m between them (as the City
+            // has a point at every cell): a walker heads for the next point along the sidewalk, not a corner 54 m off,
+            // so the NavMesh's path there stays on the sidewalk. Crossings join the middles of the sides.
+            const int Pieces = 6;
             var ring = new[] { new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0), new Vector2(1, -1), new Vector2(0, -1), new Vector2(-1, -1), new Vector2(-1, 0), new Vector2(-1, 1) };
-            for (int i = 0; i < 8; i++)
-            {
-                nodes[i] = new Vector3(ring[i].x * InnerRing, 0f, ring[i].y * InnerRing);
-                nodes[8 + i] = new Vector3(ring[i].x * OuterRing, 0f, ring[i].y * OuterRing);
-            }
+            var nodes = new System.Collections.Generic.List<Vector3>();
             var links = new System.Collections.Generic.List<Vector2Int>();
-            for (int i = 0; i < 8; i++)
+            var middles = new int[2, 4];
+            float[] rings = { InnerRing, OuterRing };
+            for (int r = 0; r < 2; r++)
             {
-                links.Add(new Vector2Int(i, (i + 1) % 8));
-                links.Add(new Vector2Int(8 + i, 8 + (i + 1) % 8));
+                int first = nodes.Count;
+                for (int i = 0; i < 8; i++)
+                {
+                    if (i % 2 == 0) middles[r, i / 2] = nodes.Count;
+                    Vector3 a = new Vector3(ring[i].x, 0f, ring[i].y) * rings[r];
+                    Vector3 b = new Vector3(ring[(i + 1) % 8].x, 0f, ring[(i + 1) % 8].y) * rings[r];
+                    for (int k = 0; k < Pieces; k++) nodes.Add(Vector3.Lerp(a, b, k / (float)Pieces));
+                }
+                int count = nodes.Count - first;
+                for (int i = 0; i < count; i++) links.Add(new Vector2Int(first + i, first + (i + 1) % count));
             }
-            for (int i = 0; i < 8; i += 2) links.Add(new Vector2Int(i, 8 + i));
-            AddPedestrians(nodes, links);
+            for (int m = 0; m < 4; m++) links.Add(new Vector2Int(middles[0, m], middles[1, m]));
+            AddPedestrians(nodes.ToArray(), links);
         }
 
         /// <summary>The sidewalk graph (<paramref name="nodes"/>, two-way <paramref name="links"/>) and the pedestrians' spawner on it.</summary>
