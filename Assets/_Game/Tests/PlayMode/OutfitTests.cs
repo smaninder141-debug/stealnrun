@@ -200,12 +200,19 @@ namespace StealAndRun.Tests
 
             Alike(avatar.OutfitView.Top, pedestrian.OutfitView.Top, "top");
             Alike(avatar.OutfitView.Legs, pedestrian.OutfitView.Legs, "trousers");
-            Alike(avatar.OutfitView.transform.Find("Head"), pedestrian.OutfitView.transform.Find("Head"), "head");
+            Alike(Part(avatar.OutfitView.transform, "Head"), Part(pedestrian.OutfitView.transform, "Head"), "head");
 
             pedestrian.ServerSetOutfit(avatar.Match.Outfit);
             yield return null;
             yield return null;
             Assert.AreEqual(pedestrian.Look, avatar.Look, $"both in the {avatar.Match.Outfits.NameOf(avatar.Match.Outfit)}");
+        }
+
+        /// <summary>A part of the body by name, at any depth (the head hangs from the torso's neck).</summary>
+        static Transform Part(Transform body, string name)
+        {
+            foreach (var t in body.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+            return null;
         }
 
         static void Alike(Component a, Component b, string part)
@@ -214,9 +221,9 @@ namespace StealAndRun.Tests
             Assert.IsNotNull(b, part);
             Assert.AreEqual(a.GetComponent<MeshFilter>().sharedMesh, b.GetComponent<MeshFilter>().sharedMesh, $"{part}: shape");
             Assert.AreEqual(a.GetComponent<Renderer>().sharedMaterial, b.GetComponent<Renderer>().sharedMaterial, $"{part}: material");
-            Assert.AreEqual(a.transform.localPosition, b.transform.localPosition, $"{part}: where");
             Assert.AreEqual(a.transform.localScale, b.transform.localScale, $"{part}: size");
-            Assert.AreEqual(a.transform.localRotation, b.transform.localRotation, $"{part}: turn");
+            // Where a part is and how it is turned is the pose: BodyAnimator moves each body from its own movement
+            // (a walking pedestrian leans and bobs, a robber standing still breathes), so those differ by design.
         }
 
         [UnityTest]

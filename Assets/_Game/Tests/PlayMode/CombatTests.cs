@@ -122,8 +122,9 @@ namespace StealAndRun.Tests
             weapons.Equip(0);
             yield return null;
 
-            // Front-left wheel: low on the car's left flank, level with the front axle.
-            Vector3 wheel = car.transform.TransformPoint(new Vector3(-car.Def.size.x * 0.5f, 0.45f, wheelZ));
+            // Front-left wheel: low on the car's left flank, level with the front axle. 0.6 m up: the body's collider
+            // starts at 0.45 m (it rides over curbs), and a hit up to 0.75 m counts as the tyre.
+            Vector3 wheel = car.transform.TransformPoint(new Vector3(-car.Def.size.x * 0.5f, 0.6f, wheelZ));
             Assert.IsFalse(car.Health.IsTireFlat(0));
             Assert.IsTrue(weapons.TryFire(wheel, true));
             yield return new WaitForSeconds(0.3f);
