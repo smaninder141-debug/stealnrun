@@ -63,6 +63,12 @@ namespace StealAndRun.Tests
             var dispatcher = PoliceDispatcher.Instance;
             int patrols = PoliceUnit.All.Count;
 
+            // Short stand-down, set before the heat rises: the dispatcher fixes when it may stand down while the
+            // heat is up, so a wait shortened afterwards would come too late. Extra units leave once nobody can
+            // see them (here: at once).
+            _rules.police.standDownSeconds = 1f;
+            _rules.police.retireRange = 0f;
+
             PoliceDispatcher.TestHeat = 3;
             yield return WaitUntil(() => PoliceUnit.All.Count >= 4, 15f);
             yield return new WaitForSeconds(1.5f);
@@ -71,13 +77,14 @@ namespace StealAndRun.Tests
             Assert.AreEqual(-1, dispatcher.RoadblockPlace, "no roadblock below heat 4");
             foreach (var unit in dispatcher.Extras) Assert.IsNotNull(unit.Cruiser, "sent by car");
 
-            // Heat gone: after the wait, the extra units leave once nobody can see them (here: at once).
-            _rules.police.standDownSeconds = 1f;
-            _rules.police.retireRange = 0f;
+            // Heat gone: after the stand-down wait, the extra units leave.
             PoliceDispatcher.TestHeat = 0;
             yield return WaitUntil(() => PoliceUnit.All.Count == patrols, 15f);
             Assert.AreEqual(patrols, PoliceUnit.All.Count, "back to the patrols");
-            Assert.AreEqual(patrols, PoliceCruiser.All.Count + _rules.police.footUnits, "their cruisers went with them");
+            // Only cruisers with an AI officer: the dev lot also parks one for cop players.
+            int manned = 0;
+            foreach (var cruiser in PoliceCruiser.All) if (cruiser.Officer != null) manned++;
+            Assert.AreEqual(patrols, manned + _rules.police.footUnits, "their cruisers went with them");
         }
 
         [UnityTest]
