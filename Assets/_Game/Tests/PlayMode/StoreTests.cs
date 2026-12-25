@@ -28,14 +28,19 @@ namespace StealAndRun.Tests
             Assert.IsFalse(_store.AlarmOn);
         }
 
-        /// <summary>Inside the door (or <paramref name="back"/> metres from the clerk), turned <paramref name="turn"/> degrees away from them.</summary>
+        /// <summary>
+        /// In the right-hand aisle, <paramref name="back"/> metres from the clerk towards the door, turned <paramref name="turn"/>
+        /// degrees away from them. Not on the middle line: the store's middle shelf stands between the door and the counter.
+        /// </summary>
         IEnumerator StandFacingClerk(float back = 3.8f, float turn = 0f)
         {
+            const float aisle = 1.5f;
             var avatar = PlayerAvatar.Local;
             var clerk = _store.ClerkChest;
             var toDoor = -_store.transform.forward;
-            var spot = new Vector3(clerk.x, _store.transform.position.y + 0.1f, clerk.z) + toDoor * back;
-            float yaw = Quaternion.LookRotation(-toDoor).eulerAngles.y + turn;
+            var spot = new Vector3(clerk.x, _store.transform.position.y + 0.1f, clerk.z) + toDoor * back + _store.transform.right * aisle;
+            var look = clerk - spot; look.y = 0f;
+            float yaw = Quaternion.LookRotation(look).eulerAngles.y + turn;
             avatar.Motor.Teleport(spot, Quaternion.Euler(0f, yaw, 0f));
             avatar.View.SnapBehind(yaw);
             yield return new WaitForSeconds(0.4f);

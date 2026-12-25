@@ -322,8 +322,8 @@ namespace StealAndRun.Net
             Log($"team={mine.Team} store found={store != null} state={store?.State} alarm={store?.AlarmOn}");
             if (store == null) yield break;
 
-            // Inside the door, facing the clerk.
-            var spot = store.transform.TransformPoint(new Vector3(0f, 0.1f, -1.5f));
+            // Inside the door in the right-hand aisle (the middle shelf blocks the middle line), facing the clerk.
+            var spot = store.transform.TransformPoint(new Vector3(1.5f, 0.1f, -1.5f));
             var look = store.ClerkChest - spot; look.y = 0f;
             _me.TeleportTo(spot, Quaternion.LookRotation(look));
             yield return new WaitForSeconds(2f);
@@ -2176,8 +2176,8 @@ namespace StealAndRun.Net
             var store = RobberyTarget.Find<ConvenienceStore>();
             Log($"play: team={mine.Team} heat={heat.Level}");
 
-            // 1. Hold up the store until the clerk trips the alarm.
-            var spot = store.transform.TransformPoint(new Vector3(0f, 0.1f, -1.5f));
+            // 1. Hold up the store until the clerk trips the alarm (from the right-hand aisle: the middle shelf blocks the middle line).
+            var spot = store.transform.TransformPoint(new Vector3(1.5f, 0.1f, -1.5f));
             var look = store.ClerkChest - spot; look.y = 0f;
             _me.TeleportTo(spot, Quaternion.LookRotation(look));
             yield return new WaitForSeconds(2f);
