@@ -1,0 +1,496 @@
+{
+ "items": [
+  {
+   "mesh": "LampPost",
+   "x": 14,
+   "y": 5.6,
+   "yaw": 0
+  },
+  {
+   "mesh": "LampPost",
+   "x": 38,
+   "y": 5.6,
+   "yaw": 0
+  },
+  {
+   "mesh": "LampPost",
+   "x": -20,
+   "y": 5.6,
+   "yaw": 0
+  },
+  {
+   "mesh": "LampPost",
+   "x": -44,
+   "y": 5.6,
+   "yaw": 0
+  },
+  {
+   "mesh": "LampPost",
+   "x": 26,
+   "y": -5.6,
+   "yaw": 180
+  },
+  {
+   "mesh": "LampPost",
+   "x": 50,
+   "y": -5.6,
+   "yaw": 180
+  },
+  {
+   "mesh": "LampPost",
+   "x": -32,
+   "y": -5.6,
+   "yaw": 180
+  },
+  {
+   "mesh": "LampPost",
+   "x": -56,
+   "y": -5.6,
+   "yaw": 180
+  },
+  {
+   "mesh": "LampPost",
+   "x": 5.6,
+   "y": 20,
+   "yaw": -90
+  },
+  {
+   "mesh": "LampPost",
+   "x": 5.6,
+   "y": 44,
+   "yaw": -90
+  },
+  {
+   "mesh": "LampPost",
+   "x": 5.6,
+   "y": -32,
+   "yaw": -90
+  },
+  {
+   "mesh": "LampPost",
+   "x": 5.6,
+   "y": -56,
+   "yaw": -90
+  },
+  {
+   "mesh": "LampPost",
+   "x": -5.6,
+   "y": -20,
+   "yaw": 90
+  },
+  {
+   "mesh": "LampPost",
+   "x": -5.6,
+   "y": -44,
+   "yaw": 90
+  },
+  {
+   "mesh": "LampPost",
+   "x": -5.6,
+   "y": 32,
+   "yaw": 90
+  },
+  {
+   "mesh": "LampPost",
+   "x": -5.6,
+   "y": 56,
+   "yaw": 90
+  },
+  {
+   "mesh": "Signal",
+   "x": 5.7,
+   "y": -5.7,
+   "yaw": 0
+  },
+  {
+   "mesh": "Signal",
+   "x": -5.7,
+   "y": 5.7,
+   "yaw": 180
+  },
+  {
+   "mesh": "Signal",
+   "x": 5.7,
+   "y": 5.7,
+   "yaw": 90
+  },
+  {
+   "mesh": "Signal",
+   "x": -5.7,
+   "y": -5.7,
+   "yaw": -90
+  },
+  {
+   "mesh": "Hydrant",
+   "x": 12.0,
+   "y": 5.9,
+   "yaw": 0
+  },
+  {
+   "mesh": "Hydrant",
+   "x": -11.0,
+   "y": -5.9,
+   "yaw": 180
+  },
+  {
+   "mesh": "Bench",
+   "x": 11.2,
+   "y": 10.6,
+   "yaw": 0
+  },
+  {
+   "mesh": "Bench",
+   "x": 30.8,
+   "y": 10.6,
+   "yaw": 0
+  },
+  {
+   "mesh": "Bench",
+   "x": 20.0,
+   "y": -8.3,
+   "yaw": 180
+  },
+  {
+   "mesh": "Bench",
+   "x": -16.0,
+   "y": 8.3,
+   "yaw": 0
+  },
+  {
+   "mesh": "Bin",
+   "x": 15.2,
+   "y": 5.9,
+   "yaw": 0
+  },
+  {
+   "mesh": "Bin",
+   "x": -6.6,
+   "y": -7.2,
+   "yaw": 0
+  },
+  {
+   "mesh": "Bin",
+   "x": 32.5,
+   "y": 10.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Bin",
+   "x": 18.0,
+   "y": -5.9,
+   "yaw": 0
+  },
+  {
+   "mesh": "Bollard",
+   "x": 6.0,
+   "y": 8.4,
+   "yaw": 0.0
+  },
+  {
+   "mesh": "Bollard",
+   "x": 6.5,
+   "y": 6.5,
+   "yaw": 0.0
+  },
+  {
+   "mesh": "Bollard",
+   "x": 8.4,
+   "y": 6.0,
+   "yaw": 0.0
+  },
+  {
+   "mesh": "StreetSign",
+   "x": -6.4,
+   "y": -6.6,
+   "yaw": 0
+  },
+  {
+   "mesh": "StreetSign",
+   "x": 6.6,
+   "y": 6.9,
+   "yaw": 0
+  },
+  {
+   "mesh": "Meter",
+   "x": 12,
+   "y": -5.5,
+   "yaw": 180
+  },
+  {
+   "mesh": "Meter",
+   "x": 18,
+   "y": -5.5,
+   "yaw": 180
+  },
+  {
+   "mesh": "Meter",
+   "x": 24,
+   "y": -5.5,
+   "yaw": 180
+  },
+  {
+   "mesh": "Meter",
+   "x": 30,
+   "y": -5.5,
+   "yaw": 180
+  },
+  {
+   "mesh": "Meter",
+   "x": 36,
+   "y": -5.5,
+   "yaw": 180
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 38,
+   "y": 6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 38,
+   "y": 6.4,
+   "yaw": 97.0
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 47,
+   "y": 6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 47,
+   "y": 6.4,
+   "yaw": 250.0
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 14,
+   "y": -6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 14,
+   "y": -6.4,
+   "yaw": 157.5
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 24,
+   "y": -6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 24,
+   "y": -6.4,
+   "yaw": 46.0
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 34,
+   "y": -6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 34,
+   "y": -6.4,
+   "yaw": 153.2
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 44,
+   "y": -6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 44,
+   "y": -6.4,
+   "yaw": 206.3
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -14,
+   "y": 6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -14,
+   "y": 6.4,
+   "yaw": 267.9
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -26,
+   "y": 6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -26,
+   "y": 6.4,
+   "yaw": 145.1
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -38,
+   "y": 6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -38,
+   "y": 6.4,
+   "yaw": 233.9
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -14,
+   "y": -6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -14,
+   "y": -6.4,
+   "yaw": 245.3
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -26,
+   "y": -6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -26,
+   "y": -6.4,
+   "yaw": 221.6
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -38,
+   "y": -6.4,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -38,
+   "y": -6.4,
+   "yaw": 16.7
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 6.4,
+   "y": 24,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 6.4,
+   "y": 24,
+   "yaw": 255.8
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 6.4,
+   "y": 40,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 6.4,
+   "y": 40,
+   "yaw": 46.3
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -6.4,
+   "y": 16,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -6.4,
+   "y": 16,
+   "yaw": 19.7
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -6.4,
+   "y": 28,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -6.4,
+   "y": 28,
+   "yaw": 170.5
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -6.4,
+   "y": 42,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -6.4,
+   "y": 42,
+   "yaw": 6.1
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 6.4,
+   "y": -16,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 6.4,
+   "y": -16,
+   "yaw": 26.2
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": 6.4,
+   "y": -28,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": 6.4,
+   "y": -28,
+   "yaw": 140.8
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -6.4,
+   "y": -16,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -6.4,
+   "y": -16,
+   "yaw": 168.7
+  },
+  {
+   "mesh": "TreeGrate",
+   "x": -6.4,
+   "y": -30,
+   "yaw": 0
+  },
+  {
+   "mesh": "Tree",
+   "x": -6.4,
+   "y": -30,
+   "yaw": 38.0
+  }
+ ]
+}

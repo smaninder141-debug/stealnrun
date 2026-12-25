@@ -244,3 +244,206 @@ def cutter_box(name, centre, size):
     bm = bmesh.new()
     box(bm, centre, size)
     return mesh_object(name, bm)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Helpers for the v3 models (ROADMAP M25, GDD §14.14): real-size texture mapping, soft edges, a lit preview.
+
+def apply_modifiers(obj):
+    """Bakes the object's modifiers into its mesh (so mapping and export see the final shape)."""
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(obj.evaluated_get(deps), preserve_all_data_layers=True, depsgraph=deps)
+    old = obj.data
+    obj.modifiers.clear()
+    obj.data = me
+    me.name = old.name
+    if old.users == 0:
+        bpy.data.meshes.remove(old)
+    return obj
+
+
+def sharpen(obj, angle=35.0):
+    """Smooth shading with a hard edge wherever two faces meet at more than `angle` degrees."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    lim = math.radians(angle)
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(0.0) <= lim
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
+
+
+def soften_edges(obj, width=0.012, segments=2, angle=40.0, apply=True):
+    """A small bevel on every hard edge and face-weighted normals: edges catch a highlight instead of a jagged line.
+    Call after the shape is final and before uv_box."""
+    b = obj.modifiers.new("Bevel", 'BEVEL')
+    b.width = width
+    b.segments = segments
+    b.limit_method = 'ANGLE'
+    b.angle_limit = math.radians(angle)
+    b.use_clamp_overlap = True
+    w = obj.modifiers.new("Normals", 'WEIGHTED_NORMAL')
+    w.keep_sharp = False
+    w.weight = 60
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    return apply_modifiers(obj) if apply else obj
+
+
+def uv_box(obj, scale=1.0, scales=None):
+    """Real-size box mapping: every face is laid flat along its dominant axis and 1 UV unit is `scale` metres, so a
+    tiling texture has the same grain on every model. `scales` overrides it per material slot name."""
+    bpy.context.view_layer.update()
+    me = obj.data
+    names = [(m.name.split(".")[0] if m else "") for m in me.materials]
+    mw = obj.matrix_world
+    rot = mw.to_3x3()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        s = scale
+        if scales and f.material_index < len(names):
+            s = scales.get(names[f.material_index], scale)
+        n = rot @ f.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for l in f.loops:
+            p = mw @ l.vert.co
+            if az >= ax and az >= ay:
+                u, v = p.x, p.y
+            elif ax >= ay:
+                u, v = p.y, p.z
+            else:
+                u, v = p.x, p.z
+            l[uv].uv = (u / s, v / s)
+    bm.to_mesh(me)
+    bm.free()
+    return obj
+
+
+def uv_cylinder(obj, centre=(0, 0), axis='Z', scale=1.0, radius=None, material=None):
+    """Wraps the faces around an axis: U runs round it (in metres of arc at `radius`, or at each vertex's own
+    radius), V runs along it. For columns, poles, tyres. `material`: only the faces of that slot name."""
+    bpy.context.view_layer.update()
+    me = obj.data
+    names = [(m.name.split(".")[0] if m else "") for m in me.materials]
+    mw = obj.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        if material is not None and names[f.material_index] != material:
+            continue
+        first = None
+        for l in f.loops:
+            p = mw @ l.vert.co
+            if axis == 'Z':
+                a, b, h = p.x - centre[0], p.y - centre[1], p.z
+            elif axis == 'X':
+                a, b, h = p.y - centre[0], p.z - centre[1], p.x
+            else:
+                a, b, h = p.x - centre[0], p.z - centre[1], p.y
+            ang = math.atan2(b, a)
+            if first is None:
+                first = ang
+            while ang - first > math.pi:
+                ang -= 2 * math.pi
+            while ang - first < -math.pi:
+                ang += 2 * math.pi
+            r = radius if radius is not None else math.hypot(a, b)
+            l[uv].uv = (ang * r / scale, h / scale)
+    bm.to_mesh(me)
+    bm.free()
+    return obj
+
+
+def export_to(path, objects):
+    """Like export(), to any path under the project."""
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objects:
+        o.select_set(True)
+    bpy.ops.export_scene.fbx(
+        filepath=path, use_selection=True, object_types={'MESH', 'EMPTY'},
+        apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y', bake_space_transform=True,
+        mesh_smooth_type='FACE', add_leaf_bones=False, use_mesh_modifiers=True)
+    print("EXPORTED", path, sum(len(o.data.polygons) for o in objects if o.type == 'MESH'), "faces")
+
+
+# name: (colour, roughness, metallic, alpha) for the lit preview; anything else is mid grey.
+PREVIEW_LOOK = {
+    "Paint": ((0.55, 0.06, 0.05), 0.25, 0.3, 1), "Glass": ((0.10, 0.14, 0.18), 0.05, 0.0, 0.35),
+    "Trim": ((0.03, 0.03, 0.035), 0.45, 0.0, 1), "Chrome": ((0.8, 0.8, 0.82), 0.12, 1.0, 1),
+    "Light": ((1.0, 0.97, 0.9), 0.1, 0.0, 1), "Tail": ((0.6, 0.03, 0.02), 0.15, 0.0, 1),
+    "Tyre": ((0.03, 0.03, 0.03), 0.8, 0.0, 1), "Rim": ((0.6, 0.62, 0.65), 0.25, 1.0, 1),
+    "Cloth": ((0.16, 0.24, 0.42), 0.85, 0.0, 1), "Shoe": ((0.06, 0.06, 0.07), 0.6, 0.0, 1),
+    "Skin": ((0.78, 0.56, 0.44), 0.55, 0.0, 1), "Hair": ((0.10, 0.07, 0.05), 0.6, 0.0, 1),
+    "Eye": ((0.9, 0.9, 0.88), 0.2, 0.0, 1), "Metal": ((0.25, 0.26, 0.28), 0.4, 1.0, 1),
+}
+
+
+def preview_lit(path, target=(0, 0, 0.9), distance=5.0, height=1.2, angles=(-35, 20, 160), size=(960, 640),
+                look=None, sun=(52, 0, -40), ground=True, lens=50):
+    """A lit render (sun, sky, soft shadows, real-time engine) from several angles, to judge a model as it will read
+    in the game. look: {material name: (colour, roughness, metallic, alpha)} added to PREVIEW_LOOK. Writes path with
+    _0, _1 … before the extension and prints PREVIEW and the file list."""
+    table = dict(PREVIEW_LOOK)
+    table.update(look or {})
+    for m in bpy.data.materials:
+        colour, rough, metal, alpha = table.get(m.name.split(".")[0], ((0.55, 0.55, 0.55), 0.7, 0.0, 1))
+        m.use_nodes = True
+        bsdf = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if bsdf is None:
+            continue
+        bsdf.inputs["Base Color"].default_value = (*colour, 1)
+        bsdf.inputs["Roughness"].default_value = rough
+        bsdf.inputs["Metallic"].default_value = metal
+        bsdf.inputs["Alpha"].default_value = alpha
+        if alpha < 1:
+            try:
+                m.surface_render_method = 'BLENDED'
+            except Exception:
+                pass
+    scene = bpy.context.scene
+    scene.render.engine = 'BLENDER_EEVEE'
+    world = bpy.data.worlds.new("Sky")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.68, 0.9, 1)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.9
+    scene.world = world
+    lamp = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", 'SUN'))
+    lamp.data.energy = 4.0
+    lamp.data.angle = math.radians(2.0)
+    lamp.rotation_euler = tuple(math.radians(a) for a in sun)
+    scene.collection.objects.link(lamp)
+    if ground:
+        bm = bmesh.new()
+        box(bm, (target[0], target[1], -0.025), (60, 60, 0.05))
+        g = mesh_object("PreviewGround", bm)
+        gm = bpy.data.materials.new("PreviewGround")
+        gm.use_nodes = True
+        gb = next(n for n in gm.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        gb.inputs["Base Color"].default_value = (0.32, 0.32, 0.33, 1)
+        gb.inputs["Roughness"].default_value = 0.9
+        g.data.materials.append(gm)
+    scene.render.resolution_x, scene.render.resolution_y = size
+    cam_data = bpy.data.cameras.new("Cam")
+    cam_data.lens = lens
+    cam = bpy.data.objects.new("Cam", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    files = []
+    for k, a in enumerate(angles):
+        r = math.radians(a)
+        t = Vector(target)
+        cam.location = t + Vector((math.sin(r) * distance, -math.cos(r) * distance, height))
+        cam.rotation_euler = (t - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        f = path.replace(".png", f"_{k}.png")
+        scene.render.filepath = f
+        bpy.ops.render.render(write_still=True)
+        files.append(f)
+    print("PREVIEW", files)
+    return files
